@@ -149,7 +149,7 @@
   .cw-svc-dur { margin-top: 4px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--ash); }
   .cw-svc-pc { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
   .cw-svc-price { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 20px; letter-spacing: -0.5px; white-space: nowrap; }
-  .cw-svc-go { display: inline-flex; align-items: center; gap: 1px; font-size: 11px; font-weight: 600; color: var(--coral-500); }
+  .cw-svc-go { display: inline-flex; align-items: center; gap: 1px; font-size: 11px; font-weight: 600; color: var(--ink); }
   /* Oferta da Hora Off: faixa colada embaixo do cartão do serviço, um botão
      próprio (a ação abre o agendamento já no horário). Preço e horário juntos,
      pra não prometer o desconto em qualquer horário. */
@@ -201,10 +201,16 @@
   .cw-addr-sub { margin-top: 4px; font-size: 13px; line-height: 19px; color: var(--graphite); }
   .cw-addr-dist { margin-top: 8px; font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: .3px; color: var(--coral-500); }
   /* isolation: as camadas do Leaflet ficam dentro do mapa, abaixo do menu. */
-  .cw-minimap { position: relative; z-index: 0; isolation: isolate; height: 150px; margin-top: 14px; border-radius: 12px; overflow: hidden; border: 1px solid var(--stone); background: var(--sand); }
+  .cw-minimap { position: relative; z-index: 0; isolation: isolate; height: 180px; margin-top: 14px; border-radius: 12px; overflow: hidden; border: 1px solid var(--stone); background: var(--sand); }
   .cw-minimap .leaflet-tile-pane { filter: grayscale(1) sepia(.18) contrast(.92) brightness(1.03); }
   .cw-minimap .leaflet-control-attribution { font-size: 9px; background: rgba(250,250,246,.8); }
-  .cw-pin { width: 18px; height: 18px; border-radius: 50%; background: var(--coral-500); border: 3px solid var(--cream); box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+  /* O mesmo pino e o mesmo "você" do mapa da rota (Agendado e app). */
+  .cw-pino { position: relative; width: 34px; height: 34px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--coral-500); border: 3px solid #fff; box-shadow: 0 3px 10px rgba(0,0,0,.35); }
+  .cw-pino::after { content: ""; position: absolute; inset: 8px; border-radius: 50%; background: #fff; }
+  .cw-voce { width: 16px; height: 16px; border-radius: 50%; background: var(--pool-500, #4b8ec0); border: 3px solid #fff; box-shadow: 0 0 0 7px rgba(75,142,192,.25); }
+  .cw-minimap .leaflet-bar { border: 1px solid var(--stone); box-shadow: 0 2px 8px rgba(40,35,28,.12); border-radius: 10px; overflow: hidden; }
+  .cw-minimap .leaflet-bar a { width: 32px; height: 32px; line-height: 32px; color: var(--ink); }
+  .cw-rota-tempo { color: var(--ink); font-weight: 600; }
   .cw-mapbtn { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; padding: 12px 14px; border-radius: 100px; background: var(--sand); border: 1px solid var(--stone); color: var(--ink) !important; font-size: 13px; font-weight: 600; transition: background .15s; }
   .cw-mapbtn:hover { background: var(--stone); }
   .cw-mapbtn .feather:last-child { color: var(--graphite); }
@@ -792,12 +798,12 @@
         '<span class="cw-badge ' + (open ? 'is-open' : 'is-closed') + '">' + icon(open ? 'check' : 'moon', 11) + (open ? 'Aberto' : 'Fechado') + '</span>' +
       '</div>' +
       '<div class="cw-statrow">' +
-        '<div class="cw-stat"><div class="cw-stat-top">' + icon('star', 13, { color: 'var(--coral-500)' }) + '<span class="cw-stat-val">' + (n > 0 ? Number(CW.rating_avg).toFixed(1).replace('.', ',') : '—') + '</span></div>' +
+        '<div class="cw-stat"><div class="cw-stat-top">' + icon('star', 13, { color: 'var(--graphite)' }) + '<span class="cw-stat-val">' + (n > 0 ? Number(CW.rating_avg).toFixed(1).replace('.', ',') : '—') + '</span></div>' +
           '<div class="cw-stat-lab">' + (n > 0 ? n + (n === 1 ? ' avaliação' : ' avaliações') : 'sem avaliações') + '</div></div>' +
         '<div class="cw-stat-sep"></div>' +
         '<div class="cw-stat"><div class="cw-stat-top">' + icon('clock', 13, { color: 'var(--graphite)' }) + '<span class="cw-stat-val">' + todayHours() + '</span></div><div class="cw-stat-lab">hoje</div></div>' +
         '<div class="cw-stat-sep"></div>' +
-        '<div class="cw-stat"><div class="cw-stat-top">' + icon('droplet', 13, { color: 'var(--pool-500)' }) + '<span class="cw-stat-val">' + (minPrice != null ? 'R$' + money(minPrice) : '—') + '</span></div><div class="cw-stat-lab">a partir</div></div>' +
+        '<div class="cw-stat"><div class="cw-stat-top">' + icon('droplet', 13, { color: 'var(--graphite)' }) + '<span class="cw-stat-val">' + (minPrice != null ? 'R$' + money(minPrice) : '—') + '</span></div><div class="cw-stat-lab">a partir</div></div>' +
       '</div>' + loyaltyBadge();
   }
 
@@ -965,7 +971,7 @@
       '<div class="cw-info"><div class="cw-info-lab">Endereço</div>' +
         '<div class="cw-addr">' + esc(CW.logradouro ? CW.logradouro + (CW.numero ? ', ' + CW.numero : '') : CW.address || '—') + '</div>' +
         (sub.trim() ? '<div class="cw-addr-sub">' + esc(sub) + '</div>' : '') +
-        (CW.distance_km != null ? '<div class="cw-addr-dist">a ' + Number(CW.distance_km).toFixed(1).replace('.', ',') + ' km de você</div>' : '') +
+        (CW.distance_km != null ? '<div class="cw-addr-dist">a ' + Number(CW.distance_km).toFixed(1).replace('.', ',') + ' km de você<span class="cw-rota-tempo"></span></div>' : '') +
         (hasCoords ? '<div class="cw-minimap" id="' + mapId + '"></div>' : '') +
         '<a class="cw-mapbtn" target="_blank" rel="noopener" href="' + mapsUrl() + '">' + icon('map-pin', 14) + 'Abrir no mapa' + icon('arrow-up-right', 14) + '</a>' +
       '</div>' +
@@ -980,16 +986,61 @@
     var q = CW.route_address || (CW.lat != null && CW.lng != null ? CW.lat + ',' + CW.lng : [CW.logradouro || CW.address, CW.bairro, CW.cidade].filter(Boolean).join(', '));
     return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
   }
-  var maps = {};
+  // Mapa do Endereço: a rota de carro da sua posição até o lava-rápido, a
+  // mesma do Agendado (GET /rota), desenhada uma vez. Dá pra arrastar e dar
+  // zoom (+ e −, dois toques; rodinha só com Ctrl/⌘). Sem posição ou sem
+  // login, fica o pino, e o mapa continua mexível.
+  var maps = {}, rotaSite = null;
+  function origemSite() {
+    var q = new URLSearchParams(location.search), la = parseFloat(q.get('latitude')), ln = parseFloat(q.get('longitude'));
+    if (isFinite(la) && isFinite(ln)) return { lat: la, lng: ln };
+    try { var c = JSON.parse(localStorage.getItem('loov_last_coords') || 'null'); if (c && isFinite(c.lat) && isFinite(c.lng)) return { lat: c.lat, lng: c.lng }; } catch (x) {}
+    return null;
+  }
+  function pegaRota() {
+    if (rotaSite) return rotaSite;
+    var o = origemSite();
+    rotaSite = (!SIGNED_IN || !o) ? Promise.resolve(null)
+      : fetch('/rota?car_wash_id=' + encodeURIComponent(CW.id) + '&lat=' + o.lat + '&lng=' + o.lng, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+          .then(function (r) { return r.status === 200 ? r.json() : null; }).catch(function () { return null; });
+    return rotaSite;
+  }
   function mountMap(id) {
     var el = $(id);
     if (!el || maps[id] || !window.L || el.offsetParent === null) return;
-    var m = L.map(el, { zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: false })
-      .setView([CW.lat, CW.lng], 15);
+    var c = [CW.lat, CW.lng];
+    var m = L.map(el, { zoomControl: false, dragging: true, scrollWheelZoom: false, doubleClickZoom: true, boxZoom: false, keyboard: true, touchZoom: true })
+      .setView(c, 15);
     m.attributionControl.setPrefix(false);
+    L.control.zoom({ position: 'topright', zoomInTitle: 'Aproximar', zoomOutTitle: 'Afastar' }).addTo(m);
+    el.addEventListener('wheel', function (e) {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault();
+      m.setZoomAround(m.mouseEventToContainerPoint(e), m.getZoom() + (e.deltaY < 0 ? 1 : -1));
+    }, { passive: false });
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m);
-    L.marker([CW.lat, CW.lng], { icon: L.divIcon({ className: '', html: '<div class="cw-pin"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }) }).addTo(m);
+    L.marker(c, { title: 'Lava-rápido', zIndexOffset: 1000, icon: L.divIcon({ className: '', html: '<div class="cw-pino"></div>', iconSize: [34, 34], iconAnchor: [17, 42] }) }).addTo(m);
     maps[id] = m;
+    pegaRota().then(function (d) {
+      if (!d || !d.pontos || d.pontos.length < 2) return;
+      var p = d.pontos;
+      m.fitBounds(p, { padding: [28, 28] });
+      L.marker(p[0], { title: 'Você', icon: L.divIcon({ className: '', html: '<div class="cw-voce"></div>', iconSize: [16, 16], iconAnchor: [8, 8] }) }).addTo(m);
+      var linha = L.polyline([], { color: '#dd7852', weight: 5, opacity: .95, lineCap: 'round', lineJoin: 'round' }).addTo(m);
+      if (d.duracao_s) {
+        var min = Math.max(1, Math.round(d.duracao_s / 60));
+        document.querySelectorAll('.cw-rota-tempo').forEach(function (t) { t.textContent = ' · ' + (d.transito ? '' : '≈ ') + min + ' min de carro'; });
+      }
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { linha.setLatLngs(p); return; }
+      var t0 = null, dur = 1400;
+      var passo = function (agora) {
+        if (t0 == null) t0 = agora;
+        var f = Math.min(1, (agora - t0) / dur), e = f < .5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2;
+        linha.setLatLngs(p.slice(0, Math.max(2, Math.ceil(e * p.length))));
+        if (f < 1) requestAnimationFrame(passo);
+      };
+      setTimeout(function () { requestAnimationFrame(passo); }, 300);
+    });
   }
   function renderAbout() {
     $('cw-pane-sobre').innerHTML = aboutHtml('cw-map-tab');
