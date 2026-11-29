@@ -6,7 +6,14 @@
     pode terminar de limpar arrastando o dedo ou o mouse. Depois dos
     limpadores, o cursor vira uma esponja, sem aviso: a surpresa é parte da
     graça (no celular, uma esponja faz uma passada curta de demonstração).
-    Um toque sem arrastar suja de novo e os limpadores passam outra vez. %>
+    Um toque sem arrastar suja de novo e os limpadores passam outra vez.
+
+    Fora do computador (celular e tablet) o vazio é o mesmo do app
+    (TracoVazio): um ícone de linha que se desenha uma vez ao abrir, com o
+    detalhe coral no fim, e a palavra, o título e o texto embaixo. Cada tela
+    passa o desenho em `tv: { d, p, t, x }` (desenho, palavra, título e,
+    se for outro, o texto); sem
+    isso, o título sai do `big`. %>
 <style>
   .pb { container-type: inline-size; width: 100%; margin: 8px 0 24px; }
   .pb-glass { position: relative; height: 440px; background: #ece7dc; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -32,6 +39,37 @@
   .pb-blade { position: absolute; left: 0; top: 0; z-index: 3; height: 6px; margin-top: -3px; border-radius: 6px; background: #1a1714; transform-origin: 0 50%; opacity: 0; pointer-events: none; box-shadow: 0 2px 4px rgba(0,0,0,.3); }
   .pb-blade::after { content: ""; position: absolute; left: 0; top: -3px; width: 38%; height: 12px; border-radius: 6px; background: #1a1714; }
   .pb-demo { position: absolute; z-index: 5; left: 0; top: 0; width: 76px; height: 76px; margin: -38px 0 0 -38px; opacity: 0; pointer-events: none; transition: opacity .25s; }
+  /* O vazio do app: o para-brisa só no computador com mouse. */
+  .pbx > .tv { display: none; }
+  @media not all and (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+    .pbx > .pb { display: none; }
+    .pbx > .tv { display: flex; }
+  }
+  .tv { flex-direction: column; align-items: center; text-align: center; padding: 36px 32px 60px; }
+  .tv-svg { width: 176px; height: 176px; display: block; cursor: pointer; background: none; border: 0; padding: 0; color: var(--ink); }
+  .tv-dark .tv-svg { color: var(--cream); }
+  .tv-svg svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .tv-k, .tv-c { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: var(--l) var(--l); stroke-dashoffset: var(--l); }
+  .tv-k { stroke: currentColor; stroke-width: 3.2; animation: tv-traco 1.3s cubic-bezier(.6,0,.3,1) forwards; }
+  .tv-c { stroke: #dd7852; stroke-width: 3.6; animation: tv-traco .6s cubic-bezier(.6,0,.3,1) 1.05s forwards; }
+  .tv-cf { fill: #dd7852; opacity: 0; animation: tv-aparece .3s linear 1.4s forwards; }
+  .tv.is-pronto .tv-k, .tv.is-pronto .tv-c { animation: none; stroke-dashoffset: 0; }
+  .tv.is-pronto .tv-cf { animation: none; opacity: 1; }
+  @keyframes tv-traco { to { stroke-dashoffset: 0; } }
+  @keyframes tv-aparece { to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) {
+    .tv-k, .tv-c { animation: none; stroke-dashoffset: 0; }
+    .tv-cf { animation: none; opacity: 1; }
+  }
+  .tv-palavra { margin-top: 6px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-size: 11px; letter-spacing: 1.6px; text-transform: uppercase; color: var(--graphite); }
+  .tv-titulo { margin: 10px 0 0 !important; font-family: 'Space Grotesk', sans-serif !important; font-weight: 700; font-size: 20px !important; line-height: 24px !important; letter-spacing: -0.4px; color: var(--ink) !important; }
+  .tv-texto { margin: 8px 0 0 !important; max-width: 300px; font-size: 14px !important; line-height: 21px !important; color: var(--graphite) !important; }
+  .tv .pb-btn { margin-top: 22px; }
+  .tv-dark .tv-palavra { color: #8f877a; }
+  .tv-dark .tv-titulo { color: var(--cream) !important; }
+  .tv-dark .tv-texto { color: #b5ae9f !important; }
+  .tv-dark .pb-btn { background: var(--cream); color: var(--ink) !important; }
+
   @container (min-width: 640px) {
     .pb-glass { height: clamp(380px, 56vh, 500px); }
     .pb-lay { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: center; gap: 48px; padding: 0 8cqi 0 8.5cqi; }
@@ -56,8 +94,46 @@
     try { TOUCH = window.matchMedia('(hover: none) and (pointer: coarse)').matches; } catch (e) {}
     function rnd(seed) { return function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }; }
 
-    // opts: { big: 'Agenda<br>livre', text, cta: { label, href } ou { html }, dark }
+    // O vazio do app (fora do computador). Desenhos do esboço A1, os mesmos
+    // de iconeVazioDesenhos.js no app. Quem já se desenhou nesta página
+    // volta pronto quando a tela se redesenha sozinha.
+    var DESENHOS = {"cal":[{"tag":"rect","cls":"k","x":20,"y":30,"width":80,"height":66,"rx":9,"len":278},{"tag":"line","cls":"k","x1":20,"y1":50,"x2":100,"y2":50,"len":81},{"tag":"line","cls":"k","x1":40,"y1":20,"x2":40,"y2":36,"len":17},{"tag":"line","cls":"k","x1":80,"y1":20,"x2":80,"y2":36,"len":17},{"tag":"path","cls":"c","d":"M60 62c-5 7-8 11-8 15a8 8 0 0 0 16 0c0-4-3-8-8-15z","len":61}],"heart":[{"tag":"path","cls":"k","d":"M60 96C22 72 14 48 30 35c12-9 24-5 30 6 6-11 18-15 30-6 16 13 8 37-30 61z","len":231},{"tag":"circle","cls":"cf","cx":60,"cy":60,"r":6}],"bell":[{"tag":"path","cls":"k","d":"M36 84c0-26 3-44 24-46 21 2 24 20 24 46","len":118},{"tag":"line","cls":"k","x1":28,"y1":84,"x2":92,"y2":84,"len":65},{"tag":"path","cls":"k","d":"M52 92c3 6 13 6 16 0","len":21},{"tag":"line","cls":"k","x1":60,"y1":28,"x2":60,"y2":38,"len":11},{"tag":"polyline","cls":"c","points":"49,62 57,70 71,55","len":33}],"card":[{"tag":"rect","cls":"k","x":14,"y":30,"width":92,"height":62,"rx":10,"len":292},{"tag":"circle","cls":"k","cx":32,"cy":54,"r":6,"len":38},{"tag":"circle","cls":"k","cx":50,"cy":54,"r":6,"len":38},{"tag":"circle","cls":"k","cx":68,"cy":54,"r":6,"len":38},{"tag":"circle","cls":"k","cx":86,"cy":54,"r":6,"len":38},{"tag":"circle","cls":"k","cx":32,"cy":74,"r":6,"len":38},{"tag":"circle","cls":"k","cx":50,"cy":74,"r":6,"len":38},{"tag":"circle","cls":"k","cx":68,"cy":74,"r":6,"len":38},{"tag":"circle","cls":"cf","cx":86,"cy":74,"r":6.5}],"lupa":[{"tag":"circle","cls":"k","cx":52,"cy":52,"r":27,"len":171},{"tag":"line","cls":"k","x1":72,"y1":72,"x2":98,"y2":98,"len":38},{"tag":"line","cls":"c","x1":40,"y1":52,"x2":64,"y2":52,"len":25}],"clock":[{"tag":"circle","cls":"k","cx":60,"cy":62,"r":34,"len":215},{"tag":"line","cls":"k","x1":60,"y1":20,"x2":60,"y2":26,"len":7},{"tag":"polyline","cls":"c","points":"60,42 60,62 75,71","len":39}],"clip":[{"tag":"rect","cls":"k","x":30,"y":28,"width":60,"height":72,"rx":7,"len":253},{"tag":"rect","cls":"k","x":46,"y":21,"width":28,"height":13,"rx":4,"len":76},{"tag":"polyline","cls":"c","points":"47,67 56,76 74,56","len":41}]};
+    var TV_MEM = {};
+    function tvSvg(nome) {
+      return '<svg viewBox="0 0 120 120" aria-hidden="true">' + (DESENHOS[nome] || []).map(function (e) {
+        var a = '';
+        ['x', 'y', 'width', 'height', 'rx', 'cx', 'cy', 'r', 'x1', 'y1', 'x2', 'y2', 'points', 'd'].forEach(function (k) { if (e[k] !== undefined) a += ' ' + k + '="' + e[k] + '"'; });
+        return '<' + e.tag + ' class="tv-' + e.cls + '"' + a + (e.len ? ' style="--l:' + e.len + '"' : '') + '></' + e.tag + '>';
+      }).join('') + '</svg>';
+    }
+    function tvHtml(o) {
+      var tv = o.tv || {};
+      var titulo = tv.t || String(o.big || '').replace(/<br\s*\/?>/g, ' ');
+      var chave = location.pathname + '|' + titulo;
+      var pronto = !!TV_MEM[chave];
+      TV_MEM[chave] = true;
+      var cta = !o.cta ? '' : o.cta.html ? o.cta.html : '<a class="pb-btn" href="' + o.cta.href + '">' + o.cta.label + '</a>';
+      return '<div class="tv' + (o.dark ? ' tv-dark' : '') + (pronto ? ' is-pronto' : '') + '">' +
+        '<button type="button" class="tv-svg" aria-label="Desenhar de novo">' + tvSvg(tv.d || 'lupa') + '</button>' +
+        (tv.p ? '<div class="tv-palavra">' + tv.p + '</div>' : '') +
+        '<h2 class="tv-titulo">' + titulo + '</h2>' +
+        '<p class="tv-texto">' + (tv.x || o.text || '') + '</p>' + cta + '</div>';
+    }
+    // Tocar no desenho repete, como no app.
+    document.addEventListener('click', function (ev) {
+      var b = ev.target.closest && ev.target.closest('.tv-svg');
+      if (!b) return;
+      var tv = b.parentNode;
+      tv.classList.remove('is-pronto');
+      Array.prototype.forEach.call(tv.querySelectorAll('.tv-k, .tv-c, .tv-cf'), function (el) { el.style.animation = 'none'; void el.getBoundingClientRect(); el.style.animation = ''; });
+    });
+
+    // opts: { big: 'Agenda<br>livre', text, cta: { label, href } ou { html }, dark,
+    //         tv: { d: 'cal', p: 'agenda livre', t: 'Nenhum agendamento próximo' } }
     function html(o) {
+      return '<div class="pbx">' + pbHtml(o) + tvHtml(o) + '</div>';
+    }
+    function pbHtml(o) {
       var cta = function (live) {
         if (!o.cta) return '';
         if (o.cta.html) return live ? o.cta.html : '<span class="pb-btn">' + o.cta.label + '</span>';
