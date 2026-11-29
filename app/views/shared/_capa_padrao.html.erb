@@ -1,0 +1,58 @@
+<%#
+  Capa base do lava-rápido sem foto: os 16 utensílios na cor do logo (a
+  mesma regra do app, components/PadraoCapa.js). Usada na página do
+  lava-rápido e nos Favoritos. LoovCapa.padrao(cor, prefixo) devolve o SVG;
+  o prefixo separa os símbolos quando há várias capas na mesma página (os
+  desenhos levam a cor de cada uma).
+%>
+<script nonce="<%= csp_nonce %>">
+window.LoovCapa = window.LoovCapa || (function () {
+  var CAPA_AREIA = { bg: '#f1eee6', tinta: '#a39884', acc: '#fbfaf6' };
+  function hexRgb(h) { return [1, 3, 5].map(function (i) { return parseInt(h.slice(i, i + 2), 16); }); }
+  function mixCor(c, b, t) { var x = hexRgb(c), y = hexRgb(b); return '#' + y.map(function (v, i) { return ('0' + Math.round(v + (x[i] - v) * t).toString(16)).slice(-2); }).join(''); }
+  function tonsDaCor(cor) {
+    if (!cor || !/^#[0-9a-f]{6}$/i.test(cor)) return CAPA_AREIA;
+    var c = hexRgb(cor), mx = Math.max.apply(null, c), mn = Math.min.apply(null, c), h;
+    if (mx - mn < 40 || mx < 40) return CAPA_AREIA;
+    if (mx === c[0]) h = (((c[1] - c[2]) / (mx - mn)) + 6) % 6;
+    else if (mx === c[1]) h = (c[2] - c[0]) / (mx - mn) + 2;
+    else h = (c[0] - c[1]) / (mx - mn) + 4;
+    var graus = h * 60;
+    if (graus < 55 || graus > 330) return { bg: mixCor(cor, CAPA_AREIA.bg, .07), tinta: mixCor(cor, CAPA_AREIA.tinta, .3), acc: mixCor(cor, CAPA_AREIA.acc, .03) };
+    return { bg: mixCor(cor, CAPA_AREIA.bg, .13), tinta: mixCor(cor, CAPA_AREIA.bg, .55), acc: mixCor(cor, CAPA_AREIA.acc, .05) };
+  }
+  function padrao(cor, pref) {
+    pref = pref || 'cp';
+    var T = tonsDaCor(cor), f = ' fill="' + T.acc + '"';
+    var S = {
+      lavadora: '<rect x="6" y="17" width="20" height="8" rx="3"/><path d="M11 25l-3 12h6l3-11 M17 25c1.5 3 1.5 5-1 7 M26 20h15 M41 17.5v5 M44 15l3-2 M45 20h3 M44 25l3 2 M9 37c-2 4 2 6 0 9"/>',
+      balde: '<path d="M12 21h24l-3 20a3 3 0 0 1-3 2.6H18a3 3 0 0 1-3-2.6z M10 21h28 M14 21c0-11 20-11 20 0 M17 31h14"/><circle cx="17" cy="18" r="3"' + f + '/><circle cx="23" cy="16" r="3.6"' + f + '/><circle cx="29.5" cy="17" r="3"' + f + '/><circle cx="34" cy="19" r="2"' + f + '/>',
+      esponja: '<rect x="8" y="15" width="32" height="19" rx="5"' + f + '/><path d="M8 25h32"/><circle cx="14" cy="20" r="1"/><circle cx="20" cy="19.5" r="1"/><circle cx="27" cy="21" r="1"/><circle cx="33" cy="19.5" r="1"/><circle cx="17" cy="30" r="1"/><circle cx="25" cy="29.5" r="1"/><circle cx="32" cy="30.5" r="1"/>',
+      odorizador: '<path d="M24 3v5 M24 8l-5 6 M24 8l5 6"/><path d="M14 14h20a2 2 0 0 1 2 2v16a10 10 0 0 1-10 10h-4a10 10 0 0 1-10-10V16a2 2 0 0 1 2-2z"' + f + '/><circle cx="24" cy="19" r="1.6"/><path d="M18 28c2-1.5 4 1.5 6 0s4 1.5 6 0 M18 34c2-1.5 4 1.5 6 0s4 1.5 6 0"/>',
+      borrifador: '<path d="M16 9h14l-1.5 6H17.5z M30 11h4 M18 15l-4 6 M20 15h7v4"/><path d="M17 19h13v21a3 3 0 0 1-3 3h-7a3 3 0 0 1-3-3z"' + f + '/><path d="M20 27h7"/><circle cx="38" cy="8" r=".9"/><circle cx="40.5" cy="11.5" r=".9"/><circle cx="38" cy="15" r=".9"/>',
+      rodo: '<rect x="7" y="29" width="34" height="5" rx="1.5"' + f + '/><path d="M9 37h30 M24 29V9"/><rect x="22" y="4" width="4" height="9" rx="2"/>',
+      pneu: '<circle cx="24" cy="24" r="18"/><circle cx="24" cy="24" r="12"' + f + '/><circle cx="24" cy="24" r="6"/><circle cx="24" cy="24" r="1.5"/><path d="M24 6v5 M24 37v5 M6 24h5 M37 24h5 M11.3 11.3l3.5 3.5 M33.2 33.2l3.5 3.5 M11.3 36.7l3.5-3.5 M33.2 14.8l3.5-3.5"/>',
+      luva: '<path d="M17 42V22a8 8 0 0 1 16 0v20z"' + f + '/><path d="M17 30c-5 0-7-6-3-9 M17 37h16"/><circle cx="22" cy="22" r="1.3"/><circle cx="28" cy="21" r="1.3"/><circle cx="25" cy="27" r="1.3"/><circle cx="30" cy="28" r="1.3"/><circle cx="21" cy="30" r="1.3"/>',
+      mangueira: '<circle cx="21" cy="25" r="13"/><circle cx="21" cy="25" r="8"/><circle cx="21" cy="25" r="3"/><path d="M34 25h5"/><rect x="39" y="22" width="6" height="6" rx="1.5"' + f + '/>',
+      gota: '<path d="M24 7s-11 12.5-11 20.5a11 11 0 0 0 22 0C35 19.5 24 7 24 7z"' + f + '/><path d="M19 29a5 5 0 0 0 4 5"/>',
+      pano: '<path d="M9 13h30v24H9z"' + f + '/><path d="M9 21h30 M31 37l8-7 M14 28h3 M20 31h4 M27 27h3"/>',
+      cera: '<rect x="11" y="13" width="26" height="7" rx="2"/><path d="M12 20h24v14a5 5 0 0 1-5 5H17a5 5 0 0 1-5-5z"' + f + '/><path d="M17 28h14"/>',
+      carro: '<path d="M5 31v-5l6-2 5-6h14l6 6 6 1.5V31 M10 31h-5 M17 31h14 M43 31h-5"/><path d="M17.5 19.5l-3 4.5h19l-4-4.5z"' + f + '/><circle cx="13.5" cy="31" r="3.5"/><circle cx="34.5" cy="31" r="3.5"/>',
+      aspirador: '<path d="M6 40c8-1 11-8 14-14s8-11 15-12"/><path d="M35 14l8-5v8l-8 3z"' + f + '/>',
+      brilho: '<path d="M24 9c1.5 8 6 12.5 14 14-8 1.5-12.5 6-14 14-1.5-8-6-12.5-14-14 8-1.5 12.5-6 14-14z"' + f + '/><path d="M38 8v6 M35 11h6"/>',
+      escova: '<path d="M8 40l13-13"/><path d="M21 27l9-9 6 6-9 9z"' + f + '/><path d="M30 18l3-3 M33 21l3-3 M36 24l3-3"/>'
+    };
+    var ordem = ['lavadora','esponja','pneu','gota','carro','escova','odorizador','rodo','mangueira','cera','brilho','balde','borrifador','luva','pano','aspirador'];
+    var defs = Object.keys(S).map(function (k) { return '<symbol id="' + pref + '-' + k + '" viewBox="0 0 48 48">' + S[k] + '</symbol>'; }).join('');
+    var uses = '';
+    // Mesma grade intercalada do app, alargada pra caber no banner do computador.
+    for (var j = 0; j < 5; j++) for (var i = -1; i < 13; i++) {
+      var x = -30 + 120 * i + (j % 2 ? 60 : 0), y = -30 + 92 * j;
+      uses += '<use href="#' + pref + '-' + ordem[(((i + 16) * 3) + j * 5) % 16] + '" x="' + x + '" y="' + y + '" width="56" height="56"/>';
+    }
+    return '<svg viewBox="0 0 800 400" preserveAspectRatio="xMidYMid slice" style="background:' + T.bg + '"><defs>' + defs + '</defs>' +
+      '<g fill="none" stroke="' + T.tinta + '" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + uses + '</g></svg>';
+  }
+  return { padrao: padrao, tons: tonsDaCor };
+})();
+</script>

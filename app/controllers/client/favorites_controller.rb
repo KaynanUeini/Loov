@@ -77,6 +77,12 @@ module Client
         id:            cw.id,
         name:          cw.name,
         logo_url:      cw.logo_url,
+        # Capa e posição: o card dos Favoritos mostra a capa (foto do dono ou
+        # o padrão na cor do logo) e a distância.
+        capa_url:      cw.capa_url,
+        cor_marca:     cw.cor_marca,
+        latitude:      cw.latitude&.to_f,
+        longitude:     cw.longitude&.to_f,
         address:       cw.address,
         logradouro:    cw.logradouro,
         bairro:        cw.bairro,

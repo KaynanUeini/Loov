@@ -1,18 +1,15 @@
 <%#
-  Favoritos — porte da tela do app (LoovApp/src/screens/ClientFavoritosScreen.js),
-  com o mesmo JSON (Client::FavoritesController#serialize) embutido na página.
-
-  Cabeçalho padrão das páginas da conta (shared/page_head): "Seus
-  favoritos." com quantos são; sem nenhum, só "Favoritos" e o passarinho.
-  Cartão com logo, nome, bairro,
-  coração pra tirar e a linha de dados (aberto/fechado, nota, horário de hoje,
-  nº de serviços). Tirar é otimista, como no app — e aqui ganha "Desfazer"
-  no aviso, porque um toque errado apagava a loja da lista sem volta.
-
-  Tela grande: os cartões viram grade.
+  Favoritos — biblioteca com capas (esboço A aprovado, padrão Loov):
+  título "Favoritos" sem etiqueta e "N salvos"; cada lava-rápido é um
+  quadrado com a capa (foto do dono ou o padrão na cor do logo, como na
+  página dele, shared/_capa_padrao), o logo na borda e o coração em tinta
+  pra tirar; embaixo nome grande, bairro e distância, situação de hoje
+  (ponto em tinta) e nota, e os botões Agendar e "a partir de". Sem coral
+  e sem verde. Tirar é otimista, com "Desfazer" no aviso.
 %>
 <script src="/vendor/feather-4.29.2.min.js"></script>
 <%= render "shared/loov_logos" %>
+<%= render "shared/capa_padrao" %>
 
 <style>
   .loov-nav { background: var(--cream) !important; }
@@ -24,46 +21,55 @@
   .fv-wrap { width: 100%; max-width: 1120px; margin: 0 auto; padding: 0 20px 64px; }
 
 
-  .fv-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding-top: 28px; }
-  .fv-card { display: block; padding: 14px; background: var(--paper); border: 1px solid var(--stone); border-radius: 16px; color: var(--ink) !important; box-shadow: 0 2px 6px -4px rgba(40,35,28,.2); transition: border-color .15s, box-shadow .2s, transform .15s, opacity .25s; }
-  .fv-card:hover { border-color: var(--ink); box-shadow: 0 12px 28px -20px rgba(40,35,28,.55); }
+  .fv-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 14px; padding-top: 24px; }
+  .fv-card { position: relative; display: flex; flex-direction: column; min-width: 0; transition: opacity .25s, transform .25s; }
   .fv-card.is-leaving { opacity: 0; transform: scale(.97); }
-  .fv-top { display: flex; align-items: center; gap: 12px; }
-  .fv-logo { flex: 0 0 44px; height: 44px; }
-  .fv-logo svg { width: 100%; height: 100%; display: block; }
-  .fv-txt { flex: 1; min-width: 0; }
-  .fv-name { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .fv-addr { margin-top: 2px; font-size: 12px; color: var(--graphite); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .fv-heart { flex: 0 0 38px; height: 38px; border-radius: 50%; border: 1px solid var(--coral-100); background: var(--coral-50); color: var(--coral-500); display: flex; align-items: center; justify-content: center; transition: transform .15s, background .15s; }
+  .fv-capa { position: relative; display: block; aspect-ratio: 1 / 1; border-radius: 18px; overflow: hidden; background: var(--sand); }
+  .fv-capa > svg, .fv-capa > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s cubic-bezier(.2,.8,.2,1); }
+  .fv-card:hover .fv-capa > svg, .fv-card:hover .fv-capa > img { transform: scale(1.04); }
+  .fv-logo { position: absolute; left: 10px; bottom: 10px; width: 46px; height: 46px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 3px var(--cream); background: var(--cream); }
+  .fv-logo svg, .fv-logo img { width: 100%; height: 100%; display: block; object-fit: cover; }
+  .fv-heart { position: absolute; top: 8px; right: 8px; z-index: 2; width: 38px; height: 38px; border: 0; border-radius: 50%; background: var(--cream); color: var(--ink); display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(40,35,28,.15); transition: transform .15s; }
   .fv-heart svg { fill: currentColor; }
-  .fv-heart:hover { transform: scale(1.08); background: var(--coral-100); }
-  .fv-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--stone); }
-  .fv-open { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 100px; border: 1px solid var(--stone); background: var(--sand); color: var(--graphite); font-family: 'JetBrains Mono', monospace; font-size: 9px; letter-spacing: 1px; }
-  .fv-open i { width: 6px; height: 6px; border-radius: 50%; background: var(--ash); }
-  .fv-open.is-on { background: #d6ecde; border-color: #b5d8c1; color: #2d6b42; }
-  .fv-open.is-on i { background: var(--mint-500, #3fa66b); }
-  .fv-meta { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--graphite); }
-  .fv-meta small { margin-left: 4px; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 400; color: var(--ash); }
-  .fv-meta.is-quiet { color: var(--ash); }
+  .fv-heart:hover { transform: scale(1.08); }
+  .fv-name { margin-top: 10px; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 16px; line-height: 1.2; letter-spacing: -0.02em; color: var(--ink) !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .fv-addr { margin-top: 3px; font-size: 12.5px; color: var(--graphite); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fv-sit { margin-top: 6px; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12.5px; color: var(--ink); }
+  .fv-sit i { width: 6px; height: 6px; border-radius: 50%; background: var(--ink); }
+  .fv-sit.is-off { color: var(--graphite); }
+  .fv-sit.is-off i { background: var(--ash); }
+  .fv-sit .sep { color: var(--ash); }
+  .fv-sit svg { fill: currentColor; }
+  .fv-acoes { display: none; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .fv-agendar { display: inline-flex; align-items: center; height: 40px; padding: 0 18px; border-radius: 20px; background: var(--ink); color: var(--cream) !important; font-size: 13.5px; font-weight: 600; transition: opacity .15s; }
+  .fv-agendar:hover { opacity: .9; }
+  .fv-preco { display: inline-flex; align-items: center; height: 40px; padding: 0 14px; border-radius: 20px; box-shadow: inset 0 0 0 1.5px var(--stone); font-size: 13px; font-weight: 600; color: var(--ink); }
 
   /* A ilustração do passarinho, como os vazios de Agendamentos e Fidelidade. */
 
   .fv-toast { position: fixed; left: 16px; right: 16px; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); z-index: 70; max-width: 440px; margin: 0 auto; display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 16px; border-radius: 14px; background: var(--ink); color: var(--cream); font-size: 13px; box-shadow: 0 14px 36px -16px rgba(40,35,28,.6); transform: translateY(16px); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; }
   .fv-toast.is-on { opacity: 1; transform: none; pointer-events: auto; }
   .fv-toast span { flex: 1; min-width: 0; }
-  .fv-toast button { border: 0; border-radius: 100px; padding: 9px 14px; background: rgba(255,255,255,.1); color: var(--coral-300, #f0a585); font-size: 13px; font-weight: 600; }
+  .fv-toast button { border: 0; border-radius: 100px; padding: 9px 14px; background: rgba(255,255,255,.1); color: var(--cream); font-size: 13px; font-weight: 600; }
   .fv-toast button:hover { background: rgba(255,255,255,.18); }
 
   @media (min-width: 720px) {
-    .fv-list { grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 14px; padding-top: 36px; }
-    .fv-card { padding: 18px; }
+    .fv-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px 20px; padding-top: 36px; }
+    .fv-capa { border-radius: 20px; }
+    .fv-logo { left: 14px; bottom: 14px; width: 56px; height: 56px; }
+    .fv-heart { top: 12px; right: 12px; width: 40px; height: 40px; }
+    .fv-name { margin-top: 14px; font-size: 21px; }
+    .fv-addr { margin-top: 4px; font-size: 13px; }
+    .fv-sit { margin-top: 8px; font-size: 13px; }
+    .fv-acoes { display: flex; }
   }
+  @media (min-width: 1100px) { .fv-list { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   @media (min-width: 960px) { .fv-wrap { padding: 0 40px 80px; } }
 </style>
 
 <div class="fv">
   <div class="fv-wrap">
-    <%= render "shared/page_head", back_href: "/", back_id: "fv-back", eyebrow: "Salvos",
+    <%= render "shared/page_head", back_href: "/", back_id: "fv-back",
                title: "Favoritos", title_id: "fv-title", lead_id: "fv-lead" %>
     <div id="fv-body"></div>
   </div>
@@ -89,31 +95,66 @@
     return f(oh.opens_at) + '–' + f(oh.closes_at) + 'h';
   }
 
+  // Distância a partir da posição da página (latitude/longitude na URL).
+  var AQUI = (function () { var u = new URLSearchParams(QS), la = parseFloat(u.get('latitude')), lo = parseFloat(u.get('longitude')); return isNaN(la) || isNaN(lo) ? null : [la, lo]; })();
+  function distancia(cw) {
+    if (!AQUI || cw.latitude == null || cw.longitude == null) return null;
+    var r = Math.PI / 180, dLa = (cw.latitude - AQUI[0]) * r, dLo = (cw.longitude - AQUI[1]) * r;
+    var a = Math.sin(dLa / 2) * Math.sin(dLa / 2) + Math.cos(AQUI[0] * r) * Math.cos(cw.latitude * r) * Math.sin(dLo / 2) * Math.sin(dLo / 2);
+    var km = 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return km < 1 ? Math.round(km * 1000) + ' m' : km.toFixed(1).replace('.', ',') + ' km';
+  }
+  // Situação de hoje: "Aberto até 18h" ou "Fechado · abre 8h".
+  function situacao(cw) {
+    var hrs = todayHours(cw.operating_hours);
+    if (cw.open_now) return hrs && hrs !== 'Fechado' ? 'Aberto até ' + hrs.split('–')[1] : 'Aberto';
+    if (hrs && hrs !== 'Fechado') return 'Fechado · abre ' + hrs.split('–')[0] + 'h';
+    return 'Fechado hoje';
+  }
+  function precoMin(cw) {
+    var p = (cw.services || []).map(function (s) { return Number(s.price); }).filter(function (n) { return n > 0; });
+    if (!p.length) return null;
+    var m = Math.min.apply(null, p);
+    return Math.round(m) === m ? String(m) : m.toFixed(2).replace('.', ',');
+  }
+  function capa(cw) {
+    var cor = cw.logo_url ? (cw.cor_marca || null) : LoovLogos.brandOf(cw).color.bg;
+    var padrao = LoovCapa.padrao(cor, 'fv' + cw.id);
+    if (!cw.capa_url) return padrao;
+    return '<img src="' + esc(cw.capa_url) + '" alt="" loading="lazy" data-padrao="' + cw.id + '">';
+  }
+
   function card(cw) {
-    var open = !!cw.open_now, n = Number(cw.reviews_count) || 0, avg = Number(cw.rating_avg) || 0;
-    var svcs = Array.isArray(cw.services) ? cw.services.length : 0, hrs = todayHours(cw.operating_hours);
-    var addr = [cw.bairro, cw.cidade].filter(Boolean).join(' · ') || cw.address || '—';
-    return '<a class="fv-card" href="/car_washes/' + cw.id + QS + '" data-card="' + cw.id + '">' +
-      '<div class="fv-top"><div class="fv-logo">' + LoovLogos.logoOf(cw) + '</div>' +
-        '<div class="fv-txt"><div class="fv-name">' + esc(cw.name) + '</div><div class="fv-addr">' + esc(addr) + '</div></div>' +
-        '<button type="button" class="fv-heart" data-remove="' + cw.id + '" aria-label="Tirar ' + esc(cw.name) + ' dos favoritos">' + icon('heart', 18) + '</button></div>' +
-      '<div class="fv-stats">' +
-        '<span class="fv-open' + (open ? ' is-on' : '') + '"><i></i>' + (open ? 'ABERTO' : 'FECHADO') + '</span>' +
-        (n > 0
-          ? '<span class="fv-meta">' + icon('star', 11, { color: 'var(--coral-500)' }) + avg.toFixed(1).replace('.', ',') + '<small>· ' + n + '</small></span>'
-          : '<span class="fv-meta is-quiet">' + icon('star', 11) + '—</span>') +
-        (hrs ? '<span class="fv-meta">' + icon('clock', 11) + hrs + '</span>' : '') +
-        (svcs ? '<span class="fv-meta">' + icon('grid', 11) + svcs + ' ' + (svcs === 1 ? 'serviço' : 'serviços') + '</span>' : '') +
-      '</div></a>';
+    var n = Number(cw.reviews_count) || 0, avg = Number(cw.rating_avg) || 0;
+    var href = '/car_washes/' + cw.id + QS, dist = distancia(cw), preco = precoMin(cw);
+    var onde = [cw.bairro || cw.cidade, dist].filter(Boolean).join(' · ');
+    return '<div class="fv-card" data-card="' + cw.id + '">' +
+      '<a class="fv-capa" href="' + href + '" aria-label="' + esc(cw.name) + '">' + capa(cw) +
+        '<span class="fv-logo">' + LoovLogos.logoOf(cw) + '</span></a>' +
+      '<button type="button" class="fv-heart" data-remove="' + cw.id + '" aria-label="Tirar ' + esc(cw.name) + ' dos favoritos">' + icon('heart', 17) + '</button>' +
+      '<a class="fv-name" href="' + href + '">' + esc(cw.name) + '</a>' +
+      (onde ? '<div class="fv-addr">' + esc(onde) + '</div>' : '') +
+      '<div class="fv-sit' + (cw.open_now ? '' : ' is-off') + '"><i></i>' + situacao(cw) +
+        (n > 0 ? '<span class="sep">·</span>' + icon('star', 12) + avg.toFixed(1).replace('.', ',') : '') + '</div>' +
+      '<div class="fv-acoes"><a class="fv-agendar" href="' + href + '">Agendar</a>' +
+        (preco ? '<span class="fv-preco">a partir de R$ ' + preco + '</span>' : '') + '</div>' +
+    '</div>';
   }
 
   function render() {
     var n = LIST.length;
-    $('fv-title').innerHTML = n ? 'Seus <em>favoritos</em>.' : 'Favoritos';
-    $('fv-lead').textContent = n ? n + (n === 1 ? ' lava-rápido salvo' : ' lava-rápidos salvos') + ' pra agendar mais rápido.' : '';
+    $('fv-title').textContent = 'Favoritos';
+    $('fv-lead').textContent = n ? n + (n === 1 ? ' salvo' : ' salvos') : '';
     $('fv-body').innerHTML = LIST.length
       ? '<div class="fv-list">' + LIST.map(card).join('') + '</div>'
       : LoovParaBrisa.html({ big: 'Nada<br>salvo', tv: { d: 'heart', p: 'nenhum ainda', t: 'Sem favoritos ainda' }, text: 'Abra um lava-rápido e toque no coração pra salvá-lo aqui. Assim você agenda mais rápido na próxima.', cta: { label: 'Explorar lava-rápidos', href: '/' + QS } });
+    // Foto da capa que não carrega vira o padrão na cor do logo.
+    Array.prototype.forEach.call(document.querySelectorAll('#fv-body img[data-padrao]'), function (img) {
+      img.addEventListener('error', function () {
+        var cw = LIST.filter(function (x) { return x.id === Number(img.dataset.padrao); })[0];
+        if (cw) img.outerHTML = LoovCapa.padrao(cw.logo_url ? (cw.cor_marca || null) : LoovLogos.brandOf(cw).color.bg, 'fv' + cw.id);
+      });
+    });
   }
 
   // Tirar: some na hora (otimista); se o servidor falhar, volta pro lugar.
