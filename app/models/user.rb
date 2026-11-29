@@ -26,6 +26,28 @@ class User < ApplicationRecord
   # do regex acima, senão "abc-1234" seria rejeitado sem nunca ser normalizado.
   before_validation :normalize_vehicle_plate
 
+  # Nome sempre com a primeira letra de cada palavra maiúscula, mesmo que a
+  # pessoa tenha digitado tudo em minúscula (ou maiúscula): "jorge DOS santos"
+  # vira "Jorge dos Santos". As partículas ficam minúsculas, menos no começo.
+  PARTICULAS_NOME = %w[da das de del do dos].freeze
+  before_validation :normalizar_nome, if: :will_save_change_to_full_name?
+
+  def self.nome_proprio(nome)
+    nome.to_s.strip.split(/\s+/).each_with_index.map { |palavra, i|
+      baixa = palavra.downcase
+      if i.positive? && PARTICULAS_NOME.include?(baixa)
+        baixa
+      else
+        # "ana-maria" → "Ana-Maria", "d'ávila" → "D'Ávila".
+        baixa.split(/([-'’])/).map { |pedaco| pedaco.match?(/\A[-'’]\z/) ? pedaco : pedaco.capitalize }.join
+      end
+    }.join(" ")
+  end
+
+  def normalizar_nome
+    self.full_name = self.class.nome_proprio(full_name) if full_name.present?
+  end
+
   def client?;    role == "client";    end
   def owner?;     role == "owner";     end
   def attendant?; role == "attendant"; end
