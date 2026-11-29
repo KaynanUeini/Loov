@@ -55,6 +55,39 @@
   .dp-chip[aria-pressed="true"] { background: var(--cream); border-color: var(--cream); color: var(--obsidian); }
 
   .dp-list { display: grid; grid-template-columns: 1fr; gap: 14px; padding: 20px var(--pad) 80px; }
+  /* Busca pelo nome, o mesmo jeito do app: tocar no campo entra no modo
+     busca (Cancelar ao lado; somem o resumo, a ordenação e o botão do mapa);
+     sem texto, as buscas recentes; com texto, as vagas cujo nome bate. Fica
+     na própria linha, abaixo do resumo e da ordenação (do lado não cabe,
+     por causa do mapa): 16 px deles e 16 px até a lista. */
+  .dp-busca { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; margin: 16px var(--pad) 0; }
+  .dp-busca-campo { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 14px; border-radius: 14px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); color: rgba(250,250,246,.7); transition: border-color .15s; }
+  .dp-busca-campo:focus-within, .dp.is-buscando .dp-busca-campo { border-color: rgba(250,250,246,.45); }
+  .dp-busca-campo input { flex: 1; min-width: 0; height: 44px; border: 0 !important; outline: 0; background: transparent !important; box-shadow: none !important; color: var(--cream) !important; -webkit-text-fill-color: var(--cream); caret-color: var(--coral-500); font: 15px 'Inter', sans-serif; padding: 0 !important; }
+  .dp-busca-campo input::-webkit-search-cancel-button { display: none; }
+  .dp-busca-campo input::placeholder { color: rgba(250,250,246,.45); }
+  .dp-busca-x { display: none; width: 28px; height: 28px; border-radius: 14px; border: 0; background: rgba(250,250,246,.14); color: var(--cream); align-items: center; justify-content: center; cursor: pointer; }
+  .dp-busca-x.on { display: inline-flex; }
+  .dp-busca-cancelar { display: none; height: 44px; padding: 0 2px; border: 0; background: none; color: var(--cream); font-size: 14px; font-weight: 600; cursor: pointer; }
+  .dp.is-buscando .dp-busca-cancelar { display: inline-block; }
+  .dp.is-buscando #dp-strip, .dp.is-buscando #dp-sort, .dp.is-buscando .dp-maptoggle { display: none !important; }
+  .dp-recentes { padding: 22px var(--pad) 40px; }
+  .dp-recentes h2 { margin: 0 0 8px !important; font-family: 'Space Grotesk', sans-serif !important; font-weight: 600; font-size: 20px; letter-spacing: -0.3px; color: var(--cream) !important; }
+  .dp-recentes > p { margin: 6px 0 0; font-size: 13px; line-height: 19px; color: #b5ae9f; }
+  .dp-rec { display: flex; align-items: center; gap: 12px; padding: 10px 0; color: var(--cream) !important; text-decoration: none; cursor: pointer; width: 100%; border: 0; background: none; text-align: left; font: inherit; }
+  .dp-rec-logo { flex: 0 0 52px; height: 52px; }
+  .dp-rec-logo svg, .dp-rec-logo img { width: 100%; height: 100%; display: block; }
+  .dp-rec-b { flex: 1; min-width: 0; }
+  .dp-rec-n { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 15px; letter-spacing: -0.2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dp-rec-s { margin-top: 2px; font-size: 12px; color: #9e9688; }
+  .dp-rec-s.vaga { display: flex; align-items: center; gap: 4px; color: var(--coral-300, #e8a48a); font-weight: 600; }
+  .dp-rec-x { flex: 0 0 auto; padding: 6px; border: 0; background: none; color: var(--ash); cursor: pointer; display: flex; }
+  .dp-busca-conta { margin: 16px var(--pad) 0; font-size: 13px; color: #b5ae9f; }
+  .dp-busca-conta + .dp-list { padding-top: 10px; }
+  .dp-busca-nada { padding: 28px var(--pad) 80px; text-align: center; }
+  .dp-busca-nada h3 { margin: 0 !important; font-family: 'Space Grotesk', sans-serif !important; font-weight: 600; font-size: 16px; letter-spacing: -0.2px; color: var(--cream) !important; }
+  .dp-busca-nada p { margin: 6px auto 0; max-width: 42ch; font-size: 13px; line-height: 19px; color: #b5ae9f; }
+  .dp-pin.is-fora { background: var(--paper); color: var(--ash); opacity: .5; }
   .dp-card.is-hot { box-shadow: 0 0 0 2px var(--coral-500), 0 18px 32px rgba(0,0,0,.35); }
   .dp-stat b small { font-size: 15px; letter-spacing: 0; margin-right: 3px; font-weight: 600; }
   .dp-when { color: var(--coral-500); font-weight: 600; }
@@ -398,6 +431,14 @@
       <div class="dp-left">
         <div id="dp-strip"></div>
         <div class="dp-sort" id="dp-sort" role="group" aria-label="Ordenar"></div>
+        <div class="dp-busca" id="dp-busca" hidden>
+          <label class="dp-busca-campo">
+            <i data-feather="search" style="width:16px;height:16px"></i>
+            <input type="search" id="dp-q" placeholder="Buscar lava-rápido pelo nome" aria-label="Buscar lava-rápido pelo nome" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
+            <button type="button" class="dp-busca-x" id="dp-q-x" aria-label="Limpar busca"><i data-feather="x" style="width:14px;height:14px"></i></button>
+          </label>
+          <button type="button" class="dp-busca-cancelar" id="dp-q-cancelar">Cancelar</button>
+        </div>
         <div id="dp-body"></div>
       </div>
       <aside class="dp-mapcol" aria-label="Mapa das vagas"><div class="dp-map" id="dp-map"></div></aside>
@@ -433,8 +474,21 @@
   var state = {
     loc: 'pending', coords: null, loading: true, items: [], sortBy: 'relevance',
     openId: null, target: null, selectedId: null, reserving: false,
-    appt: null, secondsLeft: 0, outcome: null
+    appt: null, secondsLeft: 0, outcome: null,
+    busca: '', buscando: false, buscaConf: false
   };
+  // Buscas recentes: a mesma lista da busca da Home (no navegador).
+  var RECENTES_KEY = 'loov_recent_shops';
+  function lerRecentes() { try { var r = JSON.parse(localStorage.getItem(RECENTES_KEY) || '[]'); return Array.isArray(r) ? r.slice(0, 15) : []; } catch (e) { return []; } }
+  function gravarRecentes(l) { try { localStorage.setItem(RECENTES_KEY, JSON.stringify(l)); } catch (e) {} }
+  function salvarRecente(cw) {
+    if (!cw || cw.id == null) return;
+    var snap = { id: cw.id, name: cw.name, bairro: cw.bairro, cidade: cw.cidade, address: cw.address, logo_url: cw.logo_url };
+    gravarRecentes([snap].concat(lerRecentes().filter(function (x) { return String(x.id) !== String(cw.id); })).slice(0, 15));
+  }
+  function normaliza(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  // Só pelo nome do lava-rápido (serviço e bairro não entram).
+  function bateBusca(it) { var q = normaliza(state.busca.trim()); return !q || normaliza(it.car_wash && it.car_wash.name).indexOf(q) !== -1; }
 
   // ── utilitários ──────────────────────────────────────────────────────────
   function $(id) { return document.getElementById(id); }
@@ -571,6 +625,8 @@
       ? SORTS.map(function (o) { return '<button type="button" class="dp-chip" data-sort="' + o.key + '" aria-pressed="' + (state.sortBy === o.key) + '">' + icon(o.icon, 12) + o.label + '</button>'; }).join('')
       : '';
     var body = $('dp-body');
+    $('dp-busca').hidden = state.loc !== 'granted';
+    if (state.buscando && state.loc === 'granted') { body.innerHTML = buscaHtml(valid); renderMap(valid); return; }
     if (state.loc === 'pending') {
       body.innerHTML = '<div class="dp-state"><div class="dp-spin"></div><p style="margin-top:12px">Localizando você…</p></div>';
     } else if (state.loc !== 'granted') {
@@ -593,6 +649,57 @@
     renderMap(valid);
   }
 
+  // ── busca ────────────────────────────────────────────────────────────────
+  function buscaHtml(valid) {
+    var q = state.busca.trim();
+    if (!q) {
+      var rec = lerRecentes();
+      return '<div class="dp-recentes"><h2>Buscas recentes</h2>' + (rec.length ? rec.map(function (shop) {
+        var it = valid.find(function (x) { return String(x.car_wash.id) === String(shop.id); });
+        var sub = it
+          ? '<div class="dp-rec-s vaga">' + icon('zap', 11) + 'Vaga às ' + fmtTime(it.slots[0]) + '</div>'
+          : '<div class="dp-rec-s">Sem vaga agora' + (shop.bairro ? ' · ' + esc(shop.bairro) : '') + '</div>';
+        var dentro = '<span class="dp-rec-logo">' + (window.LoovLogos ? LoovLogos.logoOf(shop) : '') + '</span>' +
+          '<span class="dp-rec-b"><div class="dp-rec-n">' + esc(shop.name) + '</div>' + sub + '</span>';
+        // Com vaga: abre a reserva. Sem vaga: a página do lava-rápido, pra agendar.
+        var abre = it
+          ? '<button type="button" class="dp-rec" data-open="' + shop.id + '">' + dentro + '</button>'
+          : '<a class="dp-rec" data-rec-pagina="' + shop.id + '" href="/car_washes/' + shop.id + coordsQs() + '">' + dentro + '</a>';
+        return '<div style="display:flex;align-items:center;gap:8px">' + abre +
+          '<button type="button" class="dp-rec-x" data-tira-recente="' + shop.id + '" aria-label="Tirar ' + esc(shop.name) + ' das buscas recentes">' + icon('x', 16) + '</button></div>';
+      }).join('') : '<p>Nada por aqui ainda. Digite acima pra procurar um lava-rápido pelo nome.</p>') + '</div>';
+    }
+    var achados = sortItems(valid.filter(bateBusca), state.sortBy);
+    if (!achados.length) {
+      // Digitando: só a linha de texto. Depois do Enter, a resposta com peso
+      // e o caminho pra agendar na busca da Home.
+      var txt = 'O Last Minute mostra só quem tem horário livre nos próximos 30 minutos, a até 5 km.';
+      return state.buscaConf
+        ? '<div class="dp-pb">' + LoovParaBrisa.html({ dark: true, big: 'Sem<br>vaga', text: 'Nenhuma vaga agora com "' + esc(q) + '". ' + txt,
+            cta: { label: 'Procurar "' + esc(q) + '" pra agendar', href: '/?busca=' + encodeURIComponent(q) } }) + '</div>'
+        : '<div class="dp-busca-nada"><h3>Nenhuma vaga agora com "' + esc(q) + '"</h3><p>' + txt + '</p></div>';
+    }
+    var common = commonSlot(achados), allSame = achados.every(function (it) { return it.slots[0] === common; }), now = Date.now();
+    return '<div class="dp-busca-conta">' + (achados.length === 1 ? '1 vaga com esse nome' : achados.length + ' vagas com esse nome') + '</div>' +
+      '<div class="dp-list">' + achados.map(function (it) { return card(it, now, allSame ? null : common); }).join('') + '</div>';
+  }
+  function coordsQs() { return state.coords ? '?latitude=' + state.coords.latitude + '&longitude=' + state.coords.longitude : ''; }
+  function entraBusca() {
+    if (state.buscando) return;
+    state.buscando = true;
+    $('dp').classList.add('is-buscando');
+    if ($('dp').classList.contains('map-mode')) toggleMapMode();
+    render();
+  }
+  function cancelaBusca() {
+    var q = $('dp-q');
+    q.value = ''; state.busca = ''; state.buscaConf = false; state.buscando = false;
+    $('dp-q-x').classList.remove('on');
+    $('dp').classList.remove('is-buscando');
+    q.blur();
+    render();
+  }
+
   // ── mapa ─────────────────────────────────────────────────────────────────
   var map = null, pins = {}, meMarker = null, fitted = false;
   var wideMap = window.matchMedia('(min-width: 1100px)');
@@ -611,7 +718,8 @@
       var cw = it.car_wash, lat = parseFloat(cw.latitude), lng = parseFloat(cw.longitude);
       if (isNaN(lat) || isNaN(lng)) return;
       var p = itemMinPrice(it);
-      var html = '<div class="dp-pin" data-pin="' + cw.id + '">' + (isFinite(p) ? 'R$ ' + (Math.round(p) === p ? p : money(p, 2)) : esc(cw.name)) + '</div>';
+      var fora = state.buscando && !bateBusca(it);
+      var html = '<div class="dp-pin' + (fora ? ' is-fora' : '') + '" data-pin="' + cw.id + '">' + (isFinite(p) ? 'R$ ' + (Math.round(p) === p ? p : money(p, 2)) : esc(cw.name)) + '</div>';
       var m = L.marker([lat, lng], { icon: L.divIcon({ html: html, className: 'dp-pin-wrap', iconSize: null }), keyboard: true, title: cw.name, riseOnHover: true });
       m.on('click', function () { openSheet(it); });
       m.on('mouseover', function () { hot(cw.id, true); });
@@ -1069,7 +1177,17 @@
   // ── eventos ──────────────────────────────────────────────────────────────
   document.addEventListener('click', function (e) {
     var t;
-    if ((t = e.target.closest('[data-open]'))) { var it = state.items.find(function (x) { return String(x.car_wash.id) === t.dataset.open; }); if (it) openSheet(it); return; }
+    if ((t = e.target.closest('[data-tira-recente]'))) {
+      var id = t.dataset.tiraRecente;
+      gravarRecentes(lerRecentes().filter(function (x) { return String(x.id) !== String(id); }));
+      render(); return;
+    }
+    if ((t = e.target.closest('[data-rec-pagina]'))) { var r0 = lerRecentes().find(function (x) { return String(x.id) === t.dataset.recPagina; }); if (r0) salvarRecente(r0); return; }
+    if ((t = e.target.closest('[data-open]'))) {
+      var it = state.items.find(function (x) { return String(x.car_wash.id) === t.dataset.open; });
+      if (it) { if (state.buscando) salvarRecente(it.car_wash); openSheet(it); }
+      return;
+    }
     if ((t = e.target.closest('[data-sort]'))) { state.sortBy = t.dataset.sort; render(); return; }
     if (e.target.closest('#dp-retry')) { retryLocation(); return; }
     if ((t = e.target.closest('[data-canc]'))) {
@@ -1087,6 +1205,28 @@
   document.addEventListener('mouseover', function (e) { var c = e.target.closest('.dp-card'); if (c && !c.contains(e.relatedTarget)) hot(c.dataset.open, true); });
   document.addEventListener('mouseout', function (e) { var c = e.target.closest('.dp-card'); if (c && !c.contains(e.relatedTarget)) hot(c.dataset.open, false); });
   $('dp-maptoggle').addEventListener('click', toggleMapMode);
+  (function () {
+    var q = $('dp-q');
+    q.addEventListener('focus', entraBusca);
+    q.addEventListener('click', entraBusca);
+    q.addEventListener('input', function () {
+      entraBusca();
+      state.busca = q.value; state.buscaConf = false;
+      $('dp-q-x').classList.toggle('on', !!q.value);
+      render();
+    });
+    q.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); state.buscaConf = true; render(); q.blur(); }
+      if (e.key === 'Escape') cancelaBusca();
+    });
+    $('dp-q-x').addEventListener('click', function (e) {
+      e.preventDefault();
+      q.value = ''; state.busca = ''; state.buscaConf = false;
+      $('dp-q-x').classList.remove('on');
+      render(); q.focus();
+    });
+    $('dp-q-cancelar').addEventListener('click', cancelaBusca);
+  })();
   wideMap.addEventListener('change', function () { renderMap(validItems()); });
   // Contagem "em Xmin" dos cards se atualiza sozinha (como o app, a cada 15s).
   setInterval(function () { if (!state.appt && !state.loading && state.loc === 'granted') render(); }, 15000);

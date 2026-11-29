@@ -1092,6 +1092,14 @@
     state.visible = pageSize();
     renderGreeting(); waveOnce(); renderLoc(); renderCategories(); renderFilters(); renderList();
     initLocation();
+    // Veio do Last Minute ("Procurar … pra agendar"): a busca já abre com o
+    // nome, mostrando os lava-rápidos pra agendar.
+    var u = new URL(window.location), bq = u.searchParams.get('busca');
+    if (bq) {
+      u.searchParams.delete('busca'); history.replaceState(null, '', u);
+      input.value = bq; state.search = bq; state.searchConfirmed = false;
+      setSearchMode(true);
+    }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
