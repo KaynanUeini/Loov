@@ -1,0 +1,141 @@
+<%#
+  Notificações no padrão Loov: a mesma peça pro painel do sino (navbar) e pra
+  página /client/notifications. Título grande sem etiqueta, filtros em
+  pílula (Spotify), grupos por dia (Apple), logo do lava-rápido com um selo
+  do tipo (sem quadradinhos coloridos), não lida = ponto e negrito em tinta,
+  e a ação no próprio aviso (Avaliar, Ver rota, Agendar de novo). Sem coral:
+  aqui não tem Last Minute nem botão de efetivar.
+%>
+<%= render "shared/loov_logos" %>
+<style>
+  .ln-filtros { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+  .ln-filtros::-webkit-scrollbar { display: none; }
+  .ln-filtro { flex-shrink: 0; height: 32px; padding: 0 12px; border-radius: 16px; border: 0; background: var(--sand); color: var(--ink); font: 600 12.5px 'Inter', sans-serif; cursor: pointer; }
+  .ln-filtro[aria-pressed="true"] { background: var(--ink); color: var(--cream); }
+  .ln-grupo { padding: 12px 20px 4px; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 13px; color: var(--graphite); }
+  .ln-item { position: relative; display: flex; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--sand); color: var(--ink); transition: background .15s; }
+  .ln-item:hover { background: var(--cream); }
+  .ln-av { position: relative; flex: 0 0 40px; height: 40px; }
+  .ln-av-logo { width: 40px; height: 40px; border-radius: 50%; overflow: hidden; background: var(--sand); display: flex; align-items: center; justify-content: center; }
+  .ln-av-logo svg, .ln-av-logo img { width: 100%; height: 100%; display: block; object-fit: cover; }
+  .ln-tipo { position: absolute; right: -3px; bottom: -3px; width: 20px; height: 20px; border-radius: 50%; background: var(--paper); border: 1px solid var(--stone); display: flex; align-items: center; justify-content: center; color: var(--ink); }
+  .ln-tipo svg { width: 11px; height: 11px; display: block; }
+  .ln-b { flex: 1; min-width: 0; }
+  .ln-l1 { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .ln-t { font-size: 14px; font-weight: 500; line-height: 19px; color: var(--ink); }
+  .ln-item.is-nova .ln-t { font-weight: 700; }
+  /* O link do título cobre o aviso inteiro; a ação fica por cima dele. */
+  .ln-link { color: inherit !important; text-decoration: none !important; }
+  .ln-link::after { content: ''; position: absolute; inset: 0; }
+  .ln-q { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--graphite); white-space: nowrap; }
+  .ln-ponto { width: 7px; height: 7px; border-radius: 50%; background: var(--ink); display: inline-block; }
+  .ln-x { margin-top: 3px; font-size: 13px; line-height: 18px; color: var(--graphite); overflow-wrap: anywhere; }
+  .ln-curto .ln-x { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .ln-acao { position: relative; z-index: 1; display: inline-flex; align-items: center; height: 32px; margin-top: 10px; padding: 0 14px; border-radius: 16px; font: 600 12.5px 'Inter', sans-serif; text-decoration: none !important; transition: background .15s, color .15s; }
+  .ln-acao.cheio { background: var(--ink); color: var(--cream) !important; }
+  .ln-acao.cheio:hover { background: #3a342c; }
+  .ln-acao.contorno { border: 1.5px solid var(--ink); color: var(--ink) !important; }
+  .ln-acao.contorno:hover { background: var(--ink); color: var(--cream) !important; }
+  .ln-vazio { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 28px 20px 30px; }
+  .ln-vazio b { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 18px; color: var(--ink); }
+  .ln-vazio p { margin: 0; max-width: 30ch; font-size: 13px; line-height: 19px; color: var(--graphite); }
+</style>
+<script nonce="<%= csp_nonce %>">
+window.LoovNotif = window.LoovNotif || (function () {
+  // O selo de cada tipo (traço em tinta) e a ação, quando há uma.
+  var P = {
+    ok: 'M20 6 9 17l-5-5', x: 'M18 6 6 18M6 6l12 12',
+    estrela: 'M12 2l3 6.5 7 .9-5.1 4.8 1.3 7-6.2-3.4-6.2 3.4 1.3-7L2 9.4l7-.9z',
+    msg: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
+    cal: 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4', presente: 'M20 12v9H4v-9M2 7h20v5H2zM12 21V7',
+    relogio: 'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0', alerta: 'M12 8v5M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z',
+    sino: 'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0'
+  };
+  var TIPO = {
+    appointment_confirmed: { p: P.ok, cat: 'agenda' },
+    appointment_rejected: { p: P.x, cat: 'agenda' },
+    appointment_cancelled: { p: P.cal, cat: 'agenda' },
+    appointment_no_show: { p: P.alerta, cat: 'agenda' },
+    review_available: { p: P.estrela, cat: 'avaliacao' },
+    owner_message: { p: P.msg, cat: 'mensagem' },
+    loyalty_reward: { p: P.presente, cat: 'vale' },
+    loyalty_reward_expiring: { p: P.relogio, cat: 'vale' }
+  };
+  var FILTROS = [['tudo', 'Tudo'], ['agenda', 'Agendamentos'], ['avaliacao', 'Avaliações'], ['mensagem', 'Mensagens'], ['vale', 'Vales']];
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function svg(d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>'; }
+  function categoria(n) { return (TIPO[n.type] || {}).cat || 'outros'; }
+  function quando(iso) {
+    if (!iso) return '';
+    var t = new Date(iso), s = Math.floor((Date.now() - t.getTime()) / 1000);
+    if (s < 60) return 'agora';
+    if (s < 3600) return 'há ' + Math.floor(s / 60) + ' min';
+    if (s < 86400) return 'há ' + Math.floor(s / 3600) + ' h';
+    if (s < 604800) return ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][t.getDay()];
+    return t.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+  }
+  function grupoDe(iso) {
+    var d = new Date(iso), hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+    var dias = Math.floor((hoje - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000);
+    return dias <= 0 ? 'Hoje' : dias === 1 ? 'Ontem' : dias < 7 ? 'Esta semana' : 'Antes';
+  }
+  function qs() { var q = new URLSearchParams(location.search); return q.get('latitude') ? '?latitude=' + q.get('latitude') + '&longitude=' + q.get('longitude') : ''; }
+  // Pra onde o aviso leva e qual botão ele ganha.
+  function destino(n) {
+    var m = /-(\d+)$/.exec(n.id || ''), id = n.appointment_id || (m && m[1]);
+    if (n.type === 'review_available') return '/appointments' + qs() + (id ? '#avaliar-' + id : '');
+    if (/^appointment_/.test(n.type || '')) return '/appointments' + qs();
+    if (n.loja && n.loja.id) return '/car_washes/' + n.loja.id + qs();
+    return '/client/notifications' + qs();
+  }
+  function acao(n) {
+    var L = n.loja;
+    if (n.type === 'review_available') return { txt: 'Avaliar', href: destino(n), cls: 'cheio' };
+    if (n.type === 'appointment_confirmed' && L && L.lat != null && L.lng != null)
+      return { txt: 'Ver rota', href: 'https://www.google.com/maps/dir/?api=1&destination=' + L.lat + ',' + L.lng, cls: 'contorno', fora: true };
+    if ((n.type === 'appointment_cancelled' || n.type === 'appointment_rejected') && L && L.id)
+      return { txt: 'Agendar de novo', href: '/car_washes/' + L.id + qs(), cls: 'contorno' };
+    if (/^loyalty_reward/.test(n.type || '') && L && L.id) return { txt: 'Agendar', href: '/car_washes/' + L.id + qs(), cls: 'contorno' };
+    return null;
+  }
+  function logo(n) {
+    if (n.loja && window.LoovLogos) return LoovLogos.logoOf(n.loja);
+    return '<span style="color:var(--ink);display:flex">' + svg(P.sino).replace('<svg ', '<svg width="18" height="18" ') + '</span>';
+  }
+  function item(n, curto) {
+    var t = TIPO[n.type] || { p: P.sino }, a = acao(n);
+    return '<article class="ln-item' + (n.read ? '' : ' is-nova') + (curto ? ' ln-curto' : '') + '">' +
+      '<span class="ln-av"><span class="ln-av-logo">' + logo(n) + '</span><span class="ln-tipo">' + svg(t.p) + '</span></span>' +
+      '<span class="ln-b">' +
+        '<span class="ln-l1"><a class="ln-link ln-t" href="' + esc(destino(n)) + '" data-notif-id="' + esc(n.id) + '">' + esc(n.title) + '</a>' +
+          '<span class="ln-q">' + quando(n.created_at) + (n.read ? '' : '<i class="ln-ponto" aria-label="Não lida"></i>') + '</span></span>' +
+        (n.desc ? '<span class="ln-x" style="display:block">' + esc(n.desc) + '</span>' : '') +
+        (a ? '<a class="ln-acao ' + a.cls + '" href="' + esc(a.href) + '"' + (a.fora ? ' target="_blank" rel="noopener"' : '') + '>' + a.txt + '</a>' : '') +
+      '</span></article>';
+  }
+  // Filtros: "Tudo" e só as categorias que têm aviso.
+  function filtrosHtml(lista, ativo) {
+    var tem = {}; lista.forEach(function (n) { tem[categoria(n)] = true; });
+    var vis = FILTROS.filter(function (f) { return f[0] === 'tudo' || tem[f[0]]; });
+    if (vis.length <= 2) return '';
+    return vis.map(function (f) { return '<button type="button" class="ln-filtro" data-ln-filtro="' + f[0] + '" aria-pressed="' + (ativo === f[0]) + '">' + f[1] + '</button>'; }).join('');
+  }
+  function listaHtml(lista, ativo, curto) {
+    var vis = lista.filter(function (n) { return ativo === 'tudo' || categoria(n) === ativo; });
+    var ordem = ['Hoje', 'Ontem', 'Esta semana', 'Antes'], g = {};
+    vis.forEach(function (n) { var k = grupoDe(n.created_at); (g[k] = g[k] || []).push(n); });
+    return ordem.filter(function (k) { return g[k]; }).map(function (k) {
+      return '<div class="ln-grupo">' + k + '</div>' + g[k].map(function (n) { return item(n, curto); }).join('');
+    }).join('');
+  }
+  function vazioHtml() {
+    return '<div class="ln-vazio"><svg width="64" height="64" viewBox="0 0 48 48" fill="none" stroke="var(--ink)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M33 19a9 9 0 0 0-18 0c0 10-4 13-4 13h26s-4-3-4-13"/><path d="M21.4 36a3 3 0 0 0 5.2 0"/><path d="M24 6v2M38 12l-1.5 1.5M10 12l1.5 1.5"/></svg>' +
+      '<b>Tudo em dia</b><p>Quando um lava-rápido responder ou chegar a hora de avaliar, aparece aqui.</p></div>';
+  }
+  function novasTxt(lista) {
+    var n = lista.filter(function (x) { return !x.read; }).length;
+    return n ? n + (n === 1 ? ' nova' : ' novas') : 'Tudo em dia';
+  }
+  return { filtrosHtml: filtrosHtml, listaHtml: listaHtml, vazioHtml: vazioHtml, novasTxt: novasTxt };
+})();
+</script>

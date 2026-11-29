@@ -1,15 +1,9 @@
 <%#
-  Notificações — porte da ClientNotificacoesScreen do app, com a mesma lista
-  (Client::NotificationsController#build_notifications) embutida na página.
-
-    · Cabeçalho padrão (shared/page_head). Abrir a página já marca todas como
-      lidas (Instagram, WhatsApp): nesta visita as novas mantêm o ponto coral
-      e a frase diz quantas chegaram; na próxima já vêm lidas.
-    · Cartão: ícone e etiqueta pelo tipo (CONFIRMADA, RECUSADA, CANCELADA,
-      AVALIAR, MENSAGEM), tempo relativo, ponto coral se não lida; texto
-      longo abre em "Ver detalhes".
-    · Tocar leva pra Agenda; "Avalie seu atendimento" já abre a tela de
-      avaliação daquele atendimento (/appointments#avaliar-ID).
+  Notificações — a mesma lista do app (Client::NotificationsController#build_notifications)
+  embutida na página, com o visual do painel do sino (shared/_notificacoes_loov):
+  título sem etiqueta, filtros, grupos por dia, logo do lava-rápido com o selo
+  do tipo, ponto em tinta nas novas e a ação no próprio aviso. Abrir a página
+  já marca todas como lidas; nesta visita as novas mantêm o ponto.
 %>
 <script src="/vendor/feather-4.29.2.min.js"></script>
 
@@ -17,43 +11,25 @@
   .loov-nav { background: var(--cream) !important; }
   .nt { background: var(--cream); color: var(--ink); min-height: 100vh; padding-top: 60px; }
   .nt *, .nt *::before, .nt *::after { box-sizing: border-box; }
-  .nt button { font-family: inherit; line-height: normal; cursor: pointer; }
-  .nt svg.feather { display: block; }
   .nt a { text-decoration: none; }
   .nt-wrap { width: 100%; max-width: 1120px; margin: 0 auto; padding: 0 20px 64px; }
-
-  /* Lista na largura de leitura; o cabeçalho segue a largura da página. */
-  .nt-list { display: grid; gap: 10px; max-width: 760px; padding-top: 28px; }
-  .nt-card { background: var(--paper); border: 1px solid var(--stone); border-radius: 16px; padding: 14px; box-shadow: 0 2px 6px -4px rgba(40,35,28,.2); transition: border-color .15s, box-shadow .2s; }
-  .nt-card:hover { border-color: var(--ink); box-shadow: 0 12px 28px -22px rgba(40,35,28,.55); }
-  .nt-card.is-unread { border-color: var(--coral-100); }
-  .nt-top { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 0; border: 0; background: transparent; text-align: left; color: var(--ink); }
-  .nt-ic { flex: 0 0 36px; height: 36px; border-radius: 50%; border: 1px solid; display: flex; align-items: center; justify-content: center; }
-  .nt-body { flex: 1; min-width: 0; }
-  .nt-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
-  .nt-tag { font-family: 'JetBrains Mono', monospace; font-size: 9px; letter-spacing: 1.2px; }
-  .nt-time { display: flex; align-items: center; gap: 6px; font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--ash); white-space: nowrap; }
-  .nt-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--coral-500); }
-  .nt-title { margin-bottom: 2px; font-size: 14px; font-weight: 600; }
-  .nt-desc { font-size: 12px; line-height: 17px; color: var(--graphite); }
-  .nt-card:not(.is-open) .nt-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .nt-card:not(.is-open) .nt-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .nt-more { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 10px; padding: 9px 0 0; border: 0; border-top: 1px solid var(--stone); background: transparent; color: var(--ink); font-size: 13px; font-weight: 600; } /* botão em frase: sem caixa alta e sem coral */
-  .nt-more:hover { color: var(--graphite); }
-
-  /* A ilustração do passarinho, como os vazios de Agendamentos e Fidelidade. */
-
-  @media (min-width: 720px) {
-    .nt-list { padding-top: 36px; gap: 12px; }
-    .nt-card { padding: 16px 18px; }
-  }
+  /* A lista na largura de leitura, num cartão só, como o painel do sino. */
+  .nt-lista { max-width: 760px; margin-top: 24px; background: var(--paper); border: 1px solid var(--stone); border-radius: 22px; overflow: hidden; }
+  .nt-lista .ln-item { padding: 14px 22px; }
+  .nt-lista .ln-grupo { padding: 16px 22px 6px; font-size: 14px; }
+  .nt-lista .ln-t { font-size: 15px; }
+  .nt-lista .ln-x { font-size: 13.5px; line-height: 19px; }
+  .nt-filtros { max-width: 760px; margin-top: 22px; }
+  .nt-filtros .ln-filtro { height: 34px; padding: 0 14px; font-size: 13px; }
   @media (min-width: 960px) { .nt-wrap { padding: 0 40px 80px; } }
 </style>
+<%= render "shared/notificacoes_loov" %>
 
 <div class="nt">
   <div class="nt-wrap">
     <%= render "shared/page_head", back_href: "/users/edit", back_id: "nt-back", eyebrow: "Central",
                title: "Notificações", title_id: "nt-title", lead_id: "nt-lead" %>
+    <div class="ln-filtros nt-filtros" id="nt-filtros"></div>
     <div id="nt-body"></div>
   </div>
   <%= render "shared/site_footer", audience: :client %>
@@ -63,75 +39,29 @@
 (function () {
   var LIST = <%= raw json_escape(@notifications.to_json) %>;
   var CSRF = (document.querySelector('meta[name="csrf-token"]') || {}).content;
-  // Mesma tabela do app (TYPE_META).
-  var TYPE_META = {
-    appointment_confirmed: { icon: 'check-circle',   color: 'var(--mint-500, #3fa66b)', bg: '#d6ecde',        border: '#b5d8c1',          label: 'CONFIRMADA' },
-    appointment_rejected:  { icon: 'x-circle',       color: 'var(--rose-500, #c0392b)', bg: '#fdecec',        border: '#f5cccc',          label: 'RECUSADA' },
-    appointment_cancelled: { icon: 'x-circle',       color: 'var(--graphite)',          bg: 'var(--sand)',    border: 'var(--stone)',     label: 'CANCELADA' },
-    review_available:      { icon: 'star',           color: 'var(--coral-500)',         bg: 'var(--coral-50)', border: 'var(--coral-100)', label: 'AVALIAR' },
-    owner_message:         { icon: 'message-circle', color: 'var(--coral-500)',         bg: 'var(--coral-50)', border: 'var(--coral-100)', label: 'MENSAGEM' },
-    loyalty_reward:        { icon: 'gift',           color: 'var(--coral-500)',         bg: 'var(--coral-50)', border: 'var(--coral-100)', label: 'VALE' },
-    loyalty_reward_expiring: { icon: 'clock',        color: 'var(--coral-700)',         bg: 'var(--coral-50)', border: 'var(--coral-100)', label: 'VALE VENCENDO' }
-  };
-  var FALLBACK = { icon: 'bell', color: 'var(--graphite)', bg: 'var(--sand)', border: 'var(--stone)', label: 'AVISO' };
-  var open = {};
-
+  var filtro = 'tudo';
   function $(id) { return document.getElementById(id); }
-  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function icon(n, size, extra) { return window.feather && feather.icons[n] ? feather.icons[n].toSvg(Object.assign({ width: size, height: size }, extra || {})) : ''; }
-  function relTime(iso) {
-    if (!iso) return '';
-    var t = new Date(iso), s = Math.floor((Date.now() - t.getTime()) / 1000);
-    if (s < 60) return 'agora';
-    if (s < 3600) return 'há ' + Math.floor(s / 60) + ' min';
-    if (s < 86400) return 'há ' + Math.floor(s / 3600) + 'h';
-    if (s < 604800) return 'há ' + Math.floor(s / 86400) + 'd';
-    return t.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
-  }
   function post(url, method) {
     return fetch(url, { method: method, credentials: 'same-origin', headers: { Accept: 'application/json', 'X-CSRF-Token': CSRF } });
   }
-
-  function card(n) {
-    var m = TYPE_META[n.type] || FALLBACK, desc = n.desc || '', long = desc.length > 80, isOpen = !!open[n.id];
-    return '<article class="nt-card' + (n.read ? '' : ' is-unread') + (isOpen ? ' is-open' : '') + '">' +
-      '<button type="button" class="nt-top" data-tap="' + esc(n.id) + '">' +
-        '<span class="nt-ic" style="background:' + m.bg + ';border-color:' + m.border + ';color:' + m.color + '">' + icon(m.icon, 15) + '</span>' +
-        '<span class="nt-body"><span class="nt-meta"><span class="nt-tag" style="color:' + m.color + '">' + m.label + '</span>' +
-          '<span class="nt-time">' + relTime(n.created_at) + (n.read ? '' : '<span class="nt-dot" aria-label="não lida"></span>') + '</span></span>' +
-          '<span class="nt-title" style="display:block">' + esc(n.title) + '</span>' +
-          '<span class="nt-desc">' + esc(desc) + '</span></span>' +
-      '</button>' +
-      (long ? '<button type="button" class="nt-more" data-more="' + esc(n.id) + '" aria-expanded="' + isOpen + '">' + (isOpen ? 'Ocultar detalhes' : 'Ver detalhes') + icon(isOpen ? 'chevron-up' : 'chevron-down', 14) + '</button>' : '') +
-    '</article>';
-  }
-
+  // O visual é o mesmo do painel do sino (shared/_notificacoes_loov).
   function render() {
-    var unread = LIST.filter(function (n) { return !n.read; }).length;
-    $('nt-title').innerHTML = LIST.length ? 'Suas <em>notificações</em>.' : 'Notificações';
-    $('nt-lead').textContent = !LIST.length ? ''
-      : unread ? unread + (unread === 1 ? ' nova' : ' novas') + ' desde a última visita.' : 'Você está em dia.';
+    var N = window.LoovNotif;
+    $('nt-title').textContent = 'Notificações';
+    $('nt-lead').textContent = LIST.length ? N.novasTxt(LIST) : '';
+    $('nt-filtros').innerHTML = N.filtrosHtml(LIST, filtro);
     $('nt-body').innerHTML = LIST.length
-      ? '<div class="nt-list">' + LIST.map(card).join('') + '</div>'
-      : LoovParaBrisa.html({ big: 'Tudo<br>em dia', text: 'Você está em dia, sem notificações pendentes.' });
+      ? '<div class="nt-lista">' + N.listaHtml(LIST, filtro, false) + '</div>'
+      : LoovParaBrisa.html({ big: 'Tudo<br>em dia', text: 'Quando um lava-rápido responder ou chegar a hora de avaliar, aparece aqui.' });
   }
 
-  // Tocar leva pra Agenda — ou direto pra avaliação, quando é o aviso
-  // "Avalie seu atendimento". A leitura já foi marcada ao abrir a página.
-  function tap(id) {
-    var n = LIST.filter(function (x) { return x.id === id; })[0]; if (!n) return;
-    if (n.type === 'review_available') { var m = /-(\d+)$/.exec(n.id); location.href = '/appointments' + location.search + (m ? '#avaliar-' + m[1] : ''); }
-    else if (/^appointment_/.test(n.type || '')) location.href = '/appointments' + location.search;
-    else if (/^loyalty_reward/.test(n.type || '') && n.car_wash_id) location.href = '/car_washes/' + n.car_wash_id + location.search;
-  }
   // Abrir já conta como ler tudo; a lista desta visita segue mostrando o
   // ponto nas novas.
   if (LIST.some(function (n) { return !n.read; })) post('/client/notifications/read_all', 'POST').catch(function () {});
 
   document.addEventListener('click', function (e) {
-    var t;
-    if ((t = e.target.closest('[data-more]'))) { var id = t.dataset.more; open[id] = !open[id]; render(); return; }
-    if ((t = e.target.closest('[data-tap]'))) { tap(t.dataset.tap); return; }
+    var t = e.target.closest('[data-ln-filtro]');
+    if (t) { filtro = t.dataset.lnFiltro; render(); }
   });
   $('nt-back').addEventListener('click', function (e) {
     if (document.referrer && document.referrer.indexOf(location.origin) === 0 && history.length > 1) { e.preventDefault(); history.back(); }

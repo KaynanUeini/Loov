@@ -54,6 +54,14 @@ module Client
       end
     end
 
+    # O lava-rápido de cada aviso: logo (com a cor da marca) e onde fica, pra
+    # o painel mostrar o logo e o botão de rota / de agendar de novo.
+    def loja_json(cw)
+      return nil unless cw
+      { id: cw.id, name: cw.name, logo_url: cw.logo_url, cor_marca: cw.cor_marca,
+        lat: cw.latitude&.to_f, lng: cw.longitude&.to_f }
+    end
+
     def build_notifications
       reads = current_user.notification_reads.pluck(:key, :read_at).to_h
       list  = []
@@ -76,7 +84,9 @@ module Client
               title: "Reserva confirmada",
               desc:  "#{shop} · #{svc} · #{when_str}",
               created_at: a.updated_at.iso8601,
-              read: reads.key?(key)
+              read: reads.key?(key),
+              loja: loja_json(a.car_wash),
+              appointment_id: a.id
             }
           when "rejected"
             key = "appt_rejected-#{a.id}"
@@ -85,7 +95,9 @@ module Client
               title: "Reserva recusada",
               desc:  "#{shop} não aceitou · #{svc} · #{when_str}",
               created_at: a.updated_at.iso8601,
-              read: reads.key?(key)
+              read: reads.key?(key),
+              loja: loja_json(a.car_wash),
+              appointment_id: a.id
             }
           when "cancelled"
             key = "appt_cancelled-#{a.id}"
@@ -115,7 +127,9 @@ module Client
               title: title,
               desc:  desc,
               created_at: a.updated_at.iso8601,
-              read: reads.key?(key)
+              read: reads.key?(key),
+              loja: loja_json(a.car_wash),
+              appointment_id: a.id
             }
           when "no_show"
             next unless a.appointment_type == "regular"
@@ -125,7 +139,9 @@ module Client
               title: "Registramos uma falta",
               desc:  current_user.aviso_de_falta(a),
               created_at: a.updated_at.iso8601,
-              read: reads.key?(key)
+              read: reads.key?(key),
+              loja: loja_json(a.car_wash),
+              appointment_id: a.id
             }
           when "attended"
             next if a.review.present?  # já avaliou, não precisa de aviso
@@ -135,7 +151,9 @@ module Client
               title: "Avalie seu atendimento",
               desc:  "#{shop} · #{svc}",
               created_at: a.updated_at.iso8601,
-              read: reads.key?(key)
+              read: reads.key?(key),
+              loja: loja_json(a.car_wash),
+              appointment_id: a.id
             }
           end
         end
@@ -160,7 +178,8 @@ module Client
             title: "Mensagem de #{shop}",
             desc:  m.body.to_s.truncate(120),
             created_at: m.created_at.iso8601,
-            read: reads.key?(key)
+            read: reads.key?(key),
+            loja: loja_json(m.car_wash)
           }
         end
 
@@ -177,7 +196,8 @@ module Client
           desc:  "Cartão completo no #{v.car_wash&.name}. Vale na próxima visita, até #{ate}.",
           car_wash_id: v.car_wash_id,
           created_at: v.created_at.iso8601,
-          read: reads.key?(key)
+          read: reads.key?(key),
+          loja: loja_json(v.car_wash)
         }
       end
       LoyaltyReward.livres.where(user_id: current_user.id)
@@ -191,7 +211,8 @@ module Client
           desc:  "#{v.resumo_curto} no #{v.car_wash&.name}. Agende pra usar.",
           car_wash_id: v.car_wash_id,
           created_at: (v.expires_at - LoyaltyReward::AVISO_ANTES).iso8601,
-          read: reads.key?(key)
+          read: reads.key?(key),
+          loja: loja_json(v.car_wash)
         }
       end
 
