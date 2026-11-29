@@ -35,7 +35,33 @@ module Client
 
     private
 
-    def buscar(lat, lng, precisa)
+    # O Nominatim aceita no máximo uma pergunta por segundo; duas juntas
+    # (a posição guardada e a nova chegando quase ao mesmo tempo) podiam
+    # levar a segunda a ser recusada. Uma de cada vez, com 1 s entre elas, e
+    # uma nova tentativa se a resposta vier recusada.
+    TRAVA = Mutex.new
+    @ultima = Time.at(0)
+    class << self; attr_accessor :ultima; end
+
+    def buscar(lat, lng, precisa, tentativa = 1)
+      res = TRAVA.synchronize do
+        espera = 1.05 - (Time.now - self.class.ultima)
+        sleep(espera) if espera.positive?
+        r = perguntar(lat, lng)
+        self.class.ultima = Time.now
+        r
+      end
+      unless res.is_a?(Net::HTTPSuccess)
+        Rails.logger.warn("[Lugar] Nominatim respondeu #{res.code}")
+        return tentativa < 2 ? buscar(lat, lng, precisa, tentativa + 1) : nil
+      end
+      montar(JSON.parse(res.body)["address"] || {}, precisa)
+    rescue StandardError => e
+      Rails.logger.warn("[Lugar] #{e.class}: #{e.message}")
+      nil
+    end
+
+    def perguntar(lat, lng)
       uri = URI("https://nominatim.openstreetmap.org/reverse")
       uri.query = URI.encode_www_form(format: "jsonv2", lat: lat, lon: lng, zoom: 17,
                                       addressdetails: 1, "accept-language": "pt-BR")
@@ -43,12 +69,15 @@ module Client
       http.use_ssl = true
       http.open_timeout = 3
       http.read_timeout = 4
-      res = http.request(Net::HTTP::Get.new(uri, "User-Agent" => "Loov/1.0"))
-      return nil unless res.is_a?(Net::HTTPSuccess)
+      http.request(Net::HTTP::Get.new(uri, "User-Agent" => "Loov/1.0"))
+    end
 
-      a = JSON.parse(res.body)["address"] || {}
+    def montar(a, precisa)
       rua    = a["road"] || a["pedestrian"]
-      bairro = a["suburb"] || a["neighbourhood"] || a["quarter"] || a["city_district"]
+      # No OSM do Brasil o "suburb" costuma ser o distrito (Presidente
+      # Altino), maior que o bairro; o bairro vem em neighbourhood/quarter
+      # (Vila Osasco). O distrito só entra quando não há bairro.
+      bairro = a["neighbourhood"] || a["quarter"] || a["suburb"] || a["city_district"]
       cidade = a["city"] || a["town"] || a["village"] || a["municipality"]
 
       if precisa && rua
@@ -58,9 +87,6 @@ module Client
       else
         bairro || cidade
       end
-    rescue StandardError => e
-      Rails.logger.warn("[Lugar] #{e.class}: #{e.message}")
-      nil
     end
   end
 end

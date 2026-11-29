@@ -570,17 +570,22 @@
   // Rua e bairro (ou bairro e cidade) no lugar do "Sua região", pelo servidor
   // (Client::LugaresController). A posição guardada não diz a margem de
   // erro, então ela só traz o bairro; a nova, se precisa, troca pela rua.
-  var lugarPreciso = false;
+  var lugarPreciso = false, lugarPedido = false;
   function buscaLugar(c, precisa) {
     if (lugarPreciso && !precisa) return;
+    // Sem precisão, uma pergunta basta (no computador chegam duas quase
+    // juntas: a guardada e a nova, as duas sem rua).
+    if (!precisa && lugarPedido) return;
+    lugarPedido = true;
     fetch('/client/lugar?lat=' + c.latitude + '&lng=' + c.longitude + (precisa ? '&precisa=1' : ''), { credentials: 'same-origin', headers: { Accept: 'application/json' } })
       .then(function (r) { return r.ok ? r.json() : {}; })
       .then(function (d) {
-        if (!d || !d.nome || (lugarPreciso && !precisa)) return;
+        if (!d || !d.nome) { if (!precisa) lugarPedido = false; return; }
+        if (lugarPreciso && !precisa) return;
         if (precisa) lugarPreciso = true;
         state.lugar = d.nome; renderLoc();
       })
-      .catch(function () {});
+      .catch(function () { if (!precisa) lugarPedido = false; });
   }
 
   // ── Render: cabeçalho ─────────────────────────────────────────────────────
