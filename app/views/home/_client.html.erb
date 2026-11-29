@@ -35,7 +35,7 @@
      não um menu. Spotify abre com a saudação grande ("Boa noite") direto;
      Apple usa um campo de busca amplo, limpo, com respiro em volta. */
   .ch-hero { padding: 36px 20px 8px; }
-  .ch-loc { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px 0 12px; border: 0; background: var(--sand); border-radius: 100px; color: var(--ink); font-size: 13px; font-weight: 600; transition: background .15s; }
+  .ch-loc { max-width: 100%; display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px 0 12px; border: 0; background: var(--sand); border-radius: 100px; color: var(--ink); font-size: 13px; font-weight: 600; transition: background .15s; }
   .ch-loc:hover:not([disabled]) { background: var(--stone); }
   .ch-loc[disabled] { cursor: default; }
   /* Mão do cumprimento acena uma vez e para (como o Slack ao entrar):
@@ -348,7 +348,7 @@
   <section class="ch-col" aria-label="Início"><div class="ch-hero">
     <button type="button" class="ch-loc" id="ch-loc" disabled>
       <span id="ch-loc-ic"></span>
-      <span id="ch-loc-text">Localizando...</span>
+      <span id="ch-loc-text" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Localizando...</span>
     </button>
     <h1 class="ch-hello"><span id="ch-greet"></span> <span class="ch-wave" id="ch-wave" aria-hidden="true">👋</span></h1>
     <div class="ch-search-row">
@@ -547,7 +547,7 @@
     if (!isNaN(lat) && !isNaN(lng)) start = { latitude: lat, longitude: lng };
     else { try { var c = JSON.parse(localStorage.getItem(COORDS_KEY) || 'null'); if (c) start = { latitude: c.lat, longitude: c.lng }; } catch (e) {} }
 
-    if (start) { setCoords(start); state.locating = false; renderLoc(); load(); }
+    if (start) { setCoords(start); state.locating = false; renderLoc(); load(); buscaLugar(start, false); }
 
     if (!navigator.geolocation) {
       state.locating = false; renderLoc();
@@ -556,6 +556,8 @@
     }
     navigator.geolocation.getCurrentPosition(function (pos) {
       var fresh = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
+      // A posição nova diz a margem de erro: com até 100 m, o nome ganha a rua.
+      buscaLugar(fresh, pos.coords.accuracy != null && pos.coords.accuracy <= 100);
       if (!start) { setCoords(fresh); state.locating = false; renderLoc(); load(); return; }
       // Só refaz se a pessoa se moveu o bastante pra mudar a ordem da lista.
       if (distanceKm(start, fresh) > 0.3) { setCoords(fresh); load(true); }
@@ -565,6 +567,22 @@
     }, { enableHighAccuracy: false, timeout: start ? 12000 : 6000, maximumAge: 300000 });
   }
 
+  // Rua e bairro (ou bairro e cidade) no lugar do "Sua região", pelo servidor
+  // (Client::LugaresController). A posição guardada não diz a margem de
+  // erro, então ela só traz o bairro; a nova, se precisa, troca pela rua.
+  var lugarPreciso = false;
+  function buscaLugar(c, precisa) {
+    if (lugarPreciso && !precisa) return;
+    fetch('/client/lugar?lat=' + c.latitude + '&lng=' + c.longitude + (precisa ? '&precisa=1' : ''), { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      .then(function (r) { return r.ok ? r.json() : {}; })
+      .then(function (d) {
+        if (!d || !d.nome || (lugarPreciso && !precisa)) return;
+        if (precisa) lugarPreciso = true;
+        state.lugar = d.nome; renderLoc();
+      })
+      .catch(function () {});
+  }
+
   // ── Render: cabeçalho ─────────────────────────────────────────────────────
   function renderLoc() {
     var btn = $('ch-loc');
@@ -572,7 +590,7 @@
     $('ch-loc-ic').innerHTML = state.locating
       ? '<span class="ch-spin" style="display:inline-block;width:13px;height:13px;border-radius:50%;border:2px solid var(--coral-100);border-top-color:var(--coral-500);animation:ch-spin .7s linear infinite"></span>'
       : icon('map-pin', 13, { color: state.coords ? 'var(--coral-500)' : 'var(--ash)' });
-    $('ch-loc-text').textContent = state.locating ? 'Localizando...' : (state.coords ? 'Sua região' : 'Ativar localização');
+    $('ch-loc-text').textContent = state.locating ? 'Localizando...' : (state.coords ? (state.lugar || 'Sua região') : 'Ativar localização');
   }
   function renderGreeting() {
     var h = new Date().getHours();
