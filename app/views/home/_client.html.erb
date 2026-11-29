@@ -431,7 +431,8 @@
     { key: 'hora off',           label: 'Hora Off',           icon: 'hora-off', so_com: 'hora_off' },
     { key: 'aberto agora',       label: 'Aberto agora',       icon: 'clock' },
     { key: 'perto de mim',       label: 'Perto de mim',       icon: 'map-pin' },
-    { key: 'melhores avaliados', label: 'Melhores avaliados', icon: 'star' }
+    { key: 'melhores avaliados', label: 'Melhores avaliados', icon: 'star' },
+    { key: 'menores precos',     label: 'Menores preços',     icon: 'tag' }
   ];
   var RECENTS_KEY = 'loov_recent_shops';
   var COORDS_KEY = 'loov_last_coords';
@@ -757,6 +758,13 @@
     var hoje = new Date(), dia = hoje.getFullYear() + '-' + String(hoje.getMonth() + 1).padStart(2, '0') + '-' + String(hoje.getDate()).padStart(2, '0');
     return money(o.preco) + (o.slot.slice(0, 10) === dia ? '' : ' amanhã') + ' às ' + h + 'h' + (m === '00' ? '' : m);
   }
+  // Menores preços: o mesmo "a partir de" do card (preço de tabela do
+  // serviço mais barato, sem Last Minute), igual ao app. Sem preço, no fim.
+  function porMenorPreco(a, b) {
+    var pa = pricedServices(a), pb = pricedServices(b);
+    pa = pa.length ? Number(pa[0].price) : Infinity; pb = pb.length ? Number(pb[0].price) : Infinity;
+    return pa === pb ? 0 : pa < pb ? -1 : 1;
+  }
   function pricedServices(cw) {
     return (cw.services || []).filter(function (s) { return Number(s.price) > 0; })
       .sort(function (a, b) { return Number(a.price) - Number(b.price); });
@@ -808,6 +816,8 @@
     if (state.filter === 'hora off') list = list.filter(function (cw) { return cw.hora_off; });
     if (state.filter === 'perto de mim') {
       list.sort(function (a, b) { return (a.distance_km == null ? Infinity : a.distance_km) - (b.distance_km == null ? Infinity : b.distance_km); });
+    } else if (state.filter === 'menores precos') {
+      list.sort(porMenorPreco);
     } else if (state.filter === 'melhores avaliados') {
       list.sort(function (a, b) {
         var ra = Number(a.rating_avg || 0), rb = Number(b.rating_avg || 0);
@@ -860,7 +870,7 @@
     // por nota, o primeiro é o mais bem avaliado — o selo diz o que é.
     var wide = wideMQ.matches, eyebrow = null;
     if (wide && list[0] && isOpenNow(list[0])) {
-      eyebrow = state.filter === 'melhores avaliados' ? 'Mais bem avaliado' : 'Aberto e mais perto';
+      eyebrow = state.filter === 'melhores avaliados' ? 'Mais bem avaliado' : state.filter === 'menores precos' ? 'Menor preço' : 'Aberto e mais perto';
     }
     // O destaque ocupa dois espaços: com ele, um card a menos fecha as linhas
     // (12 espaços dividem por 2, 3, 4 e 6 colunas) em vez de sobrar um sozinho.
