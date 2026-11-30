@@ -63,7 +63,10 @@ class Appointment < ApplicationRecord
            if: -> { new_record? || will_save_change_to_scheduled_at? || will_save_change_to_service_id? }
   validate :not_during_closure, unless: :walk_in?,
            if: -> { new_record? || will_save_change_to_scheduled_at? }
-  validate :service_allows_disponivel, if: :disponivel?
+  # Só na reserva ou quando o serviço muda: confirmar presença (compareceu,
+  # ausente) não pode travar porque a categoria do serviço mudou depois, ou
+  # porque a regra ficou mais estrita (o dono ficava sem finalizar a pendência).
+  validate :service_allows_disponivel, if: -> { disponivel? && (new_record? || will_save_change_to_service_id?) }
   validate :fits_in_capacity, unless: -> { skip_capacity_check || ja_aconteceu? },
            if: -> { new_record? || will_save_change_to_scheduled_at? || will_save_change_to_service_id? }
 
