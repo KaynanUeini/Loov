@@ -536,6 +536,100 @@
     .cw-aside.semana .cw-hrow { display: flex; }
     .cw-aside .cw-semana { display: inline-flex; margin-top: 6px; padding: 0; border: 0; background: none; color: var(--ink); font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
   }
+
+  /* ── Folha "Confirmar agendamento" (horário comum) ────────────────────
+     Igual à do app (ConfirmarAgendamentoFolha): tocou no horário, a folha
+     sobe com o resumo e o pagamento, e o botão efetiva. Topo em areia — o
+     escuro é a marca do Last Minute. No computador, janela de duas colunas
+     como a folha do Last Minute. O passo "Continuar" → Confirmação saiu. */
+  .bk { padding-bottom: 48px; }
+  .ag-bg { position: fixed; inset: 0; z-index: 200; display: flex; align-items: flex-end; justify-content: center; background: rgba(25,20,15,.55); opacity: 0; transition: opacity .2s ease; }
+  .ag-bg[hidden] { display: none; }
+  .ag-bg.is-open { opacity: 1; }
+  .ag-bg *, .ag-bg *::before, .ag-bg *::after { box-sizing: border-box; }
+  .ag-bg button { font-family: inherit; line-height: normal; cursor: pointer; }
+  .ag-sh { width: 100%; max-width: 560px; max-height: 88vh; max-height: 88dvh; display: flex; flex-direction: column; overflow: hidden; background: var(--paper); color: var(--ink); border-radius: 28px 28px 0 0; padding: 0 20px calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateY(100%); transition: transform .32s cubic-bezier(.2,.8,.2,1); }
+  .ag-bg.is-open .ag-sh { transform: none; }
+  .ag-top { flex-shrink: 0; margin: 0 -20px; padding: 0 20px 18px; background: var(--sand); border-radius: 28px 28px 0 0; }
+  .ag-handle { width: 40px; height: 4px; border-radius: 2px; background: var(--stone); margin: 0 auto; position: relative; top: 10px; }
+  .ag-tl { display: flex; align-items: center; justify-content: space-between; padding-top: 20px; }
+  .ag-selo { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 99px; background: var(--paper); font-size: 12px; font-weight: 600; }
+  .ag-x { width: 40px; height: 40px; margin-right: -8px; border: 0; border-radius: 50%; background: transparent; color: var(--ink); display: flex; align-items: center; justify-content: center; }
+  .ag-x:hover { background: rgba(40,35,28,.06); }
+  .ag-hora { margin: 6px 0 0 -3px; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 84px; line-height: 92px; letter-spacing: -5px; font-variant-numeric: tabular-nums; }
+  .ag-dia { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 1.4px; color: var(--graphite); }
+  .ag-loja { flex-shrink: 0; display: flex; align-items: center; gap: 12px; padding: 12px 0; }
+  .ag-loja-t { flex: 1; min-width: 0; }
+  .ag-loja b { display: block; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 22px; line-height: 26px; letter-spacing: -.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ag-loja small { display: block; margin-top: 4px; font-size: 13px; line-height: 17px; color: var(--graphite); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ag-km { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 1.6px; }
+  .ag-tinta { flex-shrink: 0; height: 2px; background: var(--ink); }
+  .ag-mid { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .ag-svc { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 16px; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 18px; letter-spacing: -.3px; }
+  .ag-meta { margin-top: 4px; font-size: 13px; line-height: 18px; color: var(--graphite); }
+  .ag-off { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 14px; padding: 10px 12px; border-radius: 14px; background: var(--sand); font-size: 13.5px; font-weight: 600; }
+  .ag-off span { display: inline-flex; align-items: center; gap: 8px; }
+  .ag-off b { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 15px; white-space: nowrap; }
+  .ag-vale { width: 100%; display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 10px 12px; border: 0; border-radius: 14px; background: var(--sand); color: var(--ink); text-align: left; }
+  .ag-vale-ic { flex: 0 0 32px; height: 32px; border-radius: 50%; background: var(--paper); display: flex; align-items: center; justify-content: center; }
+  .ag-vale-t { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 600; }
+  .ag-vale-t small { display: block; margin-top: 1px; font-size: 12px; font-weight: 400; color: var(--graphite); }
+  .ag-vale-v { font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .ag-sw { flex: 0 0 44px; height: 26px; border-radius: 13px; background: var(--stone); padding: 3px; transition: background .2s; }
+  .ag-sw i { display: block; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .2s; }
+  .ag-vale[aria-checked="true"] .ag-sw { background: var(--ink); }
+  .ag-vale[aria-checked="true"] .ag-sw i { transform: translateX(18px); }
+  .ag-paga { margin-top: 16px; border: 1px solid var(--stone); border-radius: 16px; background: var(--cream); overflow: hidden; }
+  .ag-pl { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 12px 14px; }
+  .ag-pl b { font-size: 13.5px; font-weight: 600; }
+  .ag-pl span.is-fraco { font-size: 13.5px; color: var(--graphite); }
+  .ag-pl small { display: block; margin-top: 2px; font-size: 12px; color: var(--graphite); }
+  .ag-pl em { flex-shrink: 0; font-style: normal; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 18px; }
+  .ag-pl em.is-menor { font-size: 15px; }
+  .ag-pct { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: .6px; color: var(--ash); font-weight: 400; }
+  .ag-fio { height: 1px; background: var(--stone); }
+  .ag-card { display: flex; align-items: center; gap: 10px; padding: 12px 14px; background: var(--paper); font-size: 13px; }
+  .ag-card span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ag-pill { flex-shrink: 0; display: inline-flex; align-items: center; height: 34px; padding: 0 14px; border-radius: 99px; border: 1.5px solid var(--ink); color: var(--ink) !important; font-size: 13px; font-weight: 600; text-decoration: none; }
+  .ag-pill:hover { background: var(--sand); }
+  .ag-card.is-falta { background: var(--coral-50); color: var(--coral-700); font-size: 12.5px; line-height: 17px; }
+  .ag-card.is-falta span { white-space: normal; }
+  .ag-regra { margin: 14px 0 12px; font-size: 11px; line-height: 15px; text-align: center; color: var(--ash); }
+  .ag-err { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 12px; border-radius: 12px; background: #fbe9e9; color: var(--rose-500, #c85050); font-size: 13px; }
+  .ag-err svg { flex-shrink: 0; }
+  .ag-btn { flex-shrink: 0; width: 100%; height: 54px; margin-top: 4px; border: 0; border-radius: 999px; background: var(--coral-500); color: var(--cream); font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 10px 24px -10px rgba(221,120,82,.7); transition: transform .15s, opacity .15s; }
+  .ag-btn:hover:not([disabled]) { transform: translateY(-1px); }
+  .ag-btn[disabled] { opacity: .6; cursor: default; }
+  .ag-btn .bk-spin { width: 18px; height: 18px; margin: 0; border-color: rgba(250,250,246,.35); border-top-color: var(--cream); }
+  .ag-dk-esq, .ag-dk-dir { display: contents; }
+  @media (min-width: 720px) {
+    .ag-bg { align-items: center; padding: 24px; }
+    .ag-sh { max-width: 520px; border-radius: 28px; padding-bottom: 24px; transform: translateY(24px) scale(.98); opacity: 0; transition: transform .28s cubic-bezier(.2,.8,.2,1), opacity .2s; }
+    .ag-bg.is-open .ag-sh { opacity: 1; }
+    .ag-handle { display: none; }
+  }
+  /* Computador com mouse: duas colunas, como a folha do Last Minute. */
+  @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+    .ag-sh { max-width: 880px; height: min(600px, 92vh); max-height: none; display: grid; grid-template-columns: 360px minmax(0, 1fr); padding: 0; }
+    .ag-dk-esq { display: flex; flex-direction: column; padding: 26px 26px 24px; background: var(--sand); overflow: auto; }
+    .ag-dk-esq .ag-top { margin: 0; padding: 0; background: transparent; border-radius: 0; }
+    .ag-dk-esq .ag-tl { padding-top: 0; }
+    .ag-dk-esq .ag-x, .ag-dk-esq .ag-tinta { display: none; }
+    .ag-dk-esq .ag-loja { margin-top: auto; padding: 16px 0 0; border-top: 1px solid var(--stone); flex-direction: column; align-items: flex-start; gap: 8px; }
+    .ag-dk-esq .ag-loja b, .ag-dk-esq .ag-loja small { white-space: normal; }
+    .ag-dk-dir { position: relative; display: flex; flex-direction: column; min-height: 0; padding: 26px 30px 24px; }
+    .ag-dk-dir .ag-x-dk { position: absolute; top: 16px; right: 18px; margin: 0; }
+    .ag-dk-dir .ag-svc { margin-top: 0; padding-right: 44px; }
+  }
+  .ag-x-dk { display: none; }
+  @media (min-width: 1024px) and (hover: hover) and (pointer: fine) { .ag-x-dk { display: flex; } }
+  /* Tela baixa: a folha inteira rola, com o topo e o botão juntos. */
+  @media (max-height: 620px) and (max-width: 1023px) {
+    .ag-sh { display: block; overflow: auto; overscroll-behavior: contain; }
+    .ag-mid { overflow: visible; }
+    .ag-hora { font-size: 64px; line-height: 72px; letter-spacing: -3.5px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .ag-bg, .ag-sh { transition: none; } }
 </style>
 
 <div class="cw" id="cw">
@@ -587,20 +681,20 @@
             <h1 class="bk-title" id="bk-title">Escolha um horário</h1>
             <span style="width:40px"></span>
           </div>
-          <div class="bk-prog"><i class="is-on"></i><i id="bk-prog2"></i></div>
           <div class="bk-sum" id="bk-sum-mob"></div>
           <div id="bk-step"></div>
         </div>
         <aside class="bk-aside">
           <div class="bk-aside-sum" id="bk-aside-sum"></div>
-          <div class="bk-bar" id="bk-bar">
-            <div class="bk-tot"><small>TOTAL</small><b id="bk-total">—</b></div>
-            <button type="button" class="bk-cta" id="bk-cta" disabled>Continuar <i data-feather="arrow-right" style="width:16px;height:16px"></i></button>
-          </div>
         </aside>
       </div>
     </div>
   </section>
+
+  <%# ── Folha "Confirmar agendamento" (horário comum) ────────────── %>
+  <div class="ag-bg" id="ag-bg" hidden>
+    <div class="ag-sh" id="ag-sh" role="dialog" aria-modal="true" aria-labelledby="ag-hora"></div>
+  </div>
 
   <%# ── Passo 3: confirmado ─────────────────────────────────────── %>
   <section class="cw-view" id="cw-done"></section>
@@ -672,8 +766,11 @@
   function bloqueado() { return RULES.restricao === 'bloqueio'; }
   function noLimite() { return RULES.limite && RULES.ativos >= RULES.limite; }
   function sinalDe(price) { return Math.round(Number(price) * PCT * 100) / 100; }
+  // Na volta do cadastro do cartão, o hash traz o dia e o horário: a página
+  // abre o agendamento e a folha sobe de novo no mesmo horário.
   function cardUrl() {
-    return '/client/profile/edit?add_card=1&return_to=' + encodeURIComponent(location.pathname + location.search + '#agendar-' + (bk.service ? bk.service.id : ''));
+    var volta = '#agendar-' + (bk.service ? bk.service.id : '') + (bk.service && bk.time ? '-' + ymd(dates[bk.dateIdx]) + 'T' + bk.time : '');
+    return '/client/profile/edit?add_card=1&return_to=' + encodeURIComponent(location.pathname + location.search + volta);
   }
 
   var MONTHS = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
@@ -1187,8 +1284,7 @@
     el.innerHTML = '<h2 class="cw-pn-t">Seu agendamento</h2>' +
       (s ? '<div class="cw-pn-l"><span>' + esc(s.title) + ' · ' + (s.duration || 30) + ' min</span><b>' + (preco < tabela ? '<s>R$ ' + moneyC(tabela) + '</s> ' : '') + 'R$ ' + moneyC(preco) + '</b></div>' +
         '<div class="cw-pn-l"><span>Hoje, ' + WD_LOWER[hoje.getDay()] + '</span><b>' + (pn.time || 'escolha o horário') + '</b></div>' : '') +
-      corpo +
-      (s && !travado ? '<button type="button" class="cw-pn-cta" data-pn-go' + (pn.time ? '' : ' disabled') + '>Continuar' + (pn.time ? ' · R$ ' + moneyC(preco) : '') + icon('arrow-right', 16) + '</button>' : '');
+      corpo;
   }
   // A vaga do Last Minute no painel, depois de escolher o serviço: cartão
   // com contorno coral e a pílula "Reservar" (o único lugar dela na página).
@@ -1210,14 +1306,14 @@
       '<a href="' + (b ? '/disponivel' : '/appointments') + '">' + (b ? 'Ver o Last Minute →' : 'Ver meus agendamentos →') + '</a>' +
       '</div></div>';
   }
-  // Veio do painel com o horário escolhido: pula a escolha e abre a
-  // confirmação assim que o horário for confirmado como livre.
+  // Veio com um horário pedido (oferta da Hora Off, volta do cadastro do
+  // cartão): assim que a lista confirma que ele está livre, a folha sobe.
   function talvezAvance() {
     if (!bk.avancar || bk.loading) return;
     bk.avancar = false;
     // Quem não pode agendar fica na escolha, que mostra o porquê.
     if (bloqueado() || noLimite()) return;
-    if (bk.time && bk.step === 1) cta();
+    if (bk.time) abrirFolha();
   }
 
   // ── Agendamento ─────────────────────────────────────────────────────────
@@ -1263,30 +1359,14 @@
 
   function renderBooking() {
     var s = bk.service;
-    $('bk-title').textContent = bk.step === 1 ? 'Escolha um horário' : 'Confirmação';
-    $('bk-prog2').classList.toggle('is-on', bk.step >= 2);
+    $('bk-title').textContent = 'Escolha um horário';
     $('bk-sum-mob').innerHTML = sumHtml();
     var w = whenText();
-    // Confirmação no computador: cada coisa uma vez, como a sacola do iFood.
-    // À esquerda o que se escolhe (quando e pagamento); à direita a conta
-    // (lava-rápido, serviço, vale) e o total com o Confirmar.
-    if (DESK.matches && bk.step === 2) {
-      $('bk-aside-sum').innerHTML = '<div class="bk-sum bk-sum-loja"><div class="bk-sum-logo">' + LoovLogos.logoOf(CW) + '</div>' +
-          '<div class="bk-sum-txt"><div class="bk-sum-shop">' + esc(CW.name) + '</div><div class="bk-sum-svc">' + esc([CW.bairro, CW.cidade].filter(Boolean).join(' · ')) + '</div></div></div>' +
-        '<div class="bk-break bk-conta">' + contaHtml(s) + '</div>';
-    } else
     $('bk-aside-sum').innerHTML = '<div class="bk-sum">' + sumHtml() + '</div>' +
       '<div class="bk-aside-line"><span>Quando</span><b>' + (w ? esc(w) : 'Escolha dia e horário') + '</b></div>' +
       (usaVale() && descontoDe(s) ? '<div class="bk-aside-line"><span>Vale</span><b>' + esc(VALE.short) + '</b></div>' : '') +
       '<div class="bk-aside-line"><span>Pagamento</span><b>' + (comSinal() ? 'Sinal de ' + PCT_LABEL + ' no cartão' : 'No lava-rápido') + '</b></div>';
-    $('bk-total').textContent = 'R$' + money(totalDe(s));
-    var cta = $('bk-cta'), travado = bloqueado() || noLimite();
-    cta.disabled = (bk.step === 1 && (!bk.time || travado)) || bk.submitting;
-    var rotulo = bk.step === 1 ? 'Continuar'
-      : comSinal() ? (RULES.has_card ? 'Pagar sinal R$ ' + money(sinalDe(totalDe(s)), 2) : 'Cadastrar cartão')
-      : 'Confirmar';
-    cta.innerHTML = bk.submitting ? '<span class="bk-spin"></span>' : rotulo + ' ' + icon('arrow-right', 16);
-    $('bk-step').innerHTML = bk.step === 1 ? step1Html() : step2Html();
+    $('bk-step').innerHTML = step1Html();
     var on = document.querySelector('.bk-day.is-on');
     var row = on && on.parentNode;
     if (row && row.scrollWidth > row.clientWidth) {
@@ -1354,57 +1434,6 @@
     return '<div class="bk-lab">Dia</div><div class="bk-days" id="bk-days">' + days + '</div><div class="bk-lab">Horário</div>' + body;
   }
 
-  // As linhas da conta (serviço, Hora Off, vale), sem o total.
-  function contaHtml(s) {
-    return '<div class="bk-brow"><span>' + esc(s.title) + (DESK.matches ? ' · ' + (s.duration || 30) + ' min' : '') + '</span><b>R$ ' + money(s.price, 2) + '</b></div>' +
-      (horaOffDe(s) > 0
-        ? '<div class="bk-brow"><span class="bk-off"><span class="bk-off-ic">' + HORA_OFF_IC + '</span>Desconto Hora Off</span><b class="bk-off-v">−R$ ' + money(horaOffDe(s), 2) + '</b></div>'
-        : '') +
-      valeHtml(s);
-  }
-  function step2Html() {
-    var s = bk.service, d = dates[bk.dateIdx];
-    return '<div class="bk-lab">Quando</div>' +
-      '<div class="bk-when"><span class="bk-when-ic">' + icon('calendar', 18) + '</span><span><b>' + esc(whenText()) + '</b><small>' + esc(CW.name) + '</small></span>' +
-        '<button type="button" data-edit-when>Alterar</button></div>' +
-      // No computador a conta fica só no cartão da direita (renderBooking).
-      (DESK.matches ? '' : '<div class="bk-lab" style="margin-top:24px">Resumo</div>' +
-      '<div class="bk-break">' + contaHtml(s) +
-        '<div class="bk-bdiv"></div>' +
-        '<div class="bk-brow bk-btot"><span>Total</span><b>R$ ' + money(totalDe(s), 2) + '</b></div>' +
-      '</div>') +
-      '<div class="bk-lab" style="margin-top:24px">Pagamento</div>' +
-      (comSinal()
-        ? '<div class="bk-break">' +
-            '<div class="bk-brow"><span>Sinal agora, no cartão ' + PCT_LABEL + '</span><b>R$ ' + money(sinalDe(totalDe(s)), 2) + '</b></div>' +
-            '<div class="bk-bdiv"></div>' +
-            '<div class="bk-brow"><span>Na chegada, no lava-rápido</span><b>R$ ' + money(Math.max(0, totalDe(s) - sinalDe(totalDe(s))), 2) + '</b></div>' +
-            '<div class="bk-bdiv"></div>' +
-            '<div class="bk-brow"><span>' + icon('credit-card', 14) + ' ' + esc(RULES.has_card ? RULES.card : 'Nenhum cartão cadastrado') + '</span>' +
-              '<a href="' + cardUrl() + '">' + (RULES.has_card ? 'Trocar' : 'Cadastrar') + '</a></div>' +
-          '</div>' +
-          '<p class="bk-rulenote">Por causa de 2 faltas nos últimos 90 dias, até ' + esc(RULES.ate) + ' o agendamento comum pede um sinal. ' +
-            'Ele volta pro cartão se você cancelar até 2 horas antes; se faltar, não volta.</p>'
-        : '<div class="bk-method"><span class="bk-method-ic">' + icon('dollar-sign', 18) + '</span><span><b>No lava-rápido</b><small>Dinheiro, PIX ou cartão no local</small></span>' +
-            '<span class="bk-radio">' + icon('check', 12, { 'stroke-width': 3 }) + '</span></div>' +
-          '<p class="bk-rulenote">Cancelamento grátis até 2 horas antes. Faltas sem cancelar contam: com 2 em 90 dias, o agendamento comum passa a pedir um sinal no cartão.</p>') +
-      '<div class="bk-err' + (bk.error ? '' : ' is-off') + '">' + icon('alert-circle', 14) + '<span>' + esc(bk.error || '') + '</span></div>';
-  }
-
-  // Linha do vale no resumo, ligada por padrão; "Guardar" deixa pra outra vez.
-  // Brinde não muda o preço: só avisa que vai ser entregue.
-  function valeHtml(s) {
-    if (!VALE) return '';
-    var d = valeSobre(s, precoDe(s)), on = bk.useReward;
-    var valor = VALE.type === 'gift' ? (on ? 'no balcão' : '') : (on ? '−R$ ' + money(d, 2) : '');
-    return '<div class="bk-vale' + (on ? ' is-on' : '') + '">' +
-      '<span class="bk-vale-ic">' + icon('gift', 15) + '</span>' +
-      '<span class="bk-vale-t"><b>Vale de fidelidade</b><small>' + esc(VALE.short) + ' · até ' + esc(VALE.expires) + '</small></span>' +
-      (valor ? '<b class="bk-vale-v">' + valor + '</b>' : '') +
-      '<button type="button" class="bk-vale-sw" role="switch" aria-checked="' + on + '" aria-label="Usar o vale neste agendamento" data-vale></button>' +
-    '</div>';
-  }
-
   function loadTimes() {
     var s = bk.service, d = dates[bk.dateIdx], my = ++bk.seq;
     bk.time = null; bk.times = [];
@@ -1425,18 +1454,85 @@
       });
   }
 
-  function cta() {
-    if (bk.step === 1) {
-      if (!bk.time) return;
-      bk.step = 2; bk.error = null;
-      history.pushState({ v: 'book', svc: bk.service.id, step: 2 }, '', '#agendar-' + bk.service.id);
-      window.scrollTo(0, 0);
-      renderBooking();
-      return;
+  // ── Folha "Confirmar agendamento" ───────────────────────────────────────
+  var MESES_LONGOS = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+  var agAberta = false, agOrigem = null;
+  function folhaHtml() {
+    var s = bk.service, d = dates[bk.dateIdx], tabela = Number(s.price), off = horaOffDe(s), total = totalDe(s);
+    var sinal = comSinal(), vSinal = sinalDe(total), resto = Math.max(0, Math.round((total - vSinal) * 100) / 100);
+    var restoPct = (100 - Math.round(PCT * 100)) + '%', semCartao = sinal && !RULES.has_card;
+    var addr = [[CW.logradouro, CW.numero].filter(Boolean).join(', '), CW.bairro].filter(Boolean).join(' · ') || CW.address || '';
+    var km = CW.distance_km != null ? Number(CW.distance_km).toFixed(1).replace('.', ',') + ' KM' : '';
+    var quando = (WD_FULL[d.getDay()] + ', ' + d.getDate() + ' de ' + MESES_LONGOS[d.getMonth()]).toUpperCase();
+    var x = function (cls) { return '<button type="button" class="ag-x ' + (cls || '') + '" data-ag-fechar aria-label="Fechar"' + (bk.submitting ? ' disabled' : '') + '>' + icon('x', 20) + '</button>'; };
+    var topo = '<div class="ag-top"><div class="ag-handle"></div>' +
+      '<div class="ag-tl"><span class="ag-selo">' + icon('calendar', 12) + 'agendamento</span>' + x() + '</div>' +
+      '<div class="ag-hora" id="ag-hora">' + esc(bk.time) + '</div><div class="ag-dia">' + esc(quando) + '</div></div>';
+    var loja = '<div class="ag-loja"><div class="ag-loja-t"><b>' + esc(CW.name) + '</b>' + (addr ? '<small>' + esc(addr) + '</small>' : '') + '</div>' +
+      (km ? '<span class="ag-km">' + km + '</span>' : '') + '</div><div class="ag-tinta"></div>';
+    var vale = '';
+    if (VALE) {
+      var on = bk.useReward, dv = valeSobre(s, precoDe(s));
+      var vv = VALE.type === 'gift' ? 'no balcão' : '−R$ ' + money(dv, 2);
+      vale = '<button type="button" class="ag-vale" role="switch" aria-checked="' + on + '" data-ag-vale aria-label="Usar o vale neste agendamento">' +
+        '<span class="ag-vale-ic">' + icon('gift', 15) + '</span>' +
+        '<span class="ag-vale-t">Vale de fidelidade<small>' + esc(VALE.short) + ' · até ' + esc(VALE.expires) + '</small></span>' +
+        (on ? '<span class="ag-vale-v">' + vv + '</span>' : '') + '<span class="ag-sw"><i></i></span></button>';
     }
+    var paga = '<div class="ag-paga">' + (sinal
+      ? '<div class="ag-pl"><b>Sinal agora, no cartão <span class="ag-pct">' + PCT_LABEL + '</span></b><em>R$ ' + money(vSinal, 2) + '</em></div><div class="ag-fio"></div>' +
+        '<div class="ag-pl"><span class="is-fraco">Na chegada, no lava-rápido <span class="ag-pct">' + restoPct + '</span></span><em class="is-menor">R$ ' + money(resto, 2) + '</em></div><div class="ag-fio"></div>' +
+        (RULES.has_card
+          ? '<div class="ag-card">' + icon('credit-card', 16) + '<span>' + esc(RULES.card) + '</span><a class="ag-pill" href="' + cardUrl() + '">Trocar</a></div>'
+          : '<div class="ag-card is-falta">' + icon('credit-card', 16) + '<span>Cadastre um cartão pra pagar o sinal e garantir o horário.</span></div>')
+      : '<div class="ag-pl"><span><b>Na chegada, no lava-rápido</b><small>Dinheiro, PIX ou cartão no local</small></span><em>R$ ' + money(total, 2) + '</em></div>') + '</div>';
+    var regra = sinal
+      ? 'Por causa de ' + (RULES.faltas || 2) + ' faltas nos últimos 90 dias, até ' + esc(RULES.ate || '') + ' o agendamento comum pede um sinal. Ele volta pro cartão se você cancelar até 2 horas antes; se faltar, não volta.'
+      : 'Cancelamento grátis até 2 horas antes. Faltas sem cancelar contam: com 2 em 90 dias, o agendamento comum passa a pedir um sinal no cartão.';
+    var miolo = '<div class="ag-svc"><span>' + esc(s.title) + '</span><span>R$ ' + money(tabela, 2) + '</span></div>' +
+      '<div class="ag-meta">' + (s.duration || 30) + ' min' + (s.description ? ' · ' + esc(s.description) : '') + '</div>' +
+      (off > 0 ? '<div class="ag-off"><span>' + HORA_OFF_IC + 'Desconto Hora Off</span><b>−R$ ' + money(off, 2) + '</b></div>' : '') +
+      vale + paga + '<p class="ag-regra">' + regra + '</p>' +
+      (bk.error ? '<div class="ag-err" role="alert">' + icon('alert-circle', 14) + '<span>' + esc(bk.error) + '</span></div>' : '');
+    var rotulo = bk.submitting ? '<span class="bk-spin"></span>'
+      : semCartao ? icon('credit-card', 16) + 'Cadastrar cartão para agendar'
+      : (sinal ? 'Confirmar e pagar R$ ' + money(vSinal, 2) : 'Confirmar agendamento') + icon('arrow-right', 16);
+    var botao = '<button type="button" class="ag-btn" data-ag-ok' + (bk.submitting ? ' disabled' : '') + '>' + rotulo + '</button>';
+    // Celular: topo e botão fixos, o miolo rola. Computador: as duas colunas
+    // (display: contents fora do computador, então o mesmo HTML serve).
+    return '<div class="ag-dk-esq">' + topo + loja + '</div>' +
+      '<div class="ag-dk-dir">' + x('ag-x-dk') + '<div class="ag-mid">' + miolo + '</div>' + botao + '</div>';
+  }
+  function pintarFolha() { if (agAberta) $('ag-sh').innerHTML = folhaHtml(); }
+  function abrirFolha() {
+    if (!bk.service || !bk.time) return;
+    if (!IS_CLIENT) { openLogin(); return; }
+    bk.error = null; agAberta = true; agOrigem = document.activeElement;
+    pintarFolha();
+    var bg = $('ag-bg'); bg.hidden = false;
+    document.documentElement.style.overflow = 'hidden';
+    requestAnimationFrame(function () { requestAnimationFrame(function () { bg.classList.add('is-open'); }); });
+    setTimeout(function () { var b = document.querySelector('#ag-sh [data-ag-ok]'); if (b) b.focus({ preventScroll: true }); }, 60);
+  }
+  function fecharFolha(manter) {
+    if (!agAberta || (bk.submitting && !manter)) return;
+    agAberta = false;
+    var bg = $('ag-bg'); bg.classList.remove('is-open');
+    document.documentElement.style.overflow = '';
+    setTimeout(function () { if (!agAberta) bg.hidden = true; }, 320);
+    if (agOrigem && agOrigem.focus && document.contains(agOrigem)) agOrigem.focus({ preventScroll: true });
+  }
+  // Volta a lista de horários pro estado novo (horário travado no meio do
+  // caminho): na página de horários ou no painel do computador.
+  function recarregarHorarios() {
+    if ($('cw-book').classList.contains('is-on')) loadTimes();
+    else if (pn.svc) pnHorarios();
+  }
+
+  function confirmar() {
     if (bk.submitting) return;
     if (comSinal() && !RULES.has_card) { location.href = cardUrl(); return; }
-    bk.submitting = true; bk.error = null; renderBooking();
+    bk.submitting = true; bk.error = null; pintarFolha();
     fetch('/car_washes/' + CW.id + '/appointments', {
       method: 'POST', credentials: 'same-origin',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF },
@@ -1445,31 +1541,31 @@
       .then(function (res) {
         if (res.data.code === 'card_required') { location.href = cardUrl(); return; }
         if (res.data.requires_action) {
+          // A janela do banco abre por cima de tudo: a folha sai antes e
+          // volta com o erro, se o banco não confirmar.
+          fecharFolha(true);
           return confirmarSinal(res.data).then(function (ok) {
             bk.submitting = false;
             if (ok) { renderDone(ok); return; }
-            renderBooking();
+            var erro = bk.error; abrirFolha(); bk.error = erro; pintarFolha();
           });
         }
         bk.submitting = false;
-        if (res.ok) { renderDone(res.data); return; }
+        if (res.ok) { fecharFolha(); renderDone(res.data); return; }
         bk.error = res.data.error || 'Não foi possível agendar.';
         // O horário entrou na trava de 45 min enquanto o cliente confirmava:
-        // volta pra escolha com a lista nova e o aviso, em vez de deixar o
-        // Confirmar batendo no mesmo horário.
+        // a folha fecha e a lista volta nova, com o aviso.
         if (res.data.code === 'slot_locked') {
           var aviso = bk.error;
-          bk.step = 1;
-          history.replaceState({ v: 'book', svc: bk.service.id, step: 1 }, '', '#agendar-' + bk.service.id);
-          window.scrollTo(0, 0);
-          loadTimes();
+          fecharFolha();
+          recarregarHorarios();
           bk.error = aviso;
-          renderBooking();
+          if ($('cw-book').classList.contains('is-on')) renderBooking();
           return;
         }
-        renderBooking();
+        pintarFolha();
       })
-      .catch(function () { bk.submitting = false; bk.error = 'Erro de conexão.'; renderBooking(); });
+      .catch(function () { bk.submitting = false; bk.error = 'Erro de conexão.'; pintarFolha(); });
   }
 
   // Banco pediu confirmação do sinal (3DS): a janela do banco abre aqui mesmo;
@@ -1488,6 +1584,7 @@
   }
 
   function renderDone(res) {
+    fecharFolha(true);
     var s = bk.service, d = dates[bk.dateIdx], deposit = res && res.deposit, total = totalDe(s);
     // A mesma tela do Last Minute aceito (shared/_confirmacao_agendamento).
     $('cw-done').innerHTML = LoovConfirmacao.html({
@@ -1510,8 +1607,9 @@
   // Voltar: um passo de cada vez, como no app.
   window.addEventListener('popstate', function (e) {
     var st = e.state || {};
-    if ($('cw-done').classList.contains('is-on') || st.v !== 'book') { bk.step = 1; showView('detail'); return; }
-    bk.step = st.step || 1; bk.error = null;
+    if ($('cw-done').classList.contains('is-on') || st.v !== 'book') { fecharFolha(true); bk.step = 1; showView('detail'); return; }
+    fecharFolha(true);
+    bk.step = 1; bk.error = null;
     if (!$('cw-book').classList.contains('is-on')) showView('book');
     renderBooking();
   });
@@ -1523,20 +1621,29 @@
     var t;
     // A folha do Last Minute cuida dos próprios cliques (o vale dela não é o daqui).
     if (e.target.closest('#dp-sheet-bg')) return;
+    // Folha do agendamento: fundo e X fecham, chave do vale, botão confirma.
+    if (e.target.id === 'ag-bg' || e.target.closest('[data-ag-fechar]')) { fecharFolha(); return; }
+    if (e.target.closest('[data-ag-vale]')) { if (!bk.submitting) { bk.useReward = !bk.useReward; pintarFolha(); if ($('cw-book').classList.contains('is-on')) renderBooking(); } return; }
+    if (e.target.closest('[data-ag-ok]')) { confirmar(); return; }
+    if (e.target.closest('#ag-bg')) return;
     if ((t = e.target.closest('[data-lm]'))) { abrirLastMinute(t); return; }
     if ((t = e.target.closest('.cw-seg button'))) { setTab(t.dataset.tab); return; }
     if ((t = e.target.closest('[data-svc]'))) {
       if (DESK.matches && !t.dataset.slot && t.closest('#cw-pane-servicos') && !$('cw-pn').hidden) { pnEscolhe(t.dataset.svc, e); return; }
-      openBooking(t.dataset.svc, true, t.dataset.slot); return;
-    }
-    if ((t = e.target.closest('[data-pn-time]'))) { pn.time = t.dataset.pnTime; renderPainel(); return; }
-    if (e.target.closest('[data-pn-outro]')) { openBooking(pn.svc.id, true); return; }
-    if (e.target.closest('[data-pn-go]')) {
-      if (!pn.time) return;
-      openBooking(pn.svc.id, true, ymd(dates[0]) + 'T' + pn.time);
-      if (IS_CLIENT) { bk.avancar = true; talvezAvance(); }
+      openBooking(t.dataset.svc, true, t.dataset.slot);
+      // A oferta da Hora Off abre a folha direto no horário dela.
+      if (t.dataset.slot && IS_CLIENT) { bk.avancar = true; talvezAvance(); }
       return;
     }
+    // Painel do computador: o horário abre a folha direto, sem sair da página.
+    if ((t = e.target.closest('[data-pn-time]'))) {
+      pn.time = t.dataset.pnTime; renderPainel();
+      if (!IS_CLIENT) { openLogin(); return; }
+      bk.service = pn.svc; bk.dateIdx = 0; bk.times = pn.times.slice(); bk.time = pn.time; bk.error = null;
+      abrirFolha();
+      return;
+    }
+    if (e.target.closest('[data-pn-outro]')) { openBooking(pn.svc.id, true); return; }
     if ((t = e.target.closest('[data-semana]'))) {
       var aberta = $('cw-aside').classList.toggle('semana');
       t.textContent = aberta ? 'Só hoje' : 'Ver a semana'; t.setAttribute('aria-expanded', String(aberta));
@@ -1544,13 +1651,12 @@
     }
     if (e.target.closest('#cw-fav')) { toggleFav(); return; }
     if ((t = e.target.closest('[data-day]'))) { var i = Number(t.dataset.day); if (i !== bk.dateIdx) { bk.dateIdx = i; loadTimes(); } return; }
-    if ((t = e.target.closest('button[data-time]'))) { bk.time = t.dataset.time; bk.error = null; renderBooking(); return; }
-    if (e.target.closest('[data-edit-when]') || e.target.closest('#bk-back')) { history.back(); return; }
-    if (e.target.closest('#bk-cta')) { cta(); return; }
-    if (e.target.closest('[data-vale]')) { bk.useReward = !bk.useReward; renderBooking(); return; }
+    // Horário comum: marca e já sobe a folha de confirmação (sem "Continuar").
+    if ((t = e.target.closest('button[data-time]'))) { bk.time = t.dataset.time; bk.error = null; renderBooking(); abrirFolha(); return; }
+    if (e.target.closest('#bk-back')) { history.back(); return; }
     if (e.target.id === 'cw-login') { closeLogin(); return; }
   });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeLogin(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (agAberta) fecharFolha(); else closeLogin(); } });
   // Voltar da capa: se veio de dentro do site, volta de verdade (mantém a
   // rolagem da lista); senão vai pra home.
   $('cw-back').addEventListener('click', function (e) {
@@ -1563,9 +1669,14 @@
     renderStats(); montarCapa(); renderServices(); renderReviews(); renderAbout(); renderFav();
     renderPainel();
     // Link direto pra #agendar-ID (ou recarregar no meio do agendamento).
-    var m = location.hash.match(/^#agendar-(\d+)/);
+    // Com o horário no hash (volta do cadastro do cartão), a folha sobe de
+    // novo nele, se ainda estiver livre.
+    var m = location.hash.match(/^#agendar-(\d+)(?:-(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}))?/);
     history.replaceState({ v: 'detail' }, '', location.pathname + location.search);
-    if (m && IS_CLIENT && svcById(m[1])) openBooking(m[1], true);
+    if (m && IS_CLIENT && svcById(m[1])) {
+      openBooking(m[1], true, m[2]);
+      if (m[2]) { bk.avancar = true; talvezAvance(); }
+    }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
