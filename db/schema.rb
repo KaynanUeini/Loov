@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_11_29_120000) do
+ActiveRecord::Schema[7.1].define(version: 2026_11_30_180000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -145,7 +145,6 @@ ActiveRecord::Schema[7.1].define(version: 2026_11_29_120000) do
     t.string "uf"
     t.string "numero"
     t.integer "num_employees"
-    t.boolean "active", default: true, null: false
     t.datetime "paused_until"
     t.datetime "paused_at"
     t.integer "last_minute_pct", default: 0, null: false
@@ -164,6 +163,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_11_29_120000) do
     t.string "logo_key"
     t.string "capa_key"
     t.string "cor_marca"
+    t.boolean "active", default: true, null: false
     t.index ["active"], name: "index_car_washes_on_active"
     t.index ["user_id"], name: "index_car_washes_on_user_id"
   end
