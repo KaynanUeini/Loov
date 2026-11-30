@@ -202,7 +202,9 @@ class CeoAssistantService
       .group("car_washes.id", "car_washes.name")
       .order(Arel.sql("SUM(COALESCE(appointments.price_override, services.price)) DESC"))
       .limit(5)
-      .pluck("car_washes.name", "SUM(COALESCE(appointments.price_override, services.price))", "COUNT(appointments.id)")
+      # Arel.sql: expressão SQL fixa (sem nada do usuário). Sem ele o Rails 7.1
+      # recusa o pluck com "Dangerous query method" e o Assistente CEO quebrava.
+      .pluck(Arel.sql("car_washes.name"), Arel.sql("SUM(COALESCE(appointments.price_override, services.price))"), Arel.sql("COUNT(appointments.id)"))
       .map { |name, rev, cnt| { name: name, revenue: rev.to_f.round(2), appointments: cnt.to_i } }
 
     # Concentração: % do volume no top 3
