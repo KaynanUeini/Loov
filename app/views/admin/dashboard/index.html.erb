@@ -29,74 +29,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Fraunces:ital,opsz,wght,SOFT,WONK@1,9..144,600,0..100,0..1&display=swap">
+  <%= render "admin/estilo" %>
   <style>
-    :root {
-      --cream: #fafaf6; --paper: #fefefd; --sand: #f1eee6; --stone: #e0dbd0;
-      --ash: #ada699; --graphite: #575148; --ink: #28231c; --obsidian: #1a1612;
-      --coral-50: #fbeae3; --coral-100: #f5d3c3; --coral-300: #e8a48a; --coral-500: #dd7852; --coral-700: #9c4930;
-      --mint-500: #5dc39f; --rose-500: #c85050; --amber-500: #d6b14a; --pool-500: #4b8ec0;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { background: var(--cream); color: var(--ink); font-family: 'Inter', -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
-    button, input, textarea { font: inherit; color: inherit; }
-    button { cursor: pointer; }
-    a { color: inherit; }
-    svg { display: block; flex-shrink: 0; }
-    .mono { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 1.6px; text-transform: uppercase; color: var(--graphite); }
-    .dest { font-family: 'Fraunces', Georgia, serif; font-style: italic; font-weight: 600; font-variation-settings: 'SOFT' 100, 'WONK' 1, 'opsz' 144; color: var(--coral-500); letter-spacing: -0.02em; }
-    :focus-visible { outline: 2px solid var(--coral-500); outline-offset: 2px; }
-
-    /* ── Estrutura ─────────────────────────────────────────────────────── */
-    .app { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100vh; }
-    .side { position: sticky; top: 0; height: 100vh; padding: 22px 16px 18px; display: flex; flex-direction: column; border-right: 1px solid var(--stone); background: var(--cream); overflow-y: auto; }
-    /* O mesmo logo da barra do site (layouts/_navbar): dois anéis, creme e
-       coral com o ponto, e "loov" em Space Grotesk. */
-    .logo { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; padding: 7px 14px 7px 11px; border-radius: 9999px; background: var(--ink); color: var(--cream); text-decoration: none; transition: transform .15s, box-shadow .15s; }
-    .logo:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(40,35,28,.16); }
-    .logo .glyph { position: relative; width: 22px; height: 22px; }
-    .logo .ring-cream, .logo .ring-coral { position: absolute; top: 1px; width: 18px; height: 18px; border-radius: 50%; }
-    .logo .ring-cream { left: 0; border: 2px solid var(--cream); }
-    .logo .ring-coral { right: 0; border: 2px solid var(--coral-500); }
-    .logo .ring-coral-dot { position: absolute; right: 6px; top: 8px; width: 5px; height: 5px; border-radius: 50%; background: var(--coral-500); }
-    .logo .word { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 18px; letter-spacing: -0.4px; line-height: 1; color: var(--cream); }
-    .side > .mono { margin: 26px 12px 10px; }
-    .nav { display: grid; gap: 2px; }
-    .nav a { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 14px; border-radius: 99px; color: var(--graphite); text-decoration: none; font-size: 14.5px; font-weight: 500; transition: background .15s, color .15s; }
-    .nav a:hover { background: var(--sand); color: var(--ink); }
-    .nav a.on { background: var(--ink); color: var(--cream); }
-    .nav a em { margin-left: auto; font-style: normal; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 99px; background: var(--coral-500); color: var(--cream); font-size: 11.5px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
-    .nav a em[hidden] { display: none; }
-    .nav a.on em { background: var(--cream); color: var(--ink); }
-    .ia { display: flex; align-items: center; gap: 10px; margin-top: 16px; padding: 12px 14px; border: 0; border-radius: 18px; background: var(--obsidian); color: var(--cream); text-align: left; width: 100%; transition: transform .15s; }
-    .ia:hover { transform: translateY(-1px); }
-    .ia > span { flex: 1; min-width: 0; }
-    .ia b { display: block; font-size: 13.5px; font-weight: 600; }
-    .ia small { display: block; color: #9e9688; font-size: 11.5px; margin-top: 2px; }
-    .ia i { width: 30px; height: 30px; border-radius: 50%; background: var(--coral-500); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-    .side-foot { margin-top: auto; padding: 14px 12px 0; border-top: 1px solid var(--stone); }
-    .side-foot b { display: block; font-size: 13.5px; }
-    .side-foot small { display: block; color: var(--ash); font-size: 12px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .sair { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 0; border: 0; background: none; color: var(--graphite); font-size: 13px; font-weight: 600; text-decoration: none; }
-    .sair:hover { color: var(--rose-500); }
-    .main { padding: 34px 44px 72px; max-width: 1280px; width: 100%; }
-
-    /* ── Cabeçalho de seção ────────────────────────────────────────────── */
-    .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
-    .head h1 { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 64px; line-height: 1; letter-spacing: -0.045em; margin-top: 10px; }
-    .head .acts { display: flex; gap: 8px; flex-wrap: wrap; }
-    .pill { height: 42px; padding: 0 18px; border-radius: 99px; border: 1.5px solid var(--ink); background: transparent; color: var(--ink); font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; text-decoration: none; transition: background .15s; white-space: nowrap; }
-    .pill:hover { background: var(--sand); }
-    .pill.dark { background: var(--ink); color: var(--cream); }
-    .pill.dark:hover { background: #3a342b; }
-    .pill.sm { height: 34px; padding: 0 14px; font-size: 13px; }
-    .pill.danger { border-color: rgba(200,80,80,.35); color: var(--rose-500); }
-    .pill.danger:hover { background: #fbeeee; }
-    .pill.coral { background: var(--coral-500); border-color: var(--coral-500); color: var(--cream); }
-    .pill.coral:hover { background: var(--coral-700); border-color: var(--coral-700); }
-    .pill[disabled] { opacity: .55; cursor: default; }
-    .sec { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 40px 0 14px; flex-wrap: wrap; }
-    .sec h2 { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 26px; letter-spacing: -0.6px; }
-
     /* ── Precisa de você ───────────────────────────────────────────────── */
     .todo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
     .t { position: relative; padding: 20px; border-radius: 24px; background: var(--paper); border: 1px solid var(--stone); display: flex; flex-direction: column; gap: 14px; min-height: 150px; text-decoration: none; color: var(--ink); transition: transform .15s, box-shadow .15s; }
@@ -134,53 +68,11 @@
     .k small { display: block; margin-top: 8px; font-size: 12.5px; color: var(--graphite); }
     .k small b { color: var(--ink); }
 
-    /* ── Listas ────────────────────────────────────────────────────────── */
-    .seg { display: flex; gap: 4px; padding: 4px; border-radius: 99px; background: var(--sand); overflow-x: auto; scrollbar-width: none; max-width: 100%; }
-    .seg::-webkit-scrollbar { display: none; }
-    .seg button { flex-shrink: 0; height: 34px; padding: 0 14px; border: 0; border-radius: 99px; background: transparent; color: var(--graphite); font-size: 13px; font-weight: 500; white-space: nowrap; }
-    .seg button:hover { color: var(--ink); }
-    .seg button.on { background: var(--ink); color: var(--cream); }
-    .tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
-    .busca { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 14px; border-radius: 99px; background: var(--paper); border: 1px solid var(--stone); min-width: 240px; color: var(--graphite); }
-    .busca:focus-within { border-color: var(--ink); }
-    .busca input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font-size: 14px; color: var(--ink); }
-    .list { border-radius: 24px; background: var(--paper); border: 1px solid var(--stone); overflow: hidden; }
-    .row { display: grid; align-items: center; gap: 14px; padding: 14px 20px; border-top: 1px solid var(--stone); }
-    .row:first-child { border-top: 0; }
-    .row:hover { background: #fcfbf8; }
-    .av { width: 40px; height: 40px; border-radius: 50%; background: var(--sand); display: flex; align-items: center; justify-content: center; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 14px; color: var(--ink); flex-shrink: 0; }
-    .cel { min-width: 0; }
-    .cel b { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .cel small { display: block; font-size: 12.5px; color: var(--graphite); margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .when { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--graphite); white-space: nowrap; }
-    .val { font-family: 'Space Grotesk', sans-serif; font-weight: 600; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-    .val small { display: block; font-family: 'Inter', sans-serif; font-weight: 400; font-size: 11.5px; color: var(--ash); margin-top: 1px; }
-    .st { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 500; color: var(--graphite); white-space: nowrap; }
-    .st i { width: 8px; height: 8px; border-radius: 50%; background: var(--ash); flex-shrink: 0; }
-    .st.is-ok i { background: var(--mint-500); }
-    .st.is-wait i { background: var(--coral-500); }
-    .st.is-bad i { background: var(--rose-500); }
-    .st.is-bad { color: var(--rose-500); }
-    .lm { display: inline-flex; width: 20px; height: 20px; border-radius: 50%; background: var(--ink); color: var(--cream); align-items: center; justify-content: center; flex-shrink: 0; }
-    .chip { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 99px; background: var(--sand); font-size: 12px; font-weight: 500; color: var(--graphite); white-space: nowrap; }
-    .acts-row { display: flex; gap: 6px; justify-content: flex-end; }
-    .vazio { padding: 40px 20px; text-align: center; color: var(--graphite); font-size: 14px; }
-    .vazio b { display: block; color: var(--ink); font-family: 'Space Grotesk', sans-serif; font-size: 18px; margin-bottom: 4px; }
-    .erro { margin: 16px; padding: 14px 16px; border-radius: 14px; background: #fbeeee; color: var(--rose-500); font-size: 13.5px; display: flex; gap: 10px; align-items: flex-start; }
-    .carregando { padding: 40px; display: flex; justify-content: center; }
-    .spin { width: 22px; height: 22px; border-radius: 50%; border: 2.5px solid var(--stone); border-top-color: var(--ink); animation: gira .8s linear infinite; }
-    .pill .spin { width: 16px; height: 16px; border-width: 2px; border-color: rgba(250,250,246,.35); border-top-color: currentColor; }
-    @keyframes gira { to { transform: rotate(360deg); } }
     .feed .row { grid-template-columns: 40px minmax(0, 1.4fr) minmax(0, 1.1fr) 110px 150px 96px; }
     .r-ag { grid-template-columns: 40px minmax(0, 1.3fr) minmax(0, 1.1fr) 120px 150px 100px 110px; }
     .r-us { grid-template-columns: 40px minmax(0, 1.4fr) 120px 110px 90px 110px 130px; }
     .r-cw { grid-template-columns: 40px minmax(0, 1.4fr) 90px 90px 120px 110px 120px; }
     .r-fin { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.1fr) 130px 110px 110px 110px; }
-    .lista-cab { display: grid; gap: 14px; padding: 12px 20px; border-bottom: 1px solid var(--stone); background: var(--cream); }
-    .lista-cab span { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--ash); white-space: nowrap; }
-    .lista-cab span.dir { text-align: right; }
-    .so-cel { display: none; }
-
     /* ── Financeiro ────────────────────────────────────────────────────── */
     .fin-nums { display: grid; grid-template-columns: 1.35fr repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
     .fin-nums .hero { grid-row: auto; min-height: 0; }
@@ -236,29 +128,6 @@
     .modal-f { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 28px; border-top: 1px solid var(--stone); }
     .modal-f[hidden] { display: none; }
 
-    /* ── Toast ─────────────────────────────────────────────────────────── */
-    .toasts { position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%); z-index: 600; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
-    .toast { display: inline-flex; align-items: center; gap: 8px; padding: 12px 18px; border-radius: 99px; background: var(--ink); color: var(--cream); font-size: 14px; font-weight: 500; box-shadow: 0 12px 30px -12px rgba(25,20,15,.5); animation: sobe .25s ease; }
-    .toast.err { background: var(--rose-500); }
-    .toast.out { opacity: 0; transform: translateY(-6px); transition: opacity .3s, transform .3s; }
-    @keyframes sobe { from { opacity: 0; transform: translateY(10px); } }
-
-    /* ── Celular: barra de abas do app ─────────────────────────────────── */
-    .mtop { display: none; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--stone); position: sticky; top: 0; background: var(--cream); z-index: 50; }
-    .tabbar { display: none; position: fixed; left: 12px; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); z-index: 60; height: 62px; border-radius: 99px; background: var(--ink); align-items: center; justify-content: space-around; padding: 0 8px; box-shadow: 0 8px 20px rgba(25,20,15,.25); }
-    .tabbar a, .tabbar button { height: 46px; min-width: 46px; padding: 0 14px; border: 0; border-radius: 99px; background: transparent; display: flex; align-items: center; justify-content: center; gap: 6px; color: #9e9688; font-size: 13px; font-weight: 600; text-decoration: none; position: relative; }
-    .tabbar .on { background: var(--coral-500); color: var(--cream); }
-    .tabbar .lbl { display: none; }
-    .tabbar .on .lbl { display: inline; }
-    .tabbar em { position: absolute; top: 6px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--coral-500); border: 2px solid var(--ink); }
-    .tabbar em[hidden] { display: none; }
-    .mais-bg { position: fixed; inset: 0; z-index: 400; background: rgba(25,20,15,.5); display: none; align-items: flex-end; }
-    .mais-bg.on { display: flex; }
-    .mais { width: 100%; background: var(--cream); border-radius: 28px 28px 0 0; padding: 12px 16px calc(24px + env(safe-area-inset-bottom, 0px)); }
-    .mais .alca { width: 40px; height: 4px; border-radius: 2px; background: var(--stone); margin: 0 auto 14px; }
-    .mais a, .mais button { display: flex; align-items: center; gap: 12px; width: 100%; height: 52px; padding: 0 14px; border: 0; border-radius: 16px; background: transparent; text-decoration: none; font-size: 15px; font-weight: 500; text-align: left; }
-    .mais a:hover, .mais button:hover { background: var(--sand); }
-
     @media (max-width: 1180px) {
       .nums { grid-template-columns: repeat(2, minmax(0, 1fr)) ; }
       .hero { grid-column: 1 / -1; grid-row: auto; min-height: 0; }
@@ -270,13 +139,6 @@
       .r-fin > .h-md { display: none; }
     }
     @media (max-width: 860px) {
-      .app { display: block; }
-      .side { display: none; }
-      .mtop { display: flex; }
-      .tabbar { display: flex; }
-      .main { padding: 18px 16px calc(100px + env(safe-area-inset-bottom, 0px)); }
-      .head h1 { font-size: 44px; }
-      .head .acts .pill:not(.keep) { display: none; }
       .todo { grid-template-columns: 1fr; gap: 10px; }
       .t { min-height: 0; flex-direction: row; align-items: center; }
       .t .n { font-size: 40px; min-width: 52px; }
@@ -286,56 +148,22 @@
       .hero .v { font-size: 52px; }
       .spark { height: 64px; }
       .k .v { font-size: 30px; }
-      .sec { margin-top: 30px; }
       .fin-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .fin-nums .hero { grid-column: 1 / -1; }
-      .lista-cab { display: none; }
-      .row { padding: 12px 14px; gap: 10px; }
       .feed .row, .r-ag, .r-us, .r-cw { grid-template-columns: 40px minmax(0, 1fr) auto; }
       .r-fin { grid-template-columns: minmax(0, 1fr) auto; }
-      .row > .h-sm { display: none !important; }
-      .so-cel { display: inline !important; }
-      .head .acts:not(:has(.keep)) { display: none; }
-      .busca { min-width: 0; flex: 1 1 100%; }
       .msg { max-width: 92%; }
       .modal-top h2 { font-size: 28px; }
       .foco { flex-direction: column; }
     }
     @media (max-width: 380px) { .nums { grid-template-columns: 1fr; } .k .v { font-size: 34px; } }
-    @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
   </style>
 </head>
 <body>
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<header class="mtop">
-  <a class="logo" href="/" aria-label="Loov"><span class="glyph"><span class="ring-cream"></span><span class="ring-coral"></span><span class="ring-coral-dot"></span></span><span class="word">loov</span></a>
-  <span class="mono" style="color:var(--coral-700)">Admin</span>
-</header>
-
-<div class="app">
-  <aside class="side" aria-label="Navegação do admin">
-    <a class="logo" href="/" aria-label="Loov"><span class="glyph"><span class="ring-cream"></span><span class="ring-coral"></span><span class="ring-coral-dot"></span></span><span class="word">loov</span></a>
-    <div class="mono">Admin</div>
-    <nav class="nav" id="nav">
-      <a href="#visao" data-sec="visao"><span data-ic="home"></span>Visão geral</a>
-      <a href="#agendamentos" data-sec="agendamentos"><span data-ic="calendar"></span>Agendamentos<em id="nav-lm" hidden></em></a>
-      <a href="#lava-rapidos" data-sec="lava-rapidos"><span data-ic="pin"></span>Lava-rápidos</a>
-      <a href="#usuarios" data-sec="usuarios"><span data-ic="users"></span>Usuários</a>
-      <a href="#financeiro" data-sec="financeiro"><span data-ic="dollar"></span>Financeiro</a>
-      <a href="#suporte" data-sec="suporte"><span data-ic="message"></span>Suporte<em id="nav-sup" hidden></em></a>
-      <a href="<%= admin_outreach_index_path %>"><span data-ic="send"></span>Outreach</a>
-    </nav>
-    <button type="button" class="ia" data-ceo><i><span data-ic="cpu" data-c="#fafaf6"></span></i><span><b>Assistente CEO</b><small>Briefing da rede com IA</small></span></button>
-    <div class="side-foot">
-      <b><%= current_user.display_name %></b>
-      <small><%= current_user.email %></small>
-      <%# Sair é GET neste projeto (config.sign_out_via = :get). %>
-      <a class="sair" href="<%= destroy_user_session_path %>"><span data-ic="logout"></span>Sair</a>
-    </div>
-  </aside>
-
+<%= render "admin/navegacao", atual: "visao" %>
   <main class="main" id="main">
 
     <%# ── Visão geral ─────────────────────────────────────────────── %>
@@ -451,24 +279,7 @@
   </main>
 </div>
 
-<%# ── Celular: abas e "Mais" ──────────────────────────────────────── %>
-<nav class="tabbar" aria-label="Seções">
-  <a href="#visao" data-sec="visao" aria-label="Visão geral"><span data-ic="home"></span><span class="lbl">Visão</span></a>
-  <a href="#agendamentos" data-sec="agendamentos" aria-label="Agendamentos"><span data-ic="calendar"></span><span class="lbl">Agenda</span><em id="tab-lm" hidden></em></a>
-  <a href="#lava-rapidos" data-sec="lava-rapidos" aria-label="Lava-rápidos"><span data-ic="pin"></span><span class="lbl">Lavas</span></a>
-  <a href="#suporte" data-sec="suporte" aria-label="Suporte"><span data-ic="message"></span><span class="lbl">Suporte</span><em id="tab-sup" hidden></em></a>
-  <button type="button" id="mais-btn" aria-label="Mais"><span data-ic="more"></span><span class="lbl">Mais</span></button>
-</nav>
-<div class="mais-bg" id="mais-bg">
-  <div class="mais" role="dialog" aria-label="Mais seções">
-    <div class="alca"></div>
-    <a href="#usuarios"><span data-ic="users"></span>Usuários</a>
-    <a href="#financeiro"><span data-ic="dollar"></span>Financeiro</a>
-    <a href="<%= admin_outreach_index_path %>"><span data-ic="send"></span>Outreach</a>
-    <button type="button" data-ceo><span data-ic="cpu"></span>Assistente CEO</button>
-    <a href="<%= destroy_user_session_path %>"><span data-ic="logout"></span>Sair</a>
-  </div>
-</div>
+<%= render "admin/abas", atual: "visao" %>
 
 <%# ── Assistente CEO ──────────────────────────────────────────────── %>
 <div class="ov" id="ceo" role="dialog" aria-modal="true" aria-labelledby="ceo-t">
@@ -952,6 +763,8 @@
   // A visão geral carrega sempre: ela alimenta os contadores da navegação.
   carregado.visao = true; carregaVisao();
   mostrar();
+  // Veio do Outreach pelo "Assistente CEO" (?ceo=1): abre a janela direto.
+  if (/[?&]ceo=1/.test(location.search)) { history.replaceState(null, '', location.pathname + location.hash); abreCeo(); }
 })();
 </script>
 </body>

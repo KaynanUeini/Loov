@@ -1,594 +1,334 @@
-<style>
-  .or-page { max-width: 1280px; margin: 0 auto; padding: 24px 20px 80px; }
+<%#
+  Outreach (prospecção de lava-rápidos) no visual do painel admin: mesma
+  barra lateral, abas no celular, creme/tinta/coral.
 
-  .or-header { padding: 8px 0 20px; }
-  .or-eyebrow {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 11px; letter-spacing: 1.4px;
-    color: var(--ash); text-transform: uppercase;
-  }
-  .or-title {
-    font-family: 'Space Grotesk', sans-serif;
-    font-size: clamp(28px, 5vw, 40px); font-weight: 700;
-    color: var(--ink); letter-spacing: -0.8px;
-    margin-top: 4px;
-  }
-
-  /* ── Stats funnel ─────────────────────────────── */
-  .or-funnel {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-    gap: 12px; margin-bottom: 28px;
-  }
-  .or-funnel-tile {
-    background: var(--paper); border: 1px solid var(--stone);
-    border-radius: 16px; padding: 16px;
-  }
-  .or-funnel-label {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 10.5px; letter-spacing: 1.4px;
-    color: var(--ash); text-transform: uppercase;
-    margin-bottom: 6px;
-  }
-  .or-funnel-value {
-    font-family: 'Space Grotesk', sans-serif;
-    font-size: 26px; font-weight: 700;
-    color: var(--ink); letter-spacing: -0.5px;
-    line-height: 1;
-  }
-  .or-funnel-pct {
-    margin-top: 4px; font-size: 11.5px;
-    color: var(--coral-700); font-weight: 600;
-  }
-
-  /* ── Import card ───────────────────────────── */
-  .or-import {
-    background: var(--paper); border: 1px solid var(--stone);
-    border-radius: 18px; padding: 22px;
-    margin-bottom: 28px;
-  }
-  .or-import-title {
-    font-family: 'Space Grotesk', sans-serif;
-    font-weight: 700; font-size: 18px;
-    color: var(--ink); margin-bottom: 8px;
-  }
-  .or-import-help {
-    font-size: 13px; color: var(--graphite);
-    margin-bottom: 14px; line-height: 1.55;
-  }
-  .or-import textarea {
-    width: 100%; min-height: 130px;
-    background: var(--cream); border: 1px solid var(--stone);
-    border-radius: 12px; padding: 12px 14px;
-    font-family: 'JetBrains Mono', monospace; font-size: 12.5px;
-    color: var(--ink); outline: none; resize: vertical;
-  }
-  .or-import textarea:focus { border-color: var(--coral-500); box-shadow: 0 0 0 3px rgba(220,120,82,0.08); }
-  .or-import-actions {
-    display: flex; justify-content: space-between; align-items: center;
-    gap: 10px; margin-top: 12px; flex-wrap: wrap;
-  }
-
-  /* ── Kanban ─────────────────────────────────── */
-  .or-kanban {
-    display: grid; grid-template-columns: repeat(6, 1fr);
-    gap: 12px; margin-bottom: 28px;
-  }
-  @media (max-width: 1100px) { .or-kanban { grid-template-columns: repeat(3, 1fr); } }
-  @media (max-width: 600px)  { .or-kanban { grid-template-columns: 1fr; } }
-
-  .or-col {
-    background: var(--sand);
-    border: 1px solid var(--stone);
-    border-radius: 14px; padding: 12px;
-    min-height: 200px;
-  }
-  .or-col-head {
-    display: flex; justify-content: space-between; align-items: center;
-    margin-bottom: 12px; padding: 0 4px;
-  }
-  .or-col-name {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 10px; letter-spacing: 1.4px; font-weight: 700;
-    color: var(--graphite); text-transform: uppercase;
-  }
-  .or-col-count {
-    font-family: 'Space Grotesk', sans-serif; font-weight: 700;
-    color: var(--ink); font-size: 14px;
-  }
-
-  .or-col[data-status="novo"]       .or-col-name { color: var(--graphite); }
-  .or-col[data-status="enviado"]    .or-col-name { color: #2a5f8a; }
-  .or-col[data-status="respondeu"]  .or-col-name { color: var(--coral-700); }
-  .or-col[data-status="agendado"]   .or-col-name { color: #2d6b42; }
-  .or-col[data-status="convertido"] .or-col-name { color: var(--coral-500); }
-  .or-col[data-status="recusado"]   .or-col-name { color: var(--rose-500); }
-
-  .or-card {
-    display: block;
-    background: var(--paper); border: 1px solid var(--stone);
-    border-radius: 12px; padding: 12px;
-    margin-bottom: 8px;
-    text-decoration: none; color: inherit;
-    transition: transform .15s ease, box-shadow .15s ease, border-color .15s;
-    position: relative;
-  }
-  .or-card-delete {
-    position: absolute; top: 6px; right: 6px;
-    width: 22px; height: 22px; border-radius: 50%;
-    background: transparent; border: 1px solid transparent;
-    color: var(--ash);
-    display: flex; align-items: center; justify-content: center;
-    font-size: 10px;
-    cursor: pointer;
-    transition: all .15s ease;
-    opacity: 0;
-    z-index: 2;
-  }
-  .or-card:hover .or-card-delete { opacity: 1; }
-  .or-card-delete:hover {
-    background: #fdecec;
-    border-color: #f5cccc;
-    color: var(--rose-500);
-  }
-  .or-card:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 6px 14px rgba(40,35,28,0.06);
-    border-color: var(--coral-100);
-  }
-  .or-card-name {
-    font-family: 'Space Grotesk', sans-serif; font-weight: 600;
-    font-size: 13.5px; color: var(--ink);
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    margin-bottom: 4px;
-  }
-  .or-card-meta {
-    font-size: 11px; color: var(--graphite);
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  }
-  .or-card-foot {
-    display: flex; justify-content: space-between; align-items: center;
-    margin-top: 8px;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 9.5px; letter-spacing: 0.8px;
-    color: var(--ash);
-  }
-  .or-card-rating { color: var(--coral-700); font-weight: 600; }
-
-  .or-empty-col {
-    text-align: center; padding: 30px 8px;
-    color: var(--ash); font-size: 12px;
-    font-family: 'JetBrains Mono', monospace; letter-spacing: 0.5px;
-  }
-
-  /* ── Upcoming meetings ─────────────────── */
-  .or-meetings {
-    background: var(--paper); border: 1px solid var(--stone);
-    border-radius: 18px; padding: 22px;
-  }
-  .or-meeting-row {
-    display: flex; gap: 14px; align-items: center;
-    padding: 10px 0; border-bottom: 1px solid var(--stone);
-  }
-  .or-meeting-row:last-child { border-bottom: none; }
-  .or-meeting-when {
-    background: var(--coral-50); border: 1px solid var(--coral-100);
-    color: var(--coral-700); padding: 6px 10px; border-radius: 10px;
-    font-family: 'JetBrains Mono', monospace; font-size: 11px;
-    font-weight: 700; letter-spacing: 0.5px;
-    flex-shrink: 0;
-  }
-  .or-meeting-info { flex: 1; min-width: 0; }
-  .or-meeting-name {
-    font-family: 'Space Grotesk', sans-serif; font-weight: 600;
-    font-size: 14px; color: var(--ink);
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  }
-  .or-meeting-kind {
-    font-family: 'JetBrains Mono', monospace; font-size: 10px;
-    letter-spacing: 1px; color: var(--ash); text-transform: uppercase;
-    margin-top: 2px;
-  }
-</style>
-
-<div class="or-page">
-
-  <div class="or-header">
-    <div class="or-eyebrow">PROSPECÇÃO</div>
-    <h1 class="or-title">Outreach Loov</h1>
-  </div>
-
-  <% if flash[:notice] %>
-    <div style="background:#d6ecde;border:1px solid #b5d8c1;color:#2d6b42;padding:12px 16px;border-radius:14px;margin-bottom:14px;font-size:13.5px;">
-      <i class="fas fa-circle-check" style="margin-right:6px;"></i><%= flash[:notice] %>
-    </div>
-  <% end %>
-
-  <%# ── Funil ─────────────────────────────────────── %>
-  <div class="or-funnel">
-    <div class="or-funnel-tile">
-      <div class="or-funnel-label">TOTAL DE LEADS</div>
-      <div class="or-funnel-value"><%= @stats[:total] %></div>
-    </div>
-    <div class="or-funnel-tile">
-      <div class="or-funnel-label">ENVIADOS</div>
-      <div class="or-funnel-value"><%= @stats[:sent] %></div>
-      <div class="or-funnel-pct"><%= @stats[:sent_pct] %>% do total</div>
-    </div>
-    <div class="or-funnel-tile">
-      <div class="or-funnel-label">RESPONDERAM</div>
-      <div class="or-funnel-value"><%= @stats[:replied] %></div>
-      <div class="or-funnel-pct"><%= @stats[:reply_pct] %>% dos enviados</div>
-    </div>
-    <div class="or-funnel-tile">
-      <div class="or-funnel-label">REUNIÕES</div>
-      <div class="or-funnel-value"><%= @stats[:scheduled] %></div>
-      <div class="or-funnel-pct"><%= @stats[:meeting_pct] %>% dos respondedores</div>
-    </div>
-    <div class="or-funnel-tile">
-      <div class="or-funnel-label">CONVERTIDOS</div>
-      <div class="or-funnel-value"><%= @stats[:converted] %></div>
-      <div class="or-funnel-pct"><%= @stats[:convert_pct] %>% das reuniões</div>
-    </div>
-  </div>
-
-  <%# ── Importar via Google Maps API ─────────────── %>
-  <div class="or-import" style="background:linear-gradient(135deg, var(--ink) 0%, var(--obsidian) 100%);color:var(--cream);position:relative;overflow:hidden;border-color:var(--ink);">
-    <div style="position:absolute;top:-30%;right:-15%;width:280px;height:280px;border-radius:50%;background:radial-gradient(circle,var(--coral-500) 0%, transparent 60%);opacity:.22;pointer-events:none;"></div>
-    <h2 class="or-import-title" style="color:var(--cream);position:relative;display:flex;align-items:center;gap:10px;">
-      <span style="display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;background:var(--coral-500);border-radius:10px;color:var(--cream);">
-        <i class="fas fa-magnifying-glass"></i>
-      </span>
-      Buscar no Google Maps
-    </h2>
-    <p class="or-import-help" style="color:#c9c4ba;position:relative;">
-      Digite o que procura (ex: "lava rápido osasco" ou "lava-rápido bela vista").
-      A busca pega até 20 resultados com nome, telefone, endereço, rating e reviews — você
-      escolhe quais importar.
-    </p>
-
-    <div style="display:flex;gap:8px;position:relative;flex-wrap:wrap;">
-      <input type="text" id="g-query" placeholder="lava rápido osasco" style="flex:1;min-width:220px;padding:12px 14px;border-radius:12px;background:rgba(254,254,253,0.08);border:1px solid rgba(254,254,253,0.14);color:var(--cream);font-family:'Inter',sans-serif;font-size:14px;outline:none;">
-      <button type="button" id="g-search-btn" class="loov-btn-primary" onclick="googleSearch()">
-        <i class="fas fa-magnifying-glass" style="margin-right:6px;"></i>BUSCAR
-      </button>
-    </div>
-
-    <div id="g-status" style="margin-top:12px;font-size:12.5px;color:#c9c4ba;position:relative;display:none;"></div>
-    <div id="g-results" style="margin-top:14px;position:relative;"></div>
-  </div>
-
-  <%# ── Importar manual (fallback) ───────────────── %>
-  <details class="or-import" style="background:var(--paper);">
-    <summary style="cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:15px;color:var(--graphite);">
-      <i class="fas fa-keyboard" style="color:var(--coral-500);"></i>
-      Importar manualmente (cole texto bruto)
-      <span style="margin-left:auto;font-size:11px;color:var(--ash);font-family:'JetBrains Mono',monospace;letter-spacing:1px;">FALLBACK</span>
-    </summary>
-    <p class="or-import-help" style="margin-top:14px;">
-      Use isso quando a busca do Google não trouxer o que você quer.
-      Cole texto bruto (1 lava-rápido por bloco separado por linha em branco).
-      Parser extrai nome, telefone, endereço, bairro e rating.
-    </p>
-    <%= form_with url: admin_outreach_import_path, method: :post, local: true, data: { turbo: false } do %>
-      <%= text_area_tag :raw_text, '', placeholder: "Lava Car Premium\n4,3 (87) · Lava-rápido\nAv dos Autonomistas, 4500 - Centro, Osasco\n(11) 4444-5555\n\nLavajato Express\n3,8 (45) · ..." %>
-      <div class="or-import-actions">
-        <span style="font-size:11.5px;color:var(--ash);">
-          <i class="fas fa-circle-info" style="color:var(--coral-500);margin-right:4px;"></i>
-          Duplicados (mesmo telefone) são ignorados
-        </span>
-        <button type="submit" class="loov-btn-secondary">
-          <i class="fas fa-cloud-arrow-up" style="margin-right:6px;"></i>IMPORTAR
-        </button>
-      </div>
-    <% end %>
-  </details>
-
+  A página responde, nesta ordem: como o funil está (de leads a convertidos,
+  com a taxa de cada passagem), o que vem pela frente (reuniões), como trazer
+  mais leads (busca no Google Maps, ou colar o texto) e onde está cada um
+  (o quadro por status, com busca).
+%>
+<% rotulos = { "novo" => "Novos", "enviado" => "Enviados", "respondeu" => "Responderam", "agendado" => "Reunião marcada", "convertido" => "Convertidos", "recusado" => "Recusaram" } %>
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="loov">
+<head>
+  <meta charset="UTF-8">
+  <title>Outreach · Loov Admin</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fafaf6">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <%= csrf_meta_tags %>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Fraunces:ital,opsz,wght,SOFT,WONK@1,9..144,600,0..100,0..1&display=swap">
+  <%= render "admin/estilo" %>
   <style>
-    #g-query::placeholder { color: rgba(254,254,253,0.4); }
-    #g-query:focus { border-color: var(--coral-500); box-shadow: 0 0 0 3px rgba(220,120,82,0.18); }
+    /* ── Funil ─────────────────────────────────────────────────────────── */
+    .funil { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-radius: 24px; background: var(--ink); color: var(--cream); overflow: hidden; }
+    .etapa { position: relative; padding: 22px 22px 20px; border-left: 1px solid rgba(250,250,246,.1); }
+    .etapa:first-child { border-left: 0; }
+    .etapa .mono { color: #9e9688; }
+    .etapa .n { display: block; margin-top: 12px; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 48px; line-height: 1; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; }
+    .etapa small { display: block; margin-top: 10px; font-size: 12.5px; color: #b9b1a3; }
+    .etapa small b { color: var(--cream); }
+    .etapa.fim { background: var(--coral-500); }
+    .etapa.fim .mono, .etapa.fim small { color: rgba(250,250,246,.82); }
+    /* a seta entre as etapas: a taxa de passagem */
+    .etapa + .etapa::before { content: ""; position: absolute; left: -7px; top: 50%; width: 12px; height: 12px; border-top: 1px solid rgba(250,250,246,.25); border-right: 1px solid rgba(250,250,246,.25); background: var(--ink); transform: translateY(-50%) rotate(45deg); }
+    .etapa.fim::before { background: var(--ink); }
 
-    .g-result-card {
-      background: var(--paper);
-      border: 1px solid var(--stone);
-      border-radius: 14px;
-      padding: 14px 16px;
-      margin-bottom: 8px;
-      display: flex; gap: 12px;
-      transition: border-color .15s ease;
-    }
-    .g-result-card.selected { border-color: var(--coral-500); background: var(--coral-50); }
-    .g-result-card.imported { opacity: .6; background: var(--sand); }
+    /* ── Reuniões ──────────────────────────────────────────────────────── */
+    .reunioes { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+    .reuniao { flex: 0 0 240px; display: flex; gap: 14px; align-items: center; padding: 16px; border-radius: 20px; background: var(--paper); border: 1px solid var(--stone); text-decoration: none; color: var(--ink); transition: transform .15s, box-shadow .15s; }
+    .reuniao:hover { transform: translateY(-2px); box-shadow: 0 14px 30px -18px rgba(40,35,28,.45); }
+    .dia { flex: 0 0 52px; height: 58px; border-radius: 14px; background: var(--ink); color: var(--cream); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .dia b { font-family: 'Space Grotesk', sans-serif; font-size: 22px; line-height: 1; }
+    .dia small { font-family: 'JetBrains Mono', monospace; font-size: 9.5px; letter-spacing: 1px; color: #b9b1a3; margin-top: 3px; text-transform: uppercase; }
 
-    .g-result-checkbox {
-      width: 22px; height: 22px;
-      flex-shrink: 0;
-      cursor: pointer;
-      accent-color: var(--coral-500);
-      margin-top: 2px;
+    /* ── Trazer leads ──────────────────────────────────────────────────── */
+    .trazer { border-radius: 24px; background: var(--paper); border: 1px solid var(--stone); padding: 22px; }
+    .trazer h3 { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 20px; letter-spacing: -0.4px; }
+    .trazer > p { margin-top: 4px; font-size: 13.5px; color: var(--graphite); max-width: 70ch; }
+    .buscar { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+    .buscar .busca { flex: 1 1 300px; height: 48px; }
+    .buscar .pill { height: 48px; }
+    .g-status { margin-top: 12px; font-size: 13px; color: var(--graphite); }
+    .g-status[hidden] { display: none; }
+    .g-lista { margin-top: 14px; display: grid; gap: 8px; }
+    .g-item { display: flex; gap: 12px; padding: 14px 16px; border-radius: 18px; border: 1.5px solid var(--stone); background: var(--cream); cursor: pointer; transition: border-color .15s, background .15s; }
+    .g-item:has(input:checked) { border-color: var(--ink); background: var(--paper); }
+    .g-item.ja { opacity: .55; cursor: default; }
+    .g-item input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--ink); flex-shrink: 0; }
+    .g-item b { display: block; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 15px; }
+    .g-item .end { display: block; margin-top: 2px; font-size: 12.5px; color: var(--graphite); }
+    .g-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .g-rev { margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: var(--sand); font-size: 12px; line-height: 1.5; color: var(--graphite); max-height: 96px; overflow-y: auto; white-space: pre-line; }
+    .g-barra { position: sticky; bottom: 12px; display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 10px 10px 10px 18px; border-radius: 99px; background: var(--ink); color: var(--cream); box-shadow: 0 14px 30px -14px rgba(25,20,15,.6); }
+    .g-barra span { flex: 1; font-size: 14px; font-weight: 500; }
+    .aviso { margin-top: 14px; padding: 16px 18px; border-radius: 18px; background: var(--sand); font-size: 13.5px; line-height: 1.6; color: var(--graphite); }
+    .aviso b { color: var(--ink); }
+    .aviso ol { margin: 8px 0 0 18px; }
+    .aviso code { font-family: 'JetBrains Mono', monospace; font-size: 12px; padding: 1px 6px; border-radius: 6px; background: var(--paper); }
+    .colar { margin-top: 18px; border-top: 1px solid var(--stone); padding-top: 14px; }
+    .colar summary { list-style: none; display: flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 600; font-size: 14px; color: var(--graphite); }
+    .colar summary::-webkit-details-marker { display: none; }
+    .colar summary:hover { color: var(--ink); }
+    .colar[open] summary { color: var(--ink); }
+    .colar p { margin: 10px 0; font-size: 13px; color: var(--graphite); }
+    .colar textarea { width: 100%; min-height: 150px; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--stone); background: var(--cream); font-family: 'JetBrains Mono', monospace; font-size: 12.5px; line-height: 1.6; outline: none; resize: vertical; }
+    .colar textarea:focus { border-color: var(--ink); background: var(--paper); }
+    .colar .acts-row { justify-content: space-between; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+    .colar .acts-row small { font-size: 12.5px; color: var(--ash); }
+
+    /* ── Quadro por status ─────────────────────────────────────────────── */
+    .quadro { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(250px, 1fr); gap: 12px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: thin; }
+    .col { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 12px; border-radius: 22px; background: var(--sand); }
+    .col-h { display: flex; align-items: center; justify-content: space-between; padding: 4px 6px 6px; }
+    .col-h b { font-size: 14px; font-weight: 600; }
+    .col-h span { min-width: 24px; height: 24px; padding: 0 8px; border-radius: 99px; background: var(--paper); font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+    .col.convertido .col-h span { background: var(--coral-500); color: var(--cream); }
+    .lead { position: relative; display: block; padding: 14px 40px 14px 14px; border-radius: 16px; background: var(--paper); border: 1px solid var(--stone); color: var(--ink); transition: border-color .15s, transform .15s; }
+    .lead[hidden] { display: none; }
+    .lead:hover { border-color: var(--ink); transform: translateY(-1px); }
+    /* O link cobre o card inteiro; o X fica por cima dele. */
+    .lead-link { color: inherit; text-decoration: none; }
+    .lead-link::after { content: ""; position: absolute; inset: 0; border-radius: 16px; }
+    .lead .x { z-index: 1; }
+    .lead b { display: block; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 15px; line-height: 1.25; }
+    .lead small { display: block; margin-top: 3px; font-size: 12.5px; color: var(--graphite); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .lead .pe { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 10px; font-size: 12px; color: var(--ash); }
+    .lead .nota { display: inline-flex; align-items: center; gap: 4px; color: var(--ink); font-weight: 600; }
+    .lead .x { position: absolute; top: 10px; right: 10px; width: 26px; height: 26px; border: 0; border-radius: 50%; background: transparent; color: var(--ash); display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity .15s, background .15s, color .15s; }
+    .lead:hover .x, .lead .x:focus-visible { opacity: 1; }
+    .lead .x:hover { background: #fbeeee; color: var(--rose-500); }
+    .col .vazio { padding: 18px 10px; font-size: 13px; }
+    .lead.some { opacity: 0; transform: scale(.94); transition: opacity .25s, transform .25s; }
+
+    @media (max-width: 1100px) { .funil { grid-template-columns: repeat(3, minmax(0, 1fr)); } .etapa:nth-child(4) { border-left: 0; } .etapa:nth-child(n+4) { border-top: 1px solid rgba(250,250,246,.1); } .etapa:nth-child(4)::before { display: none; } }
+    @media (max-width: 860px) {
+      .funil { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .etapa { padding: 18px; border-left: 0 !important; border-top: 1px solid rgba(250,250,246,.1); }
+      .etapa:nth-child(-n+2) { border-top: 0; }
+      .etapa:nth-child(even) { border-left: 1px solid rgba(250,250,246,.1) !important; }
+      .etapa.fim { grid-column: 1 / -1; }
+      .etapa::before { display: none; }
+      .etapa .n { font-size: 38px; }
+      .trazer { padding: 18px; }
+      .quadro { grid-auto-columns: minmax(78%, 1fr); scroll-snap-type: x mandatory; }
+      .col { scroll-snap-align: start; }
+      .lead .x { opacity: 1; }
     }
-    .g-result-name {
-      font-family: 'Space Grotesk', sans-serif;
-      font-weight: 600; font-size: 14.5px;
-      color: var(--ink); margin-bottom: 4px;
-    }
-    .g-result-addr { font-size: 12.5px; color: var(--graphite); margin-bottom: 4px; }
-    .g-result-meta {
-      display: flex; gap: 12px; flex-wrap: wrap;
-      font-family: 'JetBrains Mono', monospace; font-size: 10.5px;
-      color: var(--ash); letter-spacing: 0.5px;
-    }
-    .g-result-meta .star { color: var(--coral-700); font-weight: 700; }
-    .g-result-meta .imported-tag { color: var(--rose-500); font-weight: 700; }
-    .g-result-reviews {
-      margin-top: 8px;
-      padding: 8px 10px;
-      background: var(--cream);
-      border: 1px solid var(--stone);
-      border-radius: 8px;
-      font-size: 11.5px; color: var(--graphite);
-      line-height: 1.5;
-      max-height: 100px; overflow-y: auto;
-      white-space: pre-line;
-    }
-    .g-import-actions {
-      display: flex; gap: 8px; align-items: center;
-      margin-top: 12px; padding: 12px;
-      background: var(--coral-50); border: 1px solid var(--coral-100);
-      border-radius: 12px;
-    }
-    .g-setup-banner {
-      background: #fbe2c0; border: 1px solid #f0d0a0;
-      color: #7a4814;
-      padding: 14px 16px; border-radius: 12px;
-      font-size: 13px; line-height: 1.55;
-      margin-top: 12px; position: relative;
-    }
-    .g-setup-banner code { background: rgba(0,0,0,0.06); padding: 1px 6px; border-radius: 4px; font-size: 11.5px; }
   </style>
+</head>
+<body>
 
-  <%# ── Kanban ───────────────────────────────────── %>
-  <div class="or-kanban">
-    <% Outreach::Lead::STATUSES.each do |status| %>
-      <% leads = @leads_by_status[status] || [] %>
-      <% label = case status
-          when 'novo'        then 'Novo'
-          when 'enviado'     then 'Enviado'
-          when 'respondeu'   then 'Respondeu'
-          when 'agendado'    then 'Agendado'
-          when 'convertido'  then 'Convertido'
-          when 'recusado'    then 'Recusado'
-          end %>
-      <div class="or-col" data-status="<%= status %>">
-        <div class="or-col-head">
-          <span class="or-col-name"><%= label %></span>
-          <span class="or-col-count"><%= leads.count %></span>
-        </div>
-        <% if leads.any? %>
-          <% leads.each do |lead| %>
-            <a href="<%= admin_outreach_lead_path(lead) %>" class="or-card" data-lead-id="<%= lead.id %>">
-              <button type="button" class="or-card-delete"
-                      data-lead-id="<%= lead.id %>"
-                      data-lead-name="<%= j lead.name %>"
-                      onclick="event.preventDefault(); event.stopPropagation(); deleteLead(this);"
-                      aria-label="Excluir lead">
-                <i class="fas fa-xmark"></i>
-              </button>
-              <div class="or-card-name"><%= lead.name %></div>
-              <div class="or-card-meta">
-                <% if lead.bairro.present? %><%= lead.bairro %><% end %>
-                <% if lead.display_phone %> · <%= lead.display_phone %><% end %>
-              </div>
-              <div class="or-card-foot">
-                <% if lead.rating %>
-                  <span class="or-card-rating">★ <%= sprintf('%.1f', lead.rating) %></span>
-                <% else %>
-                  <span></span>
-                <% end %>
-                <% if lead.last_contact_at %>
-                  <span><%= time_ago_in_words(lead.last_contact_at) %></span>
-                <% end %>
-              </div>
-            </a>
-          <% end %>
-        <% else %>
-          <div class="or-empty-col">vazio</div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<%= render "admin/navegacao", atual: "outreach" %>
+
+  <main class="main" id="main">
+    <div class="head">
+      <div><div class="mono">Prospecção</div><h1>Outreach</h1></div>
+      <div class="acts"><a class="pill keep" href="#trazer"><span data-ic="plus"></span>Trazer leads</a></div>
+    </div>
+
+    <%# ── Funil ─────────────────────────────────────────────────── %>
+    <div class="sec"><h2>Funil</h2><span class="mono"><%= @stats[:total] %> <%= @stats[:total] == 1 ? "lead" : "leads" %></span></div>
+    <div class="funil">
+      <div class="etapa"><span class="mono">Leads</span><span class="n"><%= @stats[:total] %></span><small>na base</small></div>
+      <div class="etapa"><span class="mono">Enviados</span><span class="n"><%= @stats[:sent] %></span><small><b><%= @stats[:sent_pct] %>%</b> dos leads</small></div>
+      <div class="etapa"><span class="mono">Responderam</span><span class="n"><%= @stats[:replied] %></span><small><b><%= @stats[:reply_pct] %>%</b> dos enviados</small></div>
+      <div class="etapa"><span class="mono">Reuniões</span><span class="n"><%= @stats[:scheduled] %></span><small><b><%= @stats[:meeting_pct] %>%</b> de quem respondeu</small></div>
+      <div class="etapa fim"><span class="mono">Convertidos</span><span class="n"><%= @stats[:converted] %></span><small><b><%= @stats[:convert_pct] %>%</b> das reuniões</small></div>
+    </div>
+
+    <%# ── Próximas reuniões ─────────────────────────────────────── %>
+    <% if @upcoming_meetings.any? %>
+      <div class="sec"><h2>Próximas reuniões</h2><span class="mono"><%= @upcoming_meetings.size %></span></div>
+      <div class="reunioes">
+        <% tipos = { "video" => "Vídeo", "presencial" => "Presencial", "telefone" => "Telefone" } %>
+        <% @upcoming_meetings.each do |m| %>
+          <% quando = m.scheduled_at.in_time_zone("America/Sao_Paulo") %>
+          <a class="reuniao" href="<%= admin_outreach_lead_path(m.lead) %>">
+            <span class="dia"><b><%= quando.day %></b><small><%= %w[jan fev mar abr mai jun jul ago set out nov dez][quando.month - 1] %></small></span>
+            <span class="cel"><b><%= m.lead.name %></b><small><%= quando.strftime("%H:%M") %> · <%= tipos[m.kind] || m.kind %></small></span>
+          </a>
         <% end %>
       </div>
     <% end %>
-  </div>
 
-  <%# ── Próximas reuniões ─────────────────────────── %>
-  <% if @upcoming_meetings.any? %>
-    <div class="or-meetings">
-      <div class="or-import-title" style="margin-bottom:14px;">Próximas reuniões</div>
-      <% @upcoming_meetings.each do |m| %>
-        <div class="or-meeting-row">
-          <div class="or-meeting-when">
-            <%= m.scheduled_at.in_time_zone("America/Sao_Paulo").strftime("%d/%m %H:%M") %>
+    <%# ── Trazer leads ──────────────────────────────────────────── %>
+    <div class="sec" id="trazer"><h2>Trazer leads</h2></div>
+    <div class="trazer">
+      <h3>Buscar no Google Maps</h3>
+      <p>Digite o que procura, como "lava rápido osasco" ou "lava-rápido bela vista". Vêm até 20 resultados com telefone, endereço, nota e reviews; você marca quais entram.</p>
+      <div class="buscar">
+        <label class="busca"><span data-ic="search"></span><input id="g-query" type="search" placeholder="lava rápido osasco" aria-label="Buscar lava-rápidos no Google Maps"></label>
+        <button type="button" class="pill dark" id="g-buscar"><span data-ic="search"></span>Buscar</button>
+      </div>
+      <div class="g-status" id="g-status" hidden></div>
+      <div id="g-resultados"></div>
+
+      <details class="colar">
+        <summary><span data-ic="keyboard"></span>Ou cole o texto do Google Maps</summary>
+        <p>Quando a busca não trouxer quem você quer: um lava-rápido por bloco, separados por uma linha em branco. Nome, telefone, endereço, bairro e nota são lidos do texto.</p>
+        <%= form_with url: admin_outreach_import_path, method: :post, local: true, data: { turbo: false } do %>
+          <%= text_area_tag :raw_text, '', placeholder: "Lava Car Premium\n4,3 (87) · Lava-rápido\nAv dos Autonomistas, 4500 - Centro, Osasco\n(11) 4444-5555\n\nLavajato Express\n3,8 (45) · ...", "aria-label": "Texto colado do Google Maps" %>
+          <div class="acts-row">
+            <small>Telefone repetido não entra de novo.</small>
+            <button type="submit" class="pill"><span data-ic="upload"></span>Importar</button>
           </div>
-          <div class="or-meeting-info">
-            <div class="or-meeting-name">
-              <a href="<%= admin_outreach_lead_path(m.lead) %>" style="color:inherit;text-decoration:none;"><%= m.lead.name %></a>
+        <% end %>
+      </details>
+    </div>
+
+    <%# ── Quadro por status ─────────────────────────────────────── %>
+    <div class="sec"><h2>Leads</h2>
+      <label class="busca" style="min-width:260px"><span data-ic="search"></span><input id="q-leads" type="search" placeholder="Buscar lead por nome ou bairro" aria-label="Buscar lead"></label>
+    </div>
+    <div class="quadro" id="quadro">
+      <% Outreach::Lead::STATUSES.each do |status| %>
+        <% leads = @leads_by_status[status] || [] %>
+        <section class="col <%= status %>" aria-label="<%= rotulos[status] %>">
+          <div class="col-h"><b><%= rotulos[status] %></b><span data-conta><%= leads.size %></span></div>
+          <% leads.each do |lead| %>
+            <div class="lead" data-busca="<%= [lead.name, lead.bairro, lead.cidade].compact.join(' ').downcase %>">
+              <a class="lead-link" href="<%= admin_outreach_lead_path(lead) %>"><b><%= lead.name %></b></a>
+              <small><%= [lead.bairro.presence, lead.display_phone].compact.join(" · ").presence || lead.cidade %></small>
+              <span class="pe">
+                <% if lead.rating %><span class="nota"><span data-ic="star" data-s="12"></span><%= sprintf('%.1f', lead.rating).tr('.', ',') %></span><% else %><span>sem nota</span><% end %>
+                <% if lead.last_contact_at %><span><%= time_ago_in_words(lead.last_contact_at) %></span><% end %>
+              </span>
+              <button type="button" class="x" data-excluir="<%= lead.id %>" data-nome="<%= lead.name %>" aria-label="Excluir <%= lead.name %>"><span data-ic="x" data-s="14"></span></button>
             </div>
-            <div class="or-meeting-kind"><%= m.kind.upcase %></div>
-          </div>
-        </div>
+          <% end %>
+          <div class="vazio" data-vazio <%= "hidden" if leads.any? %>>Ninguém aqui</div>
+        </section>
       <% end %>
     </div>
-  <% end %>
-
+  </main>
 </div>
 
+<%= render "admin/abas", atual: "outreach" %>
+<%= render "admin/icones" %>
+
 <script>
-let googleResults = [];
+(function () {
+  var CSRF = (document.querySelector('meta[name="csrf-token"]') || {}).content;
+  function $(id) { return document.getElementById(id); }
+  function ic(n, s) { return window.LoovIc ? LoovIc.ic(n, s) : ''; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function toast(msg, tipo) {
+    var t = document.createElement('div');
+    t.className = 'toast' + (tipo === 'err' ? ' err' : '');
+    t.innerHTML = ic(tipo === 'err' ? 'alert' : 'check', 16) + '<span>' + esc(msg) + '</span>';
+    $('toasts').appendChild(t);
+    setTimeout(function () { t.classList.add('out'); setTimeout(function () { t.remove(); }, 320); }, 3800);
+  }
+  <% if flash[:notice].present? %>document.addEventListener('DOMContentLoaded', function () { toast(<%= raw json_escape(flash[:notice].to_json) %>); });<% end %>
+  <% if flash[:alert].present? %>document.addEventListener('DOMContentLoaded', function () { toast(<%= raw json_escape(flash[:alert].to_json) %>, 'err'); });<% end %>
 
-async function googleSearch() {
-  const query = document.getElementById('g-query').value.trim();
-  if (!query) return;
-  const btn      = document.getElementById('g-search-btn');
-  const status   = document.getElementById('g-status');
-  const wrap     = document.getElementById('g-results');
-  const csrf     = document.querySelector('meta[name="csrf-token"]')?.content;
+  // ── Busca no Google Maps ────────────────────────────────────────────
+  var resultados = [];
+  function buscar() {
+    var q = $('g-query').value.trim(); if (!q) { $('g-query').focus(); return; }
+    var btn = $('g-buscar');
+    btn.disabled = true; btn.innerHTML = '<span class="spin"></span>Buscando';
+    $('g-status').hidden = false; $('g-status').textContent = 'Consultando o Google Maps…';
+    $('g-resultados').innerHTML = '';
+    fetch('<%= admin_outreach_search_google_path %>', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'X-CSRF-Token': CSRF, 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ query: q })
+    }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (res) {
+        var d = res.d;
+        if (!res.ok) {
+          $('g-status').hidden = true;
+          $('g-resultados').innerHTML = d.setup_needed
+            ? '<div class="aviso"><b>Falta configurar a Google Places API.</b> ' + esc(d.setup) +
+              '<ol><li>Entre em <a href="https://console.cloud.google.com" target="_blank" rel="noopener">console.cloud.google.com</a>.</li><li>Crie um projeto (gratuito).</li><li>Em APIs &amp; Services → Library, ative a "Places API".</li><li>Em Credentials → Create credentials → API key, copie a chave.</li><li>No Render: Settings → Environment, adicione <code>GOOGLE_PLACES_API_KEY</code> com a chave.</li><li>Depois do novo deploy, a busca funciona.</li></ol></div>'
+            : '<div class="erro" style="margin:14px 0 0">' + ic('alert', 16) + '<span>' + esc(d.error || 'Erro na busca.') + '</span></div>';
+          return;
+        }
+        resultados = d.results || [];
+        if (!resultados.length) { $('g-status').textContent = 'Nenhum resultado. Tente outro bairro ou cidade.'; return; }
+        pintaResultados();
+      })
+      .catch(function () { $('g-status').hidden = true; $('g-resultados').innerHTML = '<div class="erro" style="margin:14px 0 0">' + ic('alert', 16) + '<span>Falha de conexão.</span></div>'; })
+      .then(function () { btn.disabled = false; btn.innerHTML = ic('search', 18) + 'Buscar'; });
+  }
+  function pintaResultados() {
+    var novos = resultados.filter(function (r) { return !r.already_imported; }).length;
+    $('g-status').textContent = resultados.length + (resultados.length === 1 ? ' resultado' : ' resultados') + (novos ? '. Marque quem deve entrar.' : ', todos já importados.');
+    $('g-resultados').innerHTML = '<div class="g-lista">' + resultados.map(function (r, i) {
+      return '<label class="g-item' + (r.already_imported ? ' ja' : '') + '"><input type="checkbox" data-i="' + i + '"' + (r.already_imported ? ' disabled' : ' checked') + '>' +
+        '<span style="flex:1;min-width:0"><b>' + esc(r.name) + '</b><span class="end">' + esc(r.address || '') + '</span>' +
+        '<span class="g-meta">' + (r.rating ? '<span class="chip">' + ic('star', 12) + '&nbsp;' + esc(String(r.rating).replace('.', ',')) + '</span>' : '<span class="chip">sem nota</span>') +
+          (r.phone ? '<span class="chip">' + ic('phone', 12) + '&nbsp;' + esc(r.phone) + '</span>' : '<span class="chip" style="color:var(--rose-500)">sem telefone</span>') +
+          (r.bairro ? '<span class="chip">' + esc(r.bairro) + '</span>' : '') + (r.already_imported ? '<span class="chip">já está na base</span>' : '') + '</span>' +
+        (r.reviews_sample ? '<span class="g-rev">' + esc(r.reviews_sample) + '</span>' : '') + '</span></label>';
+    }).join('') + '</div>' + (novos ? '<div class="g-barra"><span id="g-conta"></span><button type="button" class="pill coral" id="g-importar">' + ic('upload', 16) + 'Importar</button></div>' : '');
+    contaMarcados();
+  }
+  function contaMarcados() {
+    var n = document.querySelectorAll('#g-resultados input:checked').length, el = $('g-conta');
+    if (el) el.textContent = n + (n === 1 ? ' marcado' : ' marcados');
+    var b = $('g-importar'); if (b) b.disabled = !n;
+  }
+  function importar(btn) {
+    var marcados = Array.prototype.map.call(document.querySelectorAll('#g-resultados input:checked'), function (cb) { return resultados[Number(cb.dataset.i)]; }).filter(Boolean);
+    if (!marcados.length) return;
+    btn.disabled = true; btn.innerHTML = '<span class="spin"></span>Importando';
+    fetch('<%= admin_outreach_import_google_path %>', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'X-CSRF-Token': CSRF, 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ leads: marcados })
+    }).then(function (r) { return r.json().catch(function () { return {}; }); })
+      .then(function (d) {
+        if (d.ok) {
+          sessionStorage.setItem('or-aviso', d.created + (d.created === 1 ? ' lead importado' : ' leads importados') + (d.skipped ? ', ' + d.skipped + ' repetido' + (d.skipped === 1 ? '' : 's') + ' fora' : '') + '.');
+          location.reload();
+        } else { toast(d.error || 'Não foi possível importar.', 'err'); btn.disabled = false; btn.innerHTML = ic('upload', 16) + 'Importar'; }
+      })
+      .catch(function () { toast('Falha de conexão.', 'err'); btn.disabled = false; btn.innerHTML = ic('upload', 16) + 'Importar'; });
+  }
+  try { var av = sessionStorage.getItem('or-aviso'); if (av) { sessionStorage.removeItem('or-aviso'); document.addEventListener('DOMContentLoaded', function () { toast(av); }); } } catch (e) {}
 
-  btn.disabled = true;
-  btn.innerHTML = '<i class="fas fa-circle-notch fa-spin" style="margin-right:6px;"></i>BUSCANDO…';
-  status.style.display = 'block';
-  status.textContent = 'Consultando Google Maps…';
-  wrap.innerHTML = '';
-
-  try {
-    const res = await fetch('<%= admin_outreach_search_google_path %>', {
-      method: 'POST',
-      headers: { 'X-CSRF-Token': csrf, 'Content-Type': 'application/json', 'Accept': 'application/json' },
-      body: JSON.stringify({ query })
+  // ── Quadro: busca e exclusão ────────────────────────────────────────
+  function recontar() {
+    document.querySelectorAll('#quadro .col').forEach(function (col) {
+      var vis = Array.prototype.filter.call(col.querySelectorAll('.lead'), function (l) { return !l.hidden; }).length;
+      col.querySelector('[data-conta]').textContent = vis;
+      col.querySelector('[data-vazio]').hidden = vis > 0;
     });
-    const data = await res.json();
-
-    if (!res.ok) {
-      if (data.setup_needed) {
-        wrap.innerHTML = `<div class="g-setup-banner">
-          <strong><i class="fas fa-circle-info" style="margin-right:6px;"></i>Configurar Google Places API</strong><br><br>
-          ${data.setup}<br><br>
-          <strong>Passo a passo:</strong>
-          <ol style="margin:6px 0 0 18px;padding:0;">
-            <li>Acesse <a href="https://console.cloud.google.com" target="_blank" style="color:#7a4814;text-decoration:underline;">console.cloud.google.com</a> e faça login</li>
-            <li>Crie um projeto novo (gratuito)</li>
-            <li>Vá em <em>APIs &amp; Services → Library</em>, busque "Places API" e clique em <em>Enable</em></li>
-            <li>Em <em>Credentials → Create credentials → API key</em>, copie a key</li>
-            <li>No Render: Settings → Environment → adicione <code>GOOGLE_PLACES_API_KEY</code> com o valor copiado</li>
-            <li>Após o redeploy, esta busca passa a funcionar (gratuito até $200/mês ≈ centenas de buscas)</li>
-          </ol>
-        </div>`;
-      } else {
-        wrap.innerHTML = `<div style="color:var(--rose-500);padding:14px;background:#fdecec;border:1px solid #f5cccc;border-radius:12px;font-size:13px;"><i class="fas fa-circle-exclamation" style="margin-right:6px;"></i>${data.error || 'Erro na busca.'}</div>`;
-      }
-      return;
-    }
-
-    googleResults = data.results || [];
-    if (googleResults.length === 0) {
-      wrap.innerHTML = `<div style="color:var(--ash);padding:14px;font-size:13px;text-align:center;">Nenhum resultado.</div>`;
-      return;
-    }
-
-    status.textContent = `${googleResults.length} resultado(s) encontrado(s). Marque os que quiser importar.`;
-    renderGoogleResults();
-
-  } catch (err) {
-    console.error('googleSearch error', err);
-    wrap.innerHTML = `<div style="color:var(--rose-500);padding:14px;background:#fdecec;border:1px solid #f5cccc;border-radius:12px;font-size:13px;">Erro de conexão: ${err.message}</div>`;
-  } finally {
-    btn.disabled = false;
-    btn.innerHTML = '<i class="fas fa-magnifying-glass" style="margin-right:6px;"></i>BUSCAR';
   }
-}
-
-function renderGoogleResults() {
-  const wrap = document.getElementById('g-results');
-  const cards = googleResults.map((r, idx) => {
-    const importedTag = r.already_imported ? '<span class="imported-tag">JÁ IMPORTADO</span>' : '';
-    const ratingTag   = r.rating ? `<span class="star">★ ${r.rating}</span>` : '<span>sem rating</span>';
-    const phoneTag    = r.phone ? `<span><i class="fas fa-phone" style="font-size:9px;margin-right:3px;"></i>${r.phone}</span>` : '<span style="color:var(--rose-500);">sem telefone</span>';
-    const reviewsBlock = r.reviews_sample ? `<div class="g-result-reviews">${escapeHtml(r.reviews_sample)}</div>` : '';
-
-    return `<div class="g-result-card ${r.already_imported ? 'imported' : ''}" data-idx="${idx}">
-      <input type="checkbox" class="g-result-checkbox" data-idx="${idx}" ${r.already_imported ? '' : 'checked'} ${r.already_imported ? 'disabled' : ''} onchange="toggleResultCard(this)">
-      <div style="flex:1;min-width:0;">
-        <div class="g-result-name">${escapeHtml(r.name)}</div>
-        <div class="g-result-addr">${escapeHtml(r.address || '')}</div>
-        <div class="g-result-meta">
-          ${ratingTag}
-          ${phoneTag}
-          ${r.bairro ? `<span>${escapeHtml(r.bairro)}</span>` : ''}
-          ${importedTag}
-        </div>
-        ${reviewsBlock}
-      </div>
-    </div>`;
-  }).join('');
-
-  const importable = googleResults.filter(r => !r.already_imported).length;
-  const actions = importable > 0 ? `<div class="g-import-actions">
-    <span style="flex:1;font-size:13px;color:var(--coral-700);font-weight:600;">${importable} novo(s) selecionável(eis)</span>
-    <button type="button" class="loov-btn-primary" onclick="importGoogleSelected()">
-      <i class="fas fa-cloud-arrow-up" style="margin-right:6px;"></i>IMPORTAR SELECIONADOS
-    </button>
-  </div>` : '';
-
-  wrap.innerHTML = cards + actions;
-
-  // Marca cards iniciais
-  document.querySelectorAll('.g-result-checkbox').forEach(cb => toggleResultCard(cb));
-}
-
-function toggleResultCard(cb) {
-  const card = cb.closest('.g-result-card');
-  if (!card) return;
-  if (cb.checked) card.classList.add('selected');
-  else card.classList.remove('selected');
-}
-
-async function importGoogleSelected() {
-  const selected = Array.from(document.querySelectorAll('.g-result-checkbox:checked'))
-    .map(cb => googleResults[parseInt(cb.dataset.idx, 10)])
-    .filter(Boolean);
-
-  if (selected.length === 0) {
-    alert('Selecione pelo menos um lead.');
-    return;
+  $('q-leads').addEventListener('input', function () {
+    var q = this.value.trim().toLowerCase();
+    document.querySelectorAll('#quadro .lead').forEach(function (l) { l.hidden = !!q && l.dataset.busca.indexOf(q) === -1; });
+    recontar();
+  });
+  function excluir(btn) {
+    if (!confirm('Excluir "' + btn.dataset.nome + '"? Some com as mensagens e reuniões dele, sem volta.')) return;
+    btn.disabled = true;
+    fetch('/admin/outreach/' + btn.dataset.excluir, { method: 'DELETE', credentials: 'same-origin', headers: { 'X-CSRF-Token': CSRF, Accept: 'application/json' } })
+      .then(function (r) {
+        if (!r.ok) throw 0;
+        var card = btn.closest('.lead'); card.classList.add('some');
+        setTimeout(function () { card.remove(); recontar(); }, 260);
+        toast('Lead excluído.');
+      })
+      .catch(function () { btn.disabled = false; toast('Não foi possível excluir.', 'err'); });
   }
 
-  const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
-  try {
-    const res = await fetch('<%= admin_outreach_import_google_path %>', {
-      method: 'POST',
-      headers: { 'X-CSRF-Token': csrf, 'Content-Type': 'application/json', 'Accept': 'application/json' },
-      body: JSON.stringify({ leads: selected })
-    });
-    const data = await res.json();
-    if (data.ok) {
-      alert(`${data.created} lead(s) importado(s)${data.skipped ? `, ${data.skipped} duplicado(s) pulado(s)` : ''}.`);
-      window.location.reload();
-    } else {
-      alert('Erro ao importar: ' + (data.error || 'desconhecido'));
-    }
-  } catch (e) {
-    alert('Erro de conexão: ' + e.message);
-  }
-}
-
-function escapeHtml(s) {
-  return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-}
-
-// Enter no input dispara busca
-document.getElementById('g-query').addEventListener('keydown', e => {
-  if (e.key === 'Enter') { e.preventDefault(); googleSearch(); }
-});
-
-function deleteLead(btn) {
-  const id   = btn.dataset.leadId;
-  const name = btn.dataset.leadName || 'lead';
-  if (!confirm(`Excluir "${name}"? Esta ação não pode ser desfeita.`)) return;
-
-  const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
-  fetch(`/admin/outreach/${id}`, {
-    method: 'DELETE',
-    headers: { 'X-CSRF-Token': csrf, 'Accept': 'application/json' }
-  })
-  .then(res => {
-    if (res.ok || res.redirected) {
-      const card = btn.closest('.or-card');
-      if (card) {
-        card.style.transition = 'opacity .25s, transform .25s';
-        card.style.opacity = '0';
-        card.style.transform = 'scale(.92)';
-        setTimeout(() => card.remove(), 280);
-      }
-    } else {
-      alert('Não foi possível excluir o lead.');
-    }
-  })
-  .catch(() => alert('Erro de conexão.'));
-}
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('button'); if (!t) return;
+    if (t.id === 'g-buscar') { buscar(); return; }
+    if (t.id === 'g-importar') { importar(t); return; }
+    if (t.dataset.excluir) { e.preventDefault(); e.stopPropagation(); excluir(t); return; }
+  });
+  document.addEventListener('change', function (e) { if (e.target.closest('#g-resultados')) contaMarcados(); });
+  $('g-query').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); buscar(); } });
+})();
 </script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+<%#
+  Navegação do admin, igual no painel e no Outreach: topo e abas no celular,
+  barra lateral no computador. local `atual`: "visao" (o painel marca a seção
+  pelo JS dele) ou "outreach". Os links levam ao painel com o # da seção; lá
+  dentro só trocam o # (sem recarregar).
+
+  A primeira parte abre a .app; quem renderiza fecha a .app depois do <main>.
+  A segunda (abas_e_mais) vai no fim da página.
+%>
+<header class="mtop">
+  <a class="logo" href="/" aria-label="Loov"><span class="glyph"><span class="ring-cream"></span><span class="ring-coral"></span><span class="ring-coral-dot"></span></span><span class="word">loov</span></a>
+  <span class="mono" style="color:var(--coral-700)">Admin</span>
+</header>
+
+<div class="app">
+  <aside class="side" aria-label="Navegação do admin">
+    <a class="logo" href="/" aria-label="Loov"><span class="glyph"><span class="ring-cream"></span><span class="ring-coral"></span><span class="ring-coral-dot"></span></span><span class="word">loov</span></a>
+    <div class="mono">Admin</div>
+    <nav class="nav" id="nav">
+      <a href="/admin/dashboard#visao" data-sec="visao"><span data-ic="home"></span>Visão geral</a>
+      <a href="/admin/dashboard#agendamentos" data-sec="agendamentos"><span data-ic="calendar"></span>Agendamentos<em id="nav-lm" hidden></em></a>
+      <a href="/admin/dashboard#lava-rapidos" data-sec="lava-rapidos"><span data-ic="pin"></span>Lava-rápidos</a>
+      <a href="/admin/dashboard#usuarios" data-sec="usuarios"><span data-ic="users"></span>Usuários</a>
+      <a href="/admin/dashboard#financeiro" data-sec="financeiro"><span data-ic="dollar"></span>Financeiro</a>
+      <a href="/admin/dashboard#suporte" data-sec="suporte"><span data-ic="message"></span>Suporte<em id="nav-sup" hidden></em></a>
+      <a href="<%= admin_outreach_index_path %>"<%= ' class="on" aria-current="page"'.html_safe if atual == "outreach" %>><span data-ic="send"></span>Outreach</a>
+    </nav>
+    <% if atual == "outreach" %>
+      <a class="ia" href="/admin/dashboard?ceo=1#visao"><i><span data-ic="cpu" data-c="#fafaf6"></span></i><span><b>Assistente CEO</b><small>Briefing da rede com IA</small></span></a>
+    <% else %>
+      <button type="button" class="ia" data-ceo><i><span data-ic="cpu" data-c="#fafaf6"></span></i><span><b>Assistente CEO</b><small>Briefing da rede com IA</small></span></button>
+    <% end %>
+    <div class="side-foot">
+      <b><%= current_user.display_name %></b>
+      <small><%= current_user.email %></small>
+      <%# Sair é GET neste projeto (config.sign_out_via = :get). %>
+      <a class="sair" href="<%= destroy_user_session_path %>"><span data-ic="logout"></span>Sair</a>
+    </div>
+  </aside>
+

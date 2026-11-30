@@ -1,6 +1,9 @@
 module Admin
   class OutreachController < BaseController
     skip_before_action :verify_authenticity_token, only: [:generate_message, :update_status, :destroy, :search_google, :import_google]
+    # Navegação própria do admin (admin/_navegacao), como o painel: sem a
+    # barra do site por cima.
+    layout false
 
     def index
       @stats          = compute_stats
