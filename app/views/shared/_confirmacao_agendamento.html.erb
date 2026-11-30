@@ -137,6 +137,26 @@
     .ok-passos li::before { content: ''; width: 10px; height: 10px; margin-top: 6px; border-radius: 50%; background: var(--coral-500); }
     .ok-passos b { color: var(--ink); font-weight: 600; }
   }
+  /* Celular e tablet: o mapa da rota no topo do cartão, de ponta a ponta,
+     como no app (ConfirmacaoAgendamento + MapaRota). Só aparece com a
+     localização já conhecida; o tempo de carro vira o selo no canto do mapa. */
+  .ok-card.com-mapa { overflow: hidden; }
+  /* Pino do lava-rápido e ponto de quem vai: os mesmos do mapa do computador. */
+  .ok-mapa-m .ok-voce { width: 16px; height: 16px; border-radius: 50%; background: var(--pool-500, #4b8ec0); border: 3px solid #fff; box-shadow: 0 0 0 7px rgba(75,142,192,.25); }
+  .ok-mapa-m .ok-pino { position: relative; width: 34px; height: 34px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--coral-500); border: 3px solid #fff; box-shadow: 0 3px 10px rgba(0,0,0,.35); }
+  .ok-mapa-m .ok-pino::after { content: ""; position: absolute; inset: 8px; border-radius: 50%; background: #fff; }
+  .ok-mapa-m { position: relative; z-index: 0; isolation: isolate; height: 170px; margin: -16px -16px 12px; background: var(--sand); border-radius: 19px 19px 0 0; overflow: hidden; }
+  .ok-mapa-m[hidden] { display: none; }
+  .ok-mapa-m .leaflet-tile-pane { filter: grayscale(1) sepia(.18) contrast(.92) brightness(1.03); }
+  .ok-mapa-m .leaflet-control-attribution { font-size: 9px; background: rgba(250,250,246,.8); }
+  .ok-mapa-m .leaflet-bar { border: 1px solid var(--stone); box-shadow: 0 2px 8px rgba(40,35,28,.12); border-radius: 10px; overflow: hidden; }
+  .ok-mapa-m .leaflet-bar a { width: 32px; height: 32px; line-height: 32px; color: var(--ink); display: flex; align-items: center; justify-content: center; background: var(--paper); }
+  .ok-chip { position: absolute; right: 10px; bottom: 10px; z-index: 1000; display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: var(--paper); color: var(--ink); font-size: 13px; font-weight: 600; box-shadow: 0 2px 10px rgba(40,35,28,.16); pointer-events: none; }
+  .ok-chip[hidden] { display: none; }
+  @media (max-height: 740px) { .ok-mapa-m { height: 140px; } }
+  @media (max-height: 680px) { .ok-mapa-m { margin: -12px -14px 10px; } }
+  @media (max-width: 360px) { .ok-mapa-m { margin-left: -12px; margin-right: -12px; } }
+  @media (min-width: 1024px) and (hover: hover) and (pointer: fine) { .ok-mapa-m { display: none !important; } }
   @media (prefers-reduced-motion: reduce) { .ok-check { animation: none; } }
 </style>
 <script>
@@ -163,6 +183,7 @@
       '<div class="ok-head"><div class="ok-check">' + icon('check', 32, { 'stroke-width': 3 }) + '</div>' +
       '<h1 class="ok-title">Agendado<em>Seu carro te agradece</em></h1></div>' +
       '<div class="ok-card">' +
+        (coords(cw) ? '<div class="ok-mapa-m" data-lat="' + coords(cw)[0] + '" data-lng="' + coords(cw)[1] + '" data-cw="' + esc(cw.id) + '" hidden><span class="ok-chip" hidden></span></div>' : '') +
         '<div class="ok-lab-row"><div class="ok-lab">QUANDO</div>' + (o.lastMinute ? '<span class="ok-lm">' + icon('zap', 11) + 'last minute</span>' : '') + '</div>' +
         '<div class="ok-when">' + esc(o.quando) + '</div>' +
         '<div class="ok-div"></div>' +
@@ -235,7 +256,12 @@
   function montar(raiz, origem) {
     var r = raiz || document, el = r.querySelector('.ok-mapa');
     if (!el) return;
-    // Celular e tablet: sem mapa, só o tempo de carro ao lado do Ver rota.
+    // Celular e tablet: o mapa no topo do cartão, como no app. Sem o Leaflet
+    // na página ou em tela muito baixa, fica só o tempo ao lado do Ver rota.
+    if (el.offsetParent === null) {
+      var mm = r.querySelector('.ok-mapa-m');
+      if (mm && window.L && window.innerHeight >= 620) { mapaCelular(r, mm, origem); return; }
+    }
     if (!window.L || el.offsetParent === null) {
       var t = r.querySelector('.ok-tempo-m');
       if (!t || el._tempo) return;
@@ -287,19 +313,49 @@
     try { new ResizeObserver(function () { m.invalidateSize(); }).observe(el); } catch (e) { setTimeout(function () { m.invalidateSize(); }, 900); }
     comOrigem(origem, function (o) { if (o && isFinite(o.lat) && isFinite(o.lng)) desenhaRota(m, el, r, o); });
   }
-  // A rota se desenha da sua posição até o pino, e o tempo de carro entra ao
-  // lado do endereço. Sem rota (serviço fora, cota), fica o mapa com o pino.
-  function desenhaRota(m, el, raiz, o) {
+  // Mapa do celular/tablet: abre quando a localização é conhecida (sem pedir
+  // permissão), com o pino na hora; a rota se desenha por cima quando chega e
+  // o tempo vai pro selo. Arrastar e pinça funcionam; o botão volta pra rota.
+  function mapaCelular(raiz, el, origem) {
+    if (el._mapa) return;
+    comOrigem(origem, function (o) {
+      if (el._mapa || !isFinite(o.lat) || !isFinite(o.lng)) return;
+      var c = [Number(el.dataset.lat), Number(el.dataset.lng)];
+      el.hidden = false;
+      el.parentNode.classList.add('com-mapa');
+      var m = L.map(el, { zoomControl: false, dragging: true, scrollWheelZoom: false, doubleClickZoom: true, boxZoom: false, keyboard: false, touchZoom: true, tap: false }).setView(c, 15);
+      el._mapa = m;
+      m.attributionControl.setPrefix(false);
+      el._vista = function () { m.setView(c, 15); };
+      var Centro = L.Control.extend({ options: { position: 'topright' }, onAdd: function () {
+        var b = L.DomUtil.create('div', 'leaflet-bar ok-centro');
+        b.innerHTML = '<a href="#" role="button" title="Ver a rota inteira" aria-label="Ver a rota inteira">' + icon('maximize', 14) + '</a>';
+        L.DomEvent.on(b, 'click', function (e) { L.DomEvent.preventDefault(e); L.DomEvent.stopPropagation(e); el._vista(); });
+        return b;
+      } });
+      new Centro().addTo(m);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m);
+      L.marker(c, { title: 'Lava-rápido', zIndexOffset: 1000, icon: L.divIcon({ className: '', html: '<div class="ok-pino"></div>', iconSize: [34, 34], iconAnchor: [17, 42] }) }).addTo(m);
+      try { new ResizeObserver(function () { m.invalidateSize(); }).observe(el); } catch (e) { setTimeout(function () { m.invalidateSize(); }, 900); }
+      var chip = el.querySelector('.ok-chip');
+      tracaRota(m, el, o, function (d) {
+        if (!d.duracao_s || !chip) return;
+        chip.innerHTML = icon('clock', 13) + esc(tempoTxt(d));
+        chip.hidden = false;
+      }, { padding: [26, 26], paddingBottomRight: [26, 54] });
+    });
+  }
+  // Busca a rota e desenha a linha coral uma vez, da posição até o pino.
+  function tracaRota(m, el, o, aoChegar, enquadra) {
     buscaRota(el.dataset.cw, o)
       .then(function (d) {
         if (!d || !d.pontos || d.pontos.length < 2) return;
-        var p = d.pontos;
-        m.fitBounds(p, { padding: [34, 34] });
-        el._vista = function () { m.fitBounds(p, { padding: [34, 34] }); };
+        var p = d.pontos, opts = enquadra || { padding: [34, 34] };
+        m.fitBounds(p, opts);
+        el._vista = function () { m.fitBounds(p, opts); };
         L.marker(p[0], { title: 'Você', icon: L.divIcon({ className: '', html: '<div class="ok-voce"></div>', iconSize: [16, 16], iconAnchor: [8, 8] }) }).addTo(m);
         var linha = L.polyline([], { color: '#dd7852', weight: 5, opacity: .95, lineCap: 'round', lineJoin: 'round' }).addTo(m);
-        var t = raiz.querySelector('.ok-end small');
-        if (t && d.duracao_s) t.insertAdjacentHTML('beforeend', ' · <b class="ok-tempo">' + esc(tempoTxt(d)) + '</b>');
+        aoChegar(d);
         if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { linha.setLatLngs(p); return; }
         var t0 = null, dur = 1400;
         var passo = function (agora) {
@@ -311,6 +367,14 @@
         setTimeout(function () { requestAnimationFrame(passo); }, 350);
       })
       .catch(function () {});
+  }
+  // A rota se desenha da sua posição até o pino, e o tempo de carro entra ao
+  // lado do endereço. Sem rota (serviço fora, cota), fica o mapa com o pino.
+  function desenhaRota(m, el, raiz, o) {
+    tracaRota(m, el, o, function (d) {
+      var t = raiz.querySelector('.ok-end small');
+      if (t && d.duracao_s) t.insertAdjacentHTML('beforeend', ' · <b class="ok-tempo">' + esc(tempoTxt(d)) + '</b>');
+    });
   }
   window.LoovConfirmacao = { html: html, montar: montar };
 })();
