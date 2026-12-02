@@ -6,6 +6,9 @@ module Owner
 
     # GET /owner/ai_insights — carrega análise existente
     def show
+      # Aberto direto no navegador: leva à página do IA insights, não ao JSON.
+      return redirect_to owner_financial_tracking_path if request.headers['Accept'].to_s.include?('text/html')
+
       car_wash = current_user.car_washes.first
       return render json: { error: "Lava-rápido não encontrado." }, status: :not_found if car_wash.nil?
 
