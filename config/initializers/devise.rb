@@ -281,7 +281,9 @@ Devise.setup do |config|
   config.navigational_formats = ['*/*', :html]
 
   # The default HTTP method used to sign out a resource. Default is :delete.
-  config.sign_out_via = :get
+  # GET (links simples do navbar e do admin) e DELETE (botão Sair do Perfil,
+  # do onboarding e do rodapé, que mandam _method=delete).
+  config.sign_out_via = [:get, :delete]
 
   # ==> OmniAuth
   # Add a new OmniAuth provider. Check the wiki for more information on setting
