@@ -49,26 +49,29 @@
   .sb-simbolo { padding: 140px 0; }
   .sb-simbolo .sb-h2 { max-width: 16ch; }
   /* Os três elementos do símbolo, empilhados numa pílula tinta, cada um ao
-     lado do que quer dizer. Com o mouse em cima (ou um toque, no celular) a
-     pílula encolhe, os três se juntam no símbolo em pé (o do favicon girado:
-     anéis de raio 13,5 e traço 4,5, centros a 12 de distância, o creme em
-     cima; o ponto 2,5 abaixo e 1 à esquerda do centro do anel coral), um
-     pouco menor, e o "loov" surge embaixo. */
-  .sb-par { --s: 3.6; --row: 150px; --sobe: calc(var(--s) * -10px); --k: .75; display: grid; grid-template-columns: calc(var(--s) * 56px) minmax(0, 1fr); grid-template-rows: repeat(3, var(--row)); column-gap: 48px; max-width: 860px; margin-top: 56px; }
+     lado do que quer dizer. Com o mouse em cima (ou um toque, no celular) eles
+     se juntam e viram o logo da barra, exatamente, girado 90 graus.
+     .sb-logo é a pílula da barra (_navbar.html.erb: .loov-brand), com as
+     mesmas medidas, girada e ampliada --z vezes. Parada, cada parte dela é
+     deslocada até a sua linha; no hover os deslocamentos voltam a zero.
+     --wp é a largura da pílula da barra em px: 11 + 22 + 8 + 30,4 (a palavra
+     "loov" em Space Grotesk 700 18px) + 14. As contas dos deslocamentos estão
+     no espaço da pílula (antes do giro): o eixo x dela aponta pra baixo. */
+  .sb-par { --s: 3.6; --z: 4; --wp: 85.4; --row: 150px; display: grid; grid-template-columns: calc(var(--s) * 56px) minmax(0, 1fr); grid-template-rows: repeat(3, var(--row)); column-gap: 48px; max-width: 860px; margin-top: 56px; }
   .sb-pill { position: relative; grid-row: 1 / span 3; cursor: pointer; outline: none; border-radius: 9999px; }
   .sb-pill:focus-visible { box-shadow: 0 0 0 4px var(--cream), 0 0 0 6px var(--coral-500); }
-  .sb-fundo { position: absolute; left: 0; right: 0; top: 0; bottom: 0; background: var(--ink); border-radius: 9999px; transition: top .7s cubic-bezier(.2,.8,.2,1), bottom .7s cubic-bezier(.2,.8,.2,1); }
-  .sb-el { position: absolute; left: 50%; top: 50%; border-radius: 50%; transition: transform .75s cubic-bezier(.2,.8,.2,1), opacity .5s ease; }
-  .sb-el--voce, .sb-el--lava { width: calc(var(--s) * 31.5px); height: calc(var(--s) * 31.5px); margin: calc(var(--s) * -15.75px) 0 0 calc(var(--s) * -15.75px); border: calc(var(--s) * 4.5px) solid var(--cream); }
-  .sb-el--voce { transform: translate(0, calc(var(--row) * -1)); }
-  .sb-el--lava { border-color: var(--coral-500); transform: translate(0, 0); transition-delay: .05s; }
-  .sb-el--hora { width: calc(var(--s) * 9px); height: calc(var(--s) * 9px); margin: calc(var(--s) * -4.5px) 0 0 calc(var(--s) * -4.5px); background: var(--coral-500); transform: translate(0, var(--row)); transition-delay: .1s; }
-  .sb-el--loov { width: 100%; left: 0; margin-top: calc(var(--s) * -8px); border-radius: 0; text-align: center; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: calc(var(--s) * 11px); line-height: calc(var(--s) * 16px); letter-spacing: -0.03em; color: var(--cream); opacity: 0; transform: translate(0, calc(var(--s) * 20px)); }
-  .sb-par:hover .sb-fundo, .sb-pill:focus .sb-fundo { top: calc(50% - var(--s) * 37px); bottom: calc(50% - var(--s) * 37px); }
-  .sb-par:hover .sb-el--voce, .sb-pill:focus .sb-el--voce { transform: translate(0, calc(var(--s) * -6px * var(--k) + var(--sobe))) scale(var(--k)); }
-  .sb-par:hover .sb-el--lava, .sb-pill:focus .sb-el--lava { transform: translate(0, calc(var(--s) * 6px * var(--k) + var(--sobe))) scale(var(--k)); }
-  .sb-par:hover .sb-el--hora, .sb-pill:focus .sb-el--hora { transform: translate(calc(var(--s) * -1px * var(--k)), calc(var(--s) * 8.5px * var(--k) + var(--sobe))) scale(var(--k)); }
-  .sb-par:hover .sb-el--loov, .sb-pill:focus .sb-el--loov { opacity: 1; transform: translate(0, calc(var(--s) * 19px)); transition-delay: .3s; }
+  .sb-fundo { position: absolute; left: 0; right: 0; top: 0; bottom: 0; background: var(--ink); border-radius: 9999px; transition: left .7s cubic-bezier(.2,.8,.2,1), right .7s cubic-bezier(.2,.8,.2,1), top .7s cubic-bezier(.2,.8,.2,1), bottom .7s cubic-bezier(.2,.8,.2,1); }
+  .sb-logo { position: absolute; left: 50%; top: 50%; display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px 7px 11px; border-radius: 9999px; background: transparent; white-space: nowrap; transform: translate(-50%, -50%) rotate(90deg) scale(var(--z)); transition: background-color .25s ease; }
+  .sb-logo .g { position: relative; width: 22px; height: 22px; }
+  .sb-logo .g i { position: absolute; border-radius: 50%; transition: transform .75s cubic-bezier(.2,.8,.2,1); }
+  .sb-logo .rc { left: 0; top: 1px; width: 18px; height: 18px; border: 2px solid var(--cream); transform: translate(calc(var(--row) / var(--z) * -1 - 20px + var(--wp) * .5px), 1px); }
+  .sb-logo .rk { right: 0; top: 1px; width: 18px; height: 18px; border: 2px solid var(--coral-500); transform: translate(calc(var(--wp) * .5px - 24px), 1px); transition-delay: .05s; }
+  .sb-logo .rd { right: 6px; top: 8px; width: 5px; height: 5px; background: var(--coral-500); transform: translate(calc(var(--row) / var(--z) - 24.5px + var(--wp) * .5px), .5px); transition-delay: .1s; }
+  .sb-logo .w { font-family: 'Space Grotesk', 'Inter', sans-serif; font-weight: 700; font-size: 18px; letter-spacing: -0.4px; line-height: 1; color: var(--cream); opacity: 0; transition: opacity .4s ease; }
+  .sb-par:hover .sb-fundo, .sb-pill:focus .sb-fundo { left: calc(50% - var(--z) * 18px); right: calc(50% - var(--z) * 18px); top: calc(50% - var(--z) * var(--wp) * .5px); bottom: calc(50% - var(--z) * var(--wp) * .5px); }
+  .sb-par:hover .sb-logo .g i, .sb-pill:focus .sb-logo .g i { transform: none; }
+  .sb-par:hover .sb-logo .w, .sb-pill:focus .sb-logo .w { opacity: 1; transition-delay: .4s; }
+  .sb-par:hover .sb-logo, .sb-pill:focus .sb-logo { background-color: var(--ink); transition-delay: .7s; }
   .sb-item { display: flex; flex-direction: column; justify-content: center; border-top: 1px solid var(--stone); transition: opacity .4s ease; }
   .sb-item:last-of-type { border-bottom: 1px solid var(--stone); }
   .sb-item b { font-family: 'Space Grotesk', sans-serif; font-size: 28px; letter-spacing: -0.02em; }
@@ -123,13 +126,13 @@
     .sb-simbolo { padding-top: 96px; }
     .sb-volta-tempo { padding-bottom: 96px; }
     .sb-volta svg { max-width: 240px; }
-    .sb-par { --s: 2.5; --row: 132px; column-gap: 22px; margin-top: 40px; }
+    .sb-par { --s: 2.5; --z: 3; --row: 132px; column-gap: 22px; margin-top: 40px; }
     .sb-item b { font-size: 22px; }
     .sb-item span { font-size: 15px; }
   }
   @media (prefers-reduced-motion: reduce) {
     .sb-ponteiro, .sb-carro { animation: none; }
-    .sb-el { transition: none; }
+    .sb-fundo, .sb-logo, .sb-logo .g i, .sb-logo .w { transition: none; }
     .sb-carro { left: calc(100% - 36px); }
   }
 </style>
@@ -185,10 +188,7 @@
       <div class="sb-par">
         <div class="sb-pill" tabindex="0" role="img" aria-label="Os anéis e o ponto do símbolo da Loov; juntos, formam o logo">
           <span class="sb-fundo"></span>
-          <span class="sb-el sb-el--voce"></span>
-          <span class="sb-el sb-el--lava"></span>
-          <span class="sb-el sb-el--hora"></span>
-          <span class="sb-el sb-el--loov">loov</span>
+          <span class="sb-logo" aria-hidden="true"><span class="g"><i class="rc"></i><i class="rk"></i><i class="rd"></i></span><span class="w">loov</span></span>
         </div>
         <div class="sb-item"><b>Você.</b><span>Com o dia cheio e mil coisas pra fazer.</span></div>
         <div class="sb-item"><b>O lava-rápido.</b><span>Que sabe a que horas você vem, e está pronto.</span></div>
