@@ -1,0 +1,187 @@
+<%#
+  Folha "Lançar custos" — a mesma peça pro dono (Financeiro, numa folha que
+  abre por cima) e pro atendente (página Custos do mês, aberta direto). Mesmos
+  campos e lógica do app: fixos, variáveis, linhas próprias e observações,
+  valor digitado como caixa registradora. O servidor decide o que vale: o que
+  o dono salva vale na hora, o do atendente vai pra aprovação.
+
+  Cores: coral só no botão que efetiva (Salvar / Enviar para aprovação);
+  foco, tracejado e avisos em tinta e areia; campo pendente em âmbar.
+
+  Uso (JS): var f = LoovCustos({ body, banner, save, dono, onSaved }); f.load(ano, mes)
+%>
+<style>
+  .fn-glab { margin: 6px 0 8px; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: 1.6px; color: var(--ash); }
+  .fn-banner { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; padding: 12px 14px; border-radius: 12px; font-size: 13px; font-weight: 600; }
+  .fn-banner svg { flex-shrink: 0; }
+  .fn-banner.is-success { background: var(--ink); color: var(--cream); }
+  .fn-banner.is-error { background: #f6d4d4; color: var(--rose-500, #c85050); }
+  .fn-banner.is-info { background: var(--sand); color: var(--ink); }
+  .fn-money { display: flex; align-items: center; gap: 12px; padding: 6px 0; }
+  .fn-money label { flex: 1; font-size: 14.5px; font-weight: 500; }
+  .fn-money .fn-pend { display: block; margin-top: 2px; font-family: 'JetBrains Mono', monospace; font-size: 9px; letter-spacing: 1px; color: var(--amber-500, #c98a1a); }
+  .fn-mwrap { display: flex; align-items: center; gap: 6px; width: 170px; height: 46px; padding: 0 14px; border-radius: 12px; background: var(--paper); border: 1px solid var(--stone); transition: border-color .15s, box-shadow .15s; }
+  .fn-mwrap:focus-within { border-color: var(--ink); box-shadow: 0 0 0 4px rgba(40,35,28,.08); }
+  .fn-mwrap.is-pend { border-color: var(--amber-500, #d6b14a); background: #fdf8ea; }
+  .fn-mwrap small { font-size: 13px; color: var(--ash); }
+  .fn-mwrap input { flex: 1; min-width: 0; height: 100%; padding: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; outline: none; text-align: right; font: inherit; font-size: 15px; font-weight: 600; color: var(--ink); }
+  .fn-mwrap input:disabled { color: var(--graphite); -webkit-text-fill-color: var(--graphite); }
+  .fn-cline { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+  .fn-cline > input { flex: 1; min-width: 0; height: 46px; padding: 0 14px !important; border-radius: 12px !important; border: 1px solid var(--stone) !important; background: var(--paper) !important; font-size: 14.5px; outline: none; }
+  .fn-cline > input:focus { border-color: var(--ink) !important; box-shadow: 0 0 0 4px rgba(40,35,28,.08); }
+  .fn-cline .fn-mwrap { width: 150px; }
+  .fn-cline button { flex: 0 0 34px; height: 34px; border-radius: 50%; border: 0; background: transparent; color: var(--graphite); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .fn-cline button:hover { background: var(--sand); color: var(--rose-500, #c85050); }
+  /* Acrescenta uma linha (não salva): tracejado em tinta, como no app. */
+  .fn-addline { display: flex; width: 100%; align-items: center; justify-content: center; gap: 6px; margin: 6px 0 10px; padding: 12px 14px; border: 1.5px dashed var(--ash); border-radius: 10px; background: transparent; color: var(--ink); font-size: 13.5px; font-weight: 600; cursor: pointer; transition: border-color .15s; }
+  .fn-addline:hover { border-color: var(--ink); }
+  .fn-notes { box-sizing: border-box; width: 100%; min-height: 70px; padding: 12px 14px !important; border-radius: 12px !important; border: 1px solid var(--stone) !important; background: var(--paper) !important; font: inherit; font-size: 14px; resize: vertical; outline: none; }
+  .fn-notes:focus { border-color: var(--ink) !important; box-shadow: 0 0 0 4px rgba(40,35,28,.08); }
+  .fn-btns { display: flex; gap: 10px; margin-top: 16px; }
+  .fn-btns button { flex: 1; height: 52px; border-radius: 100px; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
+  .fn-cancel { border: 1.5px solid var(--ink); background: transparent; color: var(--ink); }
+  .fn-cancel:hover { background: var(--sand); }
+  /* Efetivar: o único coral da folha. */
+  .fn-confirm { border: 0; background: var(--coral-500); color: var(--cream); }
+  .fn-confirm:hover { background: var(--coral-700); }
+  .fn-confirm[disabled] { opacity: .6; cursor: default; }
+  .fn-loading { display: flex; justify-content: center; padding: 80px 0; }
+  .fn-spin { width: 26px; height: 26px; border-radius: 50%; border: 3px solid var(--stone); border-top-color: var(--ink); animation: fnspin .8s linear infinite; }
+  .fn-spin.is-sm { width: 18px; height: 18px; border-width: 2.5px; }
+  .fn-spin.is-light { border-color: rgba(250,250,246,.35); border-top-color: var(--cream); }
+  @keyframes fnspin { to { transform: rotate(360deg); } }
+  @media (max-width: 560px) {
+    .fn-money .fn-mwrap { width: 140px; }
+    .fn-cline .fn-mwrap { width: 120px; }
+  }
+</style>
+<script nonce="<%= csp_nonce %>">
+window.LoovCustos = window.LoovCustos || (function () {
+  var IC = {
+    'plus': '<line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line>',
+    'x': '<line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>',
+    'check-circle': '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline>',
+    'alert-circle': '<circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line>',
+    'clock': '<circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>'
+  };
+  function icon(n, s) { return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IC[n] + '</svg>'; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function money(v) { var n = Number(v || 0); return (n < 0 ? '−' : '') + 'R$ ' + Math.abs(n).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+  function digitsFrom(v) { var c = Math.round(Number(v || 0) * 100); return c > 0 ? String(c) : ''; }
+  function numFrom(dg) { return dg ? (parseInt(dg, 10) || 0) / 100 : 0; }
+  function centsDisplay(dg) { if (!dg) return ''; return ((parseInt(dg, 10) || 0) / 100).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+  var FIXED = [['rent', 'Aluguel'], ['salaries', 'Salários'], ['water', 'Água'], ['electricity', 'Luz']];
+  var VARIABLE = [['products', 'Produtos'], ['maintenance', 'Manutenção']];
+
+  return function (o) {
+    var cs = { year: 0, month: 0, form: null, pend: [], pendLines: {}, hasPend: false, saving: false, seq: 0 };
+    var VERBO = o.dono ? 'Salvar' : 'Enviar para aprovação';
+
+    function banner(type, text) {
+      o.banner.innerHTML = text ? '<div class="fn-banner is-' + type + '">' + icon(type === 'success' ? 'check-circle' : type === 'error' ? 'alert-circle' : 'clock', 14) + '<span>' + esc(text) + '</span></div>' : '';
+    }
+    function total() { var t = 0; FIXED.concat(VARIABLE).forEach(function (p) { t += numFrom(cs.form[p[0]]); }); cs.form.lines.forEach(function (l) { t += numFrom(l.amount); }); return t; }
+    function refreshTotal() { if (cs.form && !cs.saving) o.save.innerHTML = VERBO + ' · ' + money(total()); }
+
+    // Campo pendente: etiqueta e bloqueado até o dono decidir.
+    function moneyRow(k, label) {
+      var p = cs.pend.indexOf(k) !== -1;
+      return '<div class="fn-money"><label for="c-' + k + '">' + label + (p ? '<span class="fn-pend">AGUARDANDO APROVAÇÃO</span>' : '') + '</label>' +
+        '<span class="fn-mwrap' + (p ? ' is-pend' : '') + '"><small>R$</small><input id="c-' + k + '" data-field="' + k + '" inputmode="numeric" placeholder="0,00" value="' + centsDisplay(cs.form[k]) + '"' + (p && !o.dono ? ' disabled' : '') + '></span></div>';
+    }
+    function lineRows(type) {
+      return cs.form.lines.filter(function (l) { return l.type === type; }).map(function (l) {
+        var p = cs.pendLines[String(l.syn || l.id)];
+        return '<div class="fn-cline" data-line="' + l.key + '"><input data-lname placeholder="Nome do custo (ex.: Internet)" maxlength="60" value="' + esc(l.name) + '">' +
+          '<span class="fn-mwrap' + (p ? ' is-pend' : '') + '"><small>R$</small><input data-lamount inputmode="numeric" placeholder="0,00" value="' + centsDisplay(l.amount) + '"></span>' +
+          '<button type="button" data-lrm aria-label="Remover">' + icon('x', 15) + '</button></div>';
+      }).join('');
+    }
+    function render() {
+      var notesP = cs.pend.indexOf('notes') !== -1 && !o.dono;
+      o.body.innerHTML =
+        '<div class="fn-glab">FIXOS</div>' + FIXED.map(function (p) { return moneyRow(p[0], p[1]); }).join('') + lineRows('fixed') +
+        '<button type="button" class="fn-addline" data-addline="fixed">' + icon('plus', 14) + 'Adicionar custo fixo</button>' +
+        '<div class="fn-glab" style="margin-top:12px">VARIÁVEIS</div>' + VARIABLE.map(function (p) { return moneyRow(p[0], p[1]); }).join('') + lineRows('variable') +
+        '<button type="button" class="fn-addline" data-addline="variable">' + icon('plus', 14) + 'Adicionar custo variável</button>' +
+        '<div class="fn-glab" style="margin-top:12px">OBSERVAÇÕES' + (notesP ? ' · AGUARDANDO APROVAÇÃO' : '') + '</div><textarea class="fn-notes" id="c-notes" placeholder="Opcional"' + (notesP ? ' disabled' : '') + '>' + esc(cs.form.notes) + '</textarea>';
+      refreshTotal();
+    }
+    function lineOf(el) { var row = el.closest('[data-line]'); return row && cs.form.lines.filter(function (l) { return l.key === row.dataset.line; })[0]; }
+    // Valor como caixa registradora: cada dígito empurra os centavos (4 → 0,04 → 0,48 → 4,80).
+    function onMoneyInput(el, set) { var dg = (el.value.match(/\d/g) || []).join('').slice(0, 12); set(dg); el.value = centsDisplay(dg); refreshTotal(); }
+
+    o.body.addEventListener('input', function (e) {
+      if (!cs.form) return;
+      var t = e.target, l;
+      if (t.dataset.field) onMoneyInput(t, function (dg) { cs.form[t.dataset.field] = dg; });
+      else if (t.hasAttribute('data-lamount') && (l = lineOf(t))) onMoneyInput(t, function (dg) { l.amount = dg; });
+      else if (t.hasAttribute('data-lname') && (l = lineOf(t))) l.name = t.value;
+      else if (t.id === 'c-notes') cs.form.notes = t.value;
+    });
+    o.body.addEventListener('click', function (e) {
+      var t;
+      if (!cs.form) return;
+      if ((t = e.target.closest('[data-addline]'))) {
+        cs.form.lines.push({ id: null, syn: null, key: 'n' + (++cs.seq), name: '', amount: '', type: t.dataset.addline }); render();
+        var rows = o.body.querySelectorAll('[data-line] [data-lname]');
+        var last = [].filter.call(rows, function (r) { return lineOf(r).type === t.dataset.addline; }).pop(); if (last) last.focus();
+        return;
+      }
+      if ((t = e.target.closest('[data-lrm]'))) { var l = lineOf(t); cs.form.lines = cs.form.lines.filter(function (x) { return x !== l; }); render(); }
+    });
+    o.save.addEventListener('click', function () {
+      if (!cs.form || cs.saving) return;
+      var f = cs.form, lines = f.lines.filter(function (l) { return (l.name || '').trim() && l.amount; }).map(function (l) {
+        return { id: l.id || l.syn || undefined, name: l.name.trim().slice(0, 80), amount: numFrom(l.amount), cost_type: l.type };
+      });
+      var payload = { monthly_cost: { rent: numFrom(f.rent), salaries: numFrom(f.salaries), water: numFrom(f.water), electricity: numFrom(f.electricity), utilities: 0, other_fixed: 0, products: numFrom(f.products), maintenance: numFrom(f.maintenance), other_variable: 0, notes: f.notes }, custom_lines: lines };
+      cs.saving = true; o.save.disabled = true; o.save.innerHTML = '<span class="fn-spin is-sm is-light"></span>';
+      fetch('/owner/monthly_costs/upsert?year=' + cs.year + '&month=' + cs.month, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; }); })
+        .then(function (res) {
+          cs.saving = false; o.save.disabled = false; refreshTotal();
+          if (!res.ok) { banner('error', res.d.error || 'Não foi possível salvar.'); return; }
+          if (res.d.pending) banner('success', res.d.message || 'Alterações enviadas para aprovação.');
+          else if (res.d.ok === false) { banner('info', res.d.message || 'Nenhuma alteração detectada.'); return; }
+          else banner('success', res.d.message || 'Custos salvos.');
+          if (o.onSaved) o.onSaved(res.d);
+        })
+        .catch(function () { cs.saving = false; o.save.disabled = false; refreshTotal(); banner('error', 'Falha de conexão.'); });
+    });
+
+    function load(year, month) {
+      cs.year = year; cs.month = month; cs.form = null;
+      banner(); o.save.innerHTML = VERBO;
+      o.body.innerHTML = '<div class="fn-loading" style="padding:40px 0"><span class="fn-spin"></span></div>';
+      return fetch('/owner/monthly_costs/edit.json?year=' + year + '&month=' + month, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+        .then(function (r) { if (!r.ok) throw 0; return r.json(); })
+        .then(function (data) {
+          var pv = data.pending_values || {}, f = function (k) { return Object.prototype.hasOwnProperty.call(pv, k) ? digitsFrom(pv[k]) : digitsFrom(data[k]); };
+          var lines = [];
+          if (!data.has_pending) {
+            if (Number(data.other_fixed || 0) > 0) lines.push({ id: null, syn: null, key: 'lf' + (++cs.seq), name: 'Outros fixos', amount: digitsFrom(data.other_fixed), type: 'fixed' });
+            if (Number(data.other_variable || 0) > 0) lines.push({ id: null, syn: null, key: 'lv' + (++cs.seq), name: 'Outros variáveis', amount: digitsFrom(data.other_variable), type: 'variable' });
+          }
+          cs.pendLines = {};
+          (data.custom_lines || []).forEach(function (l) {
+            var syn = typeof l.id === 'string';
+            if (l.pending && l.id != null) cs.pendLines[String(l.id)] = true;
+            lines.push({ id: syn ? null : l.id, syn: syn ? l.id : null, key: 'l' + (++cs.seq), name: l.name || '', amount: digitsFrom(l.amount), type: l.cost_type });
+          });
+          // Legado: "utilities" (água + luz juntos) vai pra Luz.
+          var elec = Object.prototype.hasOwnProperty.call(pv, 'electricity') ? digitsFrom(pv.electricity)
+            : (Number(data.water || 0) > 0 || Number(data.electricity || 0) > 0 ? digitsFrom(data.electricity) : digitsFrom(data.electricity || data.utilities));
+          cs.form = { rent: f('rent'), salaries: f('salaries'), water: f('water'), electricity: elec, products: f('products'), maintenance: f('maintenance'),
+            notes: Object.prototype.hasOwnProperty.call(pv, 'notes') ? pv.notes : (data.notes || ''), lines: lines };
+          cs.pend = Array.isArray(data.pending_fields) && data.pending_fields.length ? data.pending_fields : Object.keys(pv);
+          cs.hasPend = !!data.has_pending;
+          if (cs.hasPend) banner('info', o.dono ? 'Há alterações da equipe aguardando aprovação neste mês.' : 'Você tem alterações esperando aprovação do dono neste mês.');
+          render();
+        })
+        .catch(function (e) { o.body.innerHTML = ''; banner('error', 'Não foi possível carregar os custos deste mês.'); throw e; });
+    }
+    return { load: load, saving: function () { return cs.saving; } };
+  };
+})();
+</script>
