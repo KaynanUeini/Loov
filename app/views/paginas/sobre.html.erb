@@ -7,8 +7,13 @@
   O relógio suíço é desenho protegido: aqui ele só aparece no texto, e o
   movimento é mostrado com o ponto da Loov. Mesma linguagem da home (Space
   Grotesk, destaque em Fraunces itálico coral, fundo creme, bloco escuro).
-  Animações só em CSS; quem pede menos movimento vê tudo parado.
+  Animações em CSS; os cartões do Agendado e do Last Minute têm um script
+  pequeno que roda a cena uma vez quando aparecem. Quem pede menos movimento
+  vê tudo parado.
 %>
+<%# A fonte de destaque (Fraunces itálica), a mesma da home: sem este link
+    o navegador caía na Georgia. %>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@1,9..144,500..700,0..100,0..1&display=swap">
 <style>
   .sb { background: var(--cream); color: var(--ink); overflow-x: hidden; }
   .sb h1, .sb h2, .sb h3 { margin: 0; font-family: 'Space Grotesk', sans-serif !important; font-weight: 700; color: inherit; }
@@ -87,19 +92,65 @@
   .sb-tela { flex: 1; min-height: 220px; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 22px; border-radius: 20px; background: var(--sand); }
   .sb-cartao h3 { font-size: 22px; letter-spacing: -0.02em; }
   .sb-cartao p { margin-top: 6px; font-size: 15px; line-height: 1.5; color: var(--graphite); }
-  .sb-ok { display: flex; align-items: center; gap: 12px; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 24px; letter-spacing: -0.8px; }
-  .sb-ok i { width: 44px; height: 44px; border-radius: 50%; background: var(--coral-500); color: var(--cream); display: flex; align-items: center; justify-content: center; }
-  .sb-quando { padding: 14px; background: var(--paper); border: 1px solid var(--stone); border-radius: 16px; }
-  .sb-quando small { display: block; font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 1px; color: var(--ash); }
-  .sb-quando b { display: block; margin-top: 2px; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 20px; letter-spacing: -0.5px; }
-  .sb-lm { background: var(--obsidian); color: var(--cream); }
-  .sb-lm small { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 1.5px; color: var(--coral-300); }
-  .sb-lm b { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 64px; letter-spacing: -0.04em; line-height: 1; }
-  .sb-estrada { position: relative; height: 34px; margin-top: 8px; }
-  .sb-estrada::before { content: ""; position: absolute; left: 0; right: 46px; top: 16px; border-top: 2px dashed rgba(250,250,246,.25); }
-  .sb-vaga { position: absolute; right: 0; top: 2px; width: 40px; height: 30px; border: 2px solid rgba(250,250,246,.5); border-left: 0; border-radius: 0 8px 8px 0; }
-  .sb-carro { position: absolute; top: 9px; left: 0; width: 26px; height: 16px; border-radius: 6px; background: var(--coral-500); animation: sb-carro 4s cubic-bezier(.55,0,.35,1) infinite; }
-  @keyframes sb-carro { 0%, 10% { left: 0; } 70%, 100% { left: calc(100% - 36px); } }
+  /* 01 · O Agendado de verdade (shared/_confirmacao_agendamento), em miniatura. */
+  .sb-ag { justify-content: flex-start; gap: 0; }
+  .sb-ag-h { display: flex; align-items: center; gap: 12px; }
+  .sb-ag-ck { flex: 0 0 44px; height: 44px; border-radius: 50%; background: var(--coral-500); color: var(--cream); display: flex; align-items: center; justify-content: center; }
+  .sb-vivo-on .sb-ag-ck { animation: sb-pop .5s cubic-bezier(.2,1.4,.4,1) both; }
+  @keyframes sb-pop { from { transform: scale(.4); opacity: 0; } }
+  .sb-ag-h b { display: block; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 24px; line-height: 1; letter-spacing: -0.8px; }
+  .sb-ag-h small { display: block; margin-top: 3px; font-size: 13px; color: var(--graphite); }
+  .sb-ag-c { margin-top: 14px; padding: 13px 14px; background: var(--paper); border: 1px solid var(--stone); border-radius: 16px; }
+  .sb-ag-lab { font-family: 'JetBrains Mono', monospace; font-size: 9.5px; letter-spacing: 1px; color: var(--ash); }
+  .sb-ag-when { margin-top: 1px; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 19px; letter-spacing: -0.5px; }
+  .sb-ag-div { height: 1px; margin: 10px 0; background: var(--stone); }
+  .sb-ag-shop { display: flex; align-items: center; gap: 10px; }
+  .sb-ag-logo { flex: 0 0 32px; height: 32px; border-radius: 50%; background: var(--ink); color: var(--cream); display: flex; align-items: center; justify-content: center; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 11px; }
+  .sb-ag-shop b, .sb-ag-shop small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sb-ag-shop b { font-size: 13px; font-weight: 600; }
+  .sb-ag-shop small { font-size: 11.5px; color: var(--graphite); }
+  .sb-ag-pay { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 12.5px; color: var(--graphite); }
+  .sb-ag-pay b { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 17px; letter-spacing: -0.4px; color: var(--ink); white-space: nowrap; }
+
+  /* 02 · A espera do Last Minute de verdade (disponivel, celular): placar,
+     relógio, a frase, e a rua com o carro andando em "Decidindo" até o box
+     de lavagem em "Sua vaga". Roda uma vez quando o cartão aparece: o
+     relógio desce, o lava-rápido aceita, o carro entra no box, os rolos
+     acendem e sai espuma. Depois para. */
+  .sb-lm { justify-content: flex-start; gap: 0; background: var(--obsidian); color: var(--cream); }
+  .sb-lm-vivo { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-family: 'JetBrains Mono', monospace; font-size: 9.5px; letter-spacing: 1.3px; text-transform: uppercase; color: var(--ash); }
+  .sb-lm-vivo > span:first-child { display: inline-flex; align-items: center; gap: 7px; color: var(--cream); }
+  .sb-lm-dot { flex: 0 0 7px; height: 7px; border-radius: 50%; background: var(--coral-500); }
+  .sb-vivo-on .sb-lm-dot { animation: sb-blink 1.6s ease-in-out 4; }
+  @keyframes sb-blink { 50% { opacity: .25; } }
+  .sb-lm-rel { display: block; margin-top: 10px; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 64px; line-height: 1; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; }
+  .sb-cartao .sb-lm-frase { margin-top: 4px !important; font-family: 'Fraunces', Georgia, serif; font-style: italic; font-weight: 600; font-variation-settings: 'SOFT' 100, 'WONK' 1, 'opsz' 144; font-size: 22px; line-height: 1.15; letter-spacing: -0.02em; color: var(--coral-500); }
+  .sb-passos { position: relative; display: flex; gap: 5px; margin-top: auto; padding-top: 18px; font-size: 11px; color: var(--ash); }
+  .sb-passos > span { flex: 1; display: grid; gap: 7px; }
+  .sb-passos .vaga { text-align: right; }
+  .sb-passos u { position: relative; display: flex; height: 32px; text-decoration: none; }
+  .sb-passos i { position: relative; display: block; flex: 1; background: #2a251f; overflow: hidden; }
+  .sb-passos .feito i { box-shadow: inset 0 -3px 0 var(--cream); border-radius: 7px 0 0 7px; }
+  .sb-passos .vaga i { overflow: visible; border-radius: 0 7px 7px 0; }
+  .sb-passos i::after { content: ''; position: absolute; left: 10px; right: 10px; top: 50%; height: 2px; margin-top: -1px; background: repeating-linear-gradient(90deg, #4a443c 0 7px, transparent 7px 13px); }
+  .sb-passos .vaga i::after { right: 66px; }
+  .sb-passos .feito, .sb-passos .agora, .sb-passos .vaga.acesa { color: var(--cream); }
+  .sb-passos b { position: absolute; left: 0; bottom: 0; width: 0; height: 3px; background: var(--coral-500); transition: width 1s linear; }
+  .sb-passos .agora b { width: 32%; }
+  .sb-lm-carro { position: absolute; left: 0; top: 26px; width: 30px; height: 15px; z-index: 2; color: var(--coral-500); transition: transform 1s linear; }
+  .sb-lm-carro svg { display: block; width: 100%; height: 100%; }
+  .sb-box { position: absolute; right: 0; top: 0; bottom: 0; width: 60px; z-index: 1; background: #221d18; border: 2px solid var(--graphite); border-left: 0; border-radius: 0 7px 7px 0; }
+  .sb-box s { position: absolute; left: 12px; width: 32px; height: 3px; border-radius: 2px; background: #3a342d; transition: background .4s; }
+  .sb-box s:first-child { top: 2px; }
+  .sb-box s + s { bottom: 2px; }
+  .sb-box em { position: absolute; width: 9px; height: 9px; border-radius: 50%; background: var(--cream); opacity: 0; }
+  .sb-box em:nth-of-type(1) { left: 10px; top: -5px; }
+  .sb-box em:nth-of-type(2) { left: 23px; top: 20px; width: 11px; height: 11px; animation-delay: .3s !important; }
+  .sb-box em:nth-of-type(3) { left: 35px; top: -6px; width: 8px; height: 8px; animation-delay: .6s !important; }
+  .sb-box em:nth-of-type(4) { left: 44px; top: 21px; animation-delay: .9s !important; }
+  .sb-passos .vaga.acesa .sb-box s { background: var(--coral-500); }
+  .sb-passos .vaga.acesa .sb-box em { animation: sb-bolha 1.6s ease-out 2; }
+  @keyframes sb-bolha { 0% { opacity: 0; transform: scale(.2); } 30% { opacity: .9; } 100% { opacity: 0; transform: scale(1.3) translateY(-6px); } }
   .sb-aviso { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; background: var(--paper); border-radius: 18px; box-shadow: 0 10px 24px -14px rgba(40,35,28,.35); }
   .sb-aviso svg { flex: 0 0 36px; }
   .sb-aviso b { display: block; font-size: 13px; font-weight: 600; }
@@ -131,9 +182,10 @@
     .sb-item span { font-size: 15px; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .sb-ponteiro, .sb-carro { animation: none; }
+    .sb-ponteiro { animation: none; }
+    .sb-ag-ck, .sb-lm-dot, .sb-box em { animation: none !important; }
+    .sb-lm-carro, .sb-passos b { transition: none; }
     .sb-fundo, .sb-logo, .sb-logo .g i, .sb-logo .w { transition: none; }
-    .sb-carro { left: calc(100% - 36px); }
   }
 </style>
 
@@ -205,18 +257,32 @@
       <div class="sb-cartoes">
         <div class="sb-cartao">
           <div class="sb-num">01 · AGENDAMENTO</div>
-          <div class="sb-tela" aria-hidden="true">
-            <div class="sb-ok"><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></i>Agendado</div>
-            <div class="sb-quando"><small>QUANDO</small><b>Sábado, 9:00</b></div>
+          <div class="sb-tela sb-ag" aria-hidden="true">
+            <div class="sb-ag-h"><span class="sb-ag-ck"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+              <span><b>Agendado</b><small>Seu carro te agradece</small></span></div>
+            <div class="sb-ag-c">
+              <div class="sb-ag-lab">QUANDO</div>
+              <div class="sb-ag-when">sáb, 9:00</div>
+              <div class="sb-ag-div"></div>
+              <div class="sb-ag-shop"><span class="sb-ag-logo">LR</span><span><b>Seu lava-rápido</b><small>Lavagem completa · 40 min</small></span></div>
+              <div class="sb-ag-div"></div>
+              <div class="sb-ag-pay"><span>Você paga no lava-rápido</span><b>R$ 45,00</b></div>
+            </div>
           </div>
           <div><h3>Marcou, está marcado.</h3><p>Você escolhe a hora no app e pronto. Sem ligar, sem perguntar se tem vaga.</p></div>
         </div>
         <div class="sb-cartao">
           <div class="sb-num">02 · LAST MINUTE</div>
           <div class="sb-tela sb-lm" aria-hidden="true">
-            <small>PEDIDO ENVIADO</small>
-            <b>2:41</b>
-            <div class="sb-estrada"><span class="sb-carro"></span><span class="sb-vaga"></span></div>
+            <div class="sb-lm-vivo"><span><span class="sb-lm-dot"></span><span data-lm-st>Pedido enviado</span></span><span>15:30 · hoje</span></div>
+            <b class="sb-lm-rel" data-lm-rel>2:48</b>
+            <p class="sb-lm-frase" data-lm-frase>chegou pro lava-rápido.</p>
+            <div class="sb-passos">
+              <span class="feito"><u><i></i></u>Enviado</span>
+              <span class="agora"><u><i><b data-lm-barra></b></i></u>Decidindo</span>
+              <span class="vaga" data-lm-vaga><u><i><b data-lm-f3></b><span class="sb-box"><s></s><s></s><em></em><em></em><em></em><em></em></span></i></u>Sua vaga</span>
+              <span class="sb-lm-carro" data-lm-carro><svg viewBox="0 0 28 14"><rect x="5" y="0" width="4" height="2" rx="1" fill="#ada699"/><rect x="18" y="0" width="4" height="2" rx="1" fill="#ada699"/><rect x="5" y="12" width="4" height="2" rx="1" fill="#ada699"/><rect x="18" y="12" width="4" height="2" rx="1" fill="#ada699"/><rect x="1" y="1.5" width="26" height="11" rx="4" fill="currentColor"/><rect x="17" y="3.2" width="4.2" height="7.6" rx="1.6" fill="#1a1612" opacity=".85"/><rect x="4.4" y="3.6" width="3" height="6.8" rx="1.2" fill="#1a1612" opacity=".85"/><circle cx="25.6" cy="4.2" r=".9" fill="#fafaf6"/><circle cx="25.6" cy="9.8" r=".9" fill="#fafaf6"/></svg></span>
+            </div>
           </div>
           <div><h3>Deu vontade agora?</h3><p>O Last Minute mostra a vaga da próxima meia hora perto de você. O lava-rápido responde em até 3 minutos.</p></div>
         </div>
@@ -250,5 +316,54 @@
     </div>
   </section>
 </div>
+
+<script nonce="<%= csp_nonce %>">
+(function () {
+  // O cartão do Last Minute: a espera real, uma vez. O relógio desce, a
+  // barra de "Decidindo" enche puxada pelo carro, o lava-rápido aceita, o
+  // carro entra no box e a espuma sai. Depois para.
+  var lm = document.querySelector('.sb-lm'), ag = document.querySelector('.sb-ag');
+  if (!lm) return;
+  var q = function (k) { return lm.querySelector('[data-lm-' + k + ']'); };
+  var passos = lm.querySelector('.sb-passos'), carro = q('carro');
+  var REDUZ = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function trilho(sel) { var a = passos.getBoundingClientRect(), b = passos.querySelector(sel + ' i').getBoundingClientRect(); return { x: b.left - a.left, w: b.width }; }
+  function noTrilho(f) { var t = trilho('.agora'); return t.x + f * (t.w - carro.offsetWidth); }
+  function naVaga() { var t = trilho('.vaga'), box = lm.querySelector('.sb-box'); return t.x + t.w - box.offsetWidth / 2 - carro.offsetWidth / 2 - 2; }
+  function poe(f) { q('barra').style.width = Math.round(f * 100) + '%'; carro.style.transform = 'translateX(' + noTrilho(f) + 'px)'; }
+  carro.style.transition = 'none'; poe(.32);
+  requestAnimationFrame(function () { carro.style.transition = ''; });
+  addEventListener('resize', function () { if (!lm.dataset.feito) { carro.style.transition = 'none'; poe(parseFloat(q('barra').style.width) / 100 || .32); } else carro.style.transform = 'translateX(' + naVaga() + 'px)'; });
+  if (REDUZ || !('IntersectionObserver' in window)) return;
+
+  function cena() {
+    lm.classList.add('sb-vivo-on');
+    var s = 168, f = .32, n = 0;
+    var t = setInterval(function () {
+      s--; n++; f = Math.min(.86, f + .1);
+      q('rel').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+      poe(f);
+      if (n === 2) q('st').textContent = 'Pedido visto';
+      if (n < 6) return;
+      clearInterval(t);
+      // Aceito: a barra completa, o carro entra no box e os rolos acendem.
+      q('barra').style.width = '100%'; q('f3').style.width = '100%';
+      q('st').textContent = 'Aceito';
+      q('frase').textContent = 'aceitou. É sua.';
+      carro.style.transition = 'transform .9s cubic-bezier(.87,0,.13,1)';
+      carro.style.transform = 'translateX(' + naVaga() + 'px)';
+      setTimeout(function () { q('vaga').classList.add('acesa'); lm.dataset.feito = '1'; }, 900);
+    }, 1000);
+  }
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) {
+      if (!e.isIntersecting) return;
+      io.unobserve(e.target);
+      if (e.target === lm) setTimeout(cena, 400); else e.target.classList.add('sb-vivo-on');
+    });
+  }, { threshold: .6 });
+  io.observe(lm); if (ag) io.observe(ag);
+})();
+</script>
 
 <%= render "shared/site_footer", audience: (user_signed_in? && current_user.client? ? :client : :visitor) %>
