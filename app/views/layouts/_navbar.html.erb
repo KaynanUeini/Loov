@@ -180,6 +180,15 @@
   #nav-notif-filtros { padding:14px 20px 8px; }
   #nav-notif-filtros:empty { padding:8px 0 0; }
   #nav-notif-list { max-height: min(62vh, 520px); overflow-y: auto; }
+  /* Os links da lista ficam dentro de .loov-nav-links: sem o padding, a
+     pílula e o nowrap dos itens da barra. */
+  .loov-nav-links #nav-notif-list a.ln-link { display:inline; padding:0; border-radius:0; background:none; font-size:14px; font-weight:500; color:var(--ink); white-space:normal; gap:0; }
+  .loov-nav-links #nav-notif-list .is-nova a.ln-link { font-weight:700; }
+  .loov-nav-links #nav-notif-list a.ln-acao { padding:0 14px; font-size:12.5px; font-weight:600; white-space:nowrap; }
+  .loov-nav-links #nav-notif-list a.ln-acao.contorno:hover,
+  .loov-nav-links #nav-notif-list a.ln-acao.cheio { background:var(--ink); color:var(--cream); }
+  .loov-nav-links #nav-notif-list a.ln-acao.lm { background:var(--coral-500); color:var(--cream); }
+  .loov-nav-links #nav-notif-list a.ln-acao.lm:hover { background:var(--coral-700); }
   .nav-notif-footer { padding:14px 20px 18px; border-top:1px solid var(--sand); }
   .nav-notif-footer a { display:flex; align-items:center; justify-content:center; height:44px; border-radius:22px; border:1.5px solid var(--ink); color:var(--ink) !important; font-size:14px; font-weight:600; text-decoration:none; transition:background .15s, color .15s; }
   .nav-notif-footer a:hover { background:var(--ink); color:var(--cream) !important; }
@@ -366,7 +375,7 @@
     </span>
   </a>
 
-  <ul class="loov-nav-links<%= " is-visitante" unless user_signed_in? %><%= " tem-sino" if user_signed_in? && current_user.client? %>">
+  <ul class="loov-nav-links<%= " is-visitante" unless user_signed_in? %><%= " tem-sino" if user_signed_in? && (current_user.client? || current_user.owner? || current_user.attendant?) %>">
     <% if user_signed_in? %>
       <% if current_user.client? %>
         <%# Home e Agenda com os mesmos ícones da barra de abas do app (Feather
@@ -386,21 +395,7 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
           <% end %>
         </li>
-        <li class="li-sino">
-          <div class="nav-bell-wrap">
-            <button class="nav-bell-btn" id="nav-bell-btn" title="Notificações" aria-label="Notificações">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
-              <span class="nav-bell-badge" id="nav-bell-badge"></span>
-            </button>
-            <%= render "shared/notificacoes_loov" %>
-            <div class="nav-notif-dropdown" id="nav-notif-dropdown">
-              <div class="nav-notif-header"><b>Notificações</b><span id="nav-notif-novas"></span></div>
-              <div class="ln-filtros" id="nav-notif-filtros"></div>
-              <div id="nav-notif-list"></div>
-              <div class="nav-notif-footer"><%= link_to "Ver todas", client_notifications_path %></div>
-            </div>
-          </div>
-        </li>
+        <%= render "layouts/nav_sino" %>
         <li>
           <div class="nav-avatar-wrap">
             <%= link_to edit_user_registration_path, class: "nav-avatar #{current_user.profile_complete? ? '' : 'incomplete'} #{current_path == edit_user_registration_path ? 'active' : ''}", title: current_user.profile_complete? ? "Perfil" : "Complete seu perfil", "aria-label": "Perfil" do %>
@@ -449,6 +444,7 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" ry="2"></rect><rect x="9" y="9" width="6" height="6"></rect><line x1="9" y1="1" x2="9" y2="4"></line><line x1="15" y1="1" x2="15" y2="4"></line><line x1="9" y1="20" x2="9" y2="23"></line><line x1="15" y1="20" x2="15" y2="23"></line><line x1="20" y1="9" x2="23" y2="9"></line><line x1="20" y1="14" x2="23" y2="14"></line><line x1="1" y1="9" x2="4" y2="9"></line><line x1="1" y1="14" x2="4" y2="14"></line></svg>
           <% end %>
         </li>
+        <%= render "layouts/nav_sino" %>
         <li>
           <%= link_to edit_user_registration_path, class: "nav-avatar #{current_path == edit_user_registration_path ? 'active' : ''}", title: "Perfil", "aria-label": "Perfil" do %>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
@@ -471,6 +467,7 @@
           <% end %>
         </li>
         <% end %>
+        <%= render "layouts/nav_sino" %>
         <li>
           <button class="nav-support-btn" id="nav-support-btn" title="Suporte" aria-label="Suporte">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="4"></circle><line x1="4.93" y1="4.93" x2="9.17" y2="9.17"></line><line x1="14.83" y1="14.83" x2="19.07" y2="19.07"></line><line x1="14.83" y1="9.17" x2="18.36" y2="5.64"></line><line x1="4.93" y1="19.07" x2="9.17" y2="14.83"></line></svg>
@@ -623,13 +620,15 @@
     });
   }
 
-  // ── SINO CLIENTE ─────────────────────────────────────────────────────
+  // ── SINO (cliente, dono e atendente) ─────────────────────────────────────────────────────
   const bellBtn   = document.getElementById('nav-bell-btn');
   const bellBadge = document.getElementById('nav-bell-badge');
   const dropdown  = document.getElementById('nav-notif-dropdown');
   const notifList = document.getElementById('nav-notif-list');
 
   if (bellBtn) {
+    // Cliente: /client/notifications; dono e atendente: /owner/notifications.
+    const NOTIF_API = bellBtn.dataset.api || '/client/notifications';
     const SEEN_KEY = 'loov_notif_seen_at';
     function getSeenAt() { const v=localStorage.getItem(SEEN_KEY); return v?new Date(v):new Date(0); }
     function markAsSeen() { localStorage.setItem(SEEN_KEY, new Date().toISOString()); }
@@ -651,12 +650,12 @@
     // servidor (a mesma conta da página e do app). Nesta abertura as novas
     // ainda aparecem destacadas, pra dar pra ver o que chegou.
     function loadNotifications() {
-      fetch('/client/notifications', { headers: { Accept: 'application/json' } })
+      fetch(NOTIF_API, { headers: { Accept: 'application/json' } })
         .then(r => r.json()).then(data => {
           allNotifs = Array.isArray(data) ? data : [];
           renderNotifications(allNotifs);
           if (allNotifs.some(i => i.read === false)) {
-            fetch('/client/notifications/read_all', { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json', 'X-CSRF-Token': CSRF } })
+            fetch(NOTIF_API + '/read_all', { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json', 'X-CSRF-Token': CSRF } })
               .then(() => { const db = document.getElementById('drawer-notif-badge'); if (db) db.style.display = 'none'; })
               .catch(() => {});
           }
@@ -672,7 +671,7 @@
       const lista = Array.isArray(items) ? items : [];
       document.getElementById('nav-notif-novas').textContent = lista.length ? N.novasTxt(lista) : '';
       document.getElementById('nav-notif-filtros').innerHTML = N.filtrosHtml(lista, notifFiltro);
-      notifList.innerHTML = lista.length ? N.listaHtml(lista, notifFiltro, true) : N.vazioHtml();
+      notifList.innerHTML = lista.length ? N.listaHtml(lista, notifFiltro, true) : N.vazioHtml(bellBtn.dataset.vazio);
     }
     document.getElementById('nav-notif-filtros').addEventListener('click', function (e) {
       const b = e.target.closest('[data-ln-filtro]'); if (!b) return;
@@ -682,7 +681,7 @@
 
     function pollBadge() {
       if (dropdown.classList.contains('open')) return;
-      fetch('/client/notifications', { headers: { Accept: 'application/json' } })
+      fetch(NOTIF_API, { headers: { Accept: 'application/json' } })
         .then(r => r.json()).then(data => {
           // Conta não-lidas (campo `read` do controller). Fallback pra
           // notif_at + seenAt pra compatibilidade com versão antiga.

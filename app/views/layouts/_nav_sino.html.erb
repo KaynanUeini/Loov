@@ -1,0 +1,22 @@
+<%#
+  Sino da barra de cima — o mesmo pro cliente, o dono e o atendente: número
+  de não lidas, painel com filtros e lista (shared/_notificacoes_loov) e
+  "Ver todas". Só muda de onde vem a lista (data-api) e a página da Central.
+%>
+<% equipe = !current_user.client? %>
+<% api    = equipe ? "/owner/notifications" : "/client/notifications" %>
+<li class="li-sino">
+  <div class="nav-bell-wrap">
+    <button class="nav-bell-btn" id="nav-bell-btn" title="Notificações" aria-label="Notificações" data-api="<%= api %>"<% if equipe %> data-vazio="<%= current_user.owner? ? "Pedidos do Last Minute, aprovações e respostas do suporte aparecem aqui." : "Pedidos do Last Minute e respostas do suporte aparecem aqui." %>"<% end %>>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+      <span class="nav-bell-badge" id="nav-bell-badge"></span>
+    </button>
+    <%= render "shared/notificacoes_loov" %>
+    <div class="nav-notif-dropdown" id="nav-notif-dropdown">
+      <div class="nav-notif-header"><b>Notificações</b><span id="nav-notif-novas"></span></div>
+      <div class="ln-filtros" id="nav-notif-filtros"></div>
+      <div id="nav-notif-list"></div>
+      <div class="nav-notif-footer"><%= link_to "Ver todas", equipe ? owner_notifications_path : client_notifications_path %></div>
+    </div>
+  </div>
+</li>

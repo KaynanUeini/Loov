@@ -58,20 +58,6 @@
     font-size:1.65rem; line-height:1.1; letter-spacing:-.02em; margin-top:4px;
     white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
   }
-  .owner-dash-bell {
-    position:relative; width:40px; height:40px; border-radius:20px;
-    background:var(--od-sand); border:none;
-    display:flex; align-items:center; justify-content:center;
-    color:var(--od-ink); cursor:pointer; flex-shrink:0; transition:background .15s;
-  }
-  .owner-dash-bell:hover { background:var(--od-stone); }
-  .owner-dash-bell .od-dot {
-    position:absolute; top:8px; right:8px;
-    width:9px; height:9px; border-radius:5px;
-    background:var(--od-coral-500); border:2px solid var(--od-cream);
-    display:none;
-  }
-  .owner-dash-bell.has-pending .od-dot { display:block; }
 
   /* ── Hero card dark ink ── */
   .owner-dash-hero {
@@ -711,24 +697,6 @@
   .owner-dash-reward.is-offer b { flex-shrink:0; padding:3px 10px; border-radius:100px; background:var(--od-coral-500); color:#fff; font-size:.7rem; }
   .owner-dash-reward.is-soft { background:var(--od-sand); color:var(--od-graphite); font-weight:500; }
 
-  /* ── Header buttons (sino + msg + loyalty) - estilos dos extras ── */
-  .owner-dash-icon-btn {
-    width:40px; height:40px; border-radius:20px;
-    background:var(--od-sand); border:none;
-    display:flex; align-items:center; justify-content:center;
-    color:var(--od-ink); cursor:pointer; flex-shrink:0; transition:background .15s;
-    position:relative; text-decoration:none;
-  }
-  .owner-dash-icon-btn:hover { background:var(--od-stone); }
-  .owner-dash-icon-btn .od-mini-badge {
-    position:absolute; top:-3px; right:-3px;
-    min-width:16px; height:16px; padding:0 4px; border-radius:8px;
-    background:var(--od-amber-500); color:var(--od-cream);
-    font-size:.6rem; font-weight:700;
-    display:none; align-items:center; justify-content:center;
-    border:2px solid var(--od-cream);
-  }
-  .owner-dash-icon-btn .od-mini-badge.visible { display:flex; }
 
   /* ── Modal de cancelamento (legado) ── */
   .cancel-modal-overlay { position:fixed; inset:0; z-index:200; background:rgba(25,20,15,.5); backdrop-filter:blur(6px); display:none; align-items:center; justify-content:center; padding:1rem; }
@@ -936,19 +904,13 @@
       </div>
     <% end %>
 
-    <%# Header: data + nome do shop + sino + botões extras %>
+    <%# Header: data + nome do shop. Notificações ficam no sino da barra de
+        cima (igual ao cliente) e Mensagens na lateral e no Perfil. %>
     <div class="owner-dash-topbar">
       <div class="owner-dash-topbar-left">
         <div class="owner-dash-today" id="od-today-label"></div>
         <div class="owner-dash-shopname"><%= @car_wash&.name || "Lava-rápido" %></div>
       </div>
-      <a class="owner-dash-icon-btn" id="od-msg-btn" href="<%= owner_messages_path %>" title="Enviar mensagem" aria-label="Mensagens">
-        <i class="fas fa-paper-plane"></i>
-      </a>
-      <button class="owner-dash-bell" id="od-bell-btn" title="Notificações">
-        <i class="fas fa-bell"></i>
-        <span class="od-dot"></span>
-      </button>
     </div>
 
     <% if current_user.owner? %>
@@ -1654,9 +1616,8 @@
   async function loadDashboard(silent = false) {
     try {
       const hasPause = !!document.getElementById('od-pause-group');
-      const [ckRes, dispRes, shopRes] = await Promise.all([
+      const [ckRes, shopRes] = await Promise.all([
         fetch('/owner/checkins/today',         { headers:{ Accept:'application/json' }}),
-        fetch('/owner/disponivel_acceptance',  { headers:{ Accept:'application/json' }}).catch(()=>null),
         hasPause && !pauseState.busy
           ? fetch('/owner/car_wash', { headers:{ Accept:'application/json' }}).catch(()=>null)
           : null,
@@ -1685,12 +1646,6 @@
       document.getElementById('od-kpi-pending').textContent  = summary.pending ?? 0;
       document.getElementById('od-kpi-noshow').textContent   = summary.no_show ?? 0;
 
-      // Sino dot — pendências disponível
-      if (dispRes && dispRes.ok) {
-        const arr = await dispRes.json().catch(()=>[]);
-        const bell = document.getElementById('od-bell-btn');
-        bell.classList.toggle('has-pending', Array.isArray(arr) && arr.length > 0);
-      }
 
       render();
     } catch (e) {
@@ -1963,11 +1918,6 @@
 
   // ── Hooks ─────────────────────────────────────────────────────────────
   document.getElementById('od-walkin-btn').addEventListener('click', openWalkInSheet);
-  // O sino abre o pedido do Last Minute pendente (alerta global do layout).
-  // Antes mandava pra /owner/disponivel_acceptance, que é só JSON.
-  document.getElementById('od-bell-btn').addEventListener('click', () => {
-    if (!(window.LoovLM && window.LoovLM.open())) showToast('Nenhum pedido do Last Minute aguardando agora.', 'info');
-  });
 
   // ── Live tick — atualiza ETAs e progress sem refetch ─────────────────
   setInterval(() => {

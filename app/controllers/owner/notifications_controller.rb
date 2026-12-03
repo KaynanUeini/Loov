@@ -222,7 +222,19 @@ module Owner
       end
 
       notifications.sort_by! { |n| -Time.iso8601(n[:created_at]).to_i }
+      # Onde cada aviso leva no site (no app é a `route`).
+      notifications.each { |n| n[:href] = href_do_site(n[:route], car_wash) }
       notifications
+    end
+
+    def href_do_site(route, car_wash)
+      case route
+      when "OwnerMudancasPendentes" then owner_pending_changes_path
+      when "OwnerAiInsights"        then owner_financial_tracking_path
+      when "OwnerSupport"           then suporte_path
+      when "OwnerGerenciar"         then car_wash ? manage_car_wash_path(car_wash) : root_path
+      else root_path
+      end
     end
   end
 end
