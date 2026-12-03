@@ -1,0 +1,254 @@
+<%#
+  Sobre a Loov: a história da marca. A dor (a manhã perdida esperando no
+  lava-rápido), a referência (o relógio das estações suíças, que para no topo
+  antes de o minuto virar), a leitura do símbolo (você, o lava-rápido e o
+  ponto, que é o horário marcado) e o que isso vira no app.
+
+  O relógio suíço é desenho protegido: aqui ele só aparece no texto, e o
+  movimento é mostrado com o ponto da Loov. Mesma linguagem da home (Space
+  Grotesk, destaque em Fraunces itálico coral, fundo creme, bloco escuro).
+  Animações só em CSS; quem pede menos movimento vê tudo parado.
+%>
+<style>
+  .sb { background: var(--cream); color: var(--ink); overflow-x: hidden; }
+  .sb h1, .sb h2, .sb h3 { margin: 0; font-family: 'Space Grotesk', sans-serif !important; font-weight: 700; color: inherit; }
+  .sb p { margin: 0; }
+  .sb-wrap { width: 100%; max-width: 1240px; margin: 0 auto; padding: 0 32px; }
+  .sb-eb { display: inline-flex; align-items: center; gap: 10px; font-family: 'JetBrains Mono', monospace; font-size: 11.5px; letter-spacing: 2px; text-transform: uppercase; color: var(--coral-700); }
+  .sb-eb::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--coral-500); }
+  .sb-dest { font-family: 'Fraunces', Georgia, serif; font-style: italic; font-weight: 600; font-variation-settings: 'SOFT' 100, 'WONK' 1, 'opsz' 144; letter-spacing: -0.03em; color: var(--coral-500); }
+  .sb-h2 { font-size: clamp(40px, 5.2vw, 76px) !important; line-height: 1; letter-spacing: -0.045em; margin-top: 18px !important; }
+  .sb-p { font-size: 20px; line-height: 1.55; color: var(--graphite); }
+  .sb-p b { color: var(--ink); font-weight: 600; }
+
+  .sb-hero { padding: 140px 0 100px; }
+  .sb-hero h1 { margin-top: 24px; max-width: 12ch; font-size: clamp(56px, 8.5vw, 132px) !important; line-height: .92; letter-spacing: -0.05em; }
+  .sb-hero .sb-p { margin-top: 32px; max-width: 36ch; }
+
+  .sb-manha { padding: 40px 0 140px; }
+  .sb-manha .sb-h2 { max-width: 15ch; }
+  .sb-horas { margin-top: 56px; border-bottom: 1px solid var(--stone); }
+  .sb-hora { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 24px; align-items: baseline; padding: 28px 0; border-top: 1px solid var(--stone); }
+  .sb-hora b { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: clamp(44px, 5vw, 68px); letter-spacing: -0.04em; line-height: 1; }
+  .sb-hora span { font-size: clamp(18px, 1.7vw, 22px); line-height: 1.45; }
+  .sb .sb-virada { margin-top: 72px; max-width: 22ch; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: clamp(30px, 3.6vw, 48px); line-height: 1.1; letter-spacing: -0.03em; }
+
+  .sb-escuro { background: var(--obsidian); color: var(--cream); border-radius: 44px; margin: 0 16px; padding: 130px 0; }
+  .sb-escuro .sb-eb { color: var(--coral-300); }
+  .sb-escuro .sb-p { color: #cfc8bb; }
+  .sb-escuro .sb-p b { color: var(--cream); }
+  .sb-lado { display: flex; flex-wrap: wrap; gap: 64px; align-items: center; }
+  .sb-lado > div:first-child { flex: 1 1 460px; min-width: 0; }
+  .sb-escuro .sb-h2 { max-width: 13ch; }
+  .sb-escuro .sb-p { max-width: 40ch; margin-top: 24px; }
+  .sb-volta { flex: 0 1 380px; display: flex; justify-content: center; }
+  .sb-volta svg { width: 100%; max-width: 320px; height: auto; }
+  .sb-ponteiro { transform-origin: 100px 100px; animation: sb-ponteiro 5s linear infinite; }
+  @keyframes sb-ponteiro { 0% { transform: rotate(0); } 70%, 100% { transform: rotate(360deg); } }
+
+  .sb-simbolo { padding: 140px 0; }
+  .sb-simbolo .sb-h2 { max-width: 16ch; }
+  /* Os três elementos do símbolo, empilhados numa pílula tinta, cada um ao
+     lado do que quer dizer. Com o mouse em cima (ou um toque, no celular) eles
+     se juntam e viram o logo da barra, exatamente, girado 90 graus.
+     .sb-logo é a pílula da barra (_navbar.html.erb: .loov-brand), com as
+     mesmas medidas, girada e ampliada --z vezes. Parada, cada parte dela é
+     deslocada até a sua linha; no hover os deslocamentos voltam a zero.
+     --wp é a largura da pílula da barra em px: 11 + 22 + 8 + 30,4 (a palavra
+     "loov" em Space Grotesk 700 18px) + 14. As contas dos deslocamentos estão
+     no espaço da pílula (antes do giro): o eixo x dela aponta pra baixo. */
+  .sb-par { --s: 3.6; --z: 4; --wp: 85.4; --row: 150px; display: grid; grid-template-columns: calc(var(--s) * 56px) minmax(0, 1fr); grid-template-rows: repeat(3, var(--row)); column-gap: 48px; max-width: 860px; margin-top: 56px; }
+  .sb-pill { position: relative; grid-row: 1 / span 3; cursor: pointer; outline: none; border-radius: 9999px; }
+  .sb-pill:focus-visible { box-shadow: 0 0 0 4px var(--cream), 0 0 0 6px var(--coral-500); }
+  .sb-fundo { position: absolute; left: 0; right: 0; top: 0; bottom: 0; background: var(--ink); border-radius: 9999px; transition: left .7s cubic-bezier(.2,.8,.2,1), right .7s cubic-bezier(.2,.8,.2,1), top .7s cubic-bezier(.2,.8,.2,1), bottom .7s cubic-bezier(.2,.8,.2,1); }
+  .sb-logo { position: absolute; left: 50%; top: 50%; display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px 7px 11px; border-radius: 9999px; background: transparent; white-space: nowrap; transform: translate(-50%, -50%) rotate(90deg) scale(var(--z)); transition: background-color .25s ease; }
+  .sb-logo .g { position: relative; width: 22px; height: 22px; }
+  .sb-logo .g i { position: absolute; border-radius: 50%; transition: transform .75s cubic-bezier(.2,.8,.2,1); }
+  .sb-logo .rc { left: 0; top: 1px; width: 18px; height: 18px; border: 2px solid var(--cream); transform: translate(calc(var(--row) / var(--z) * -1 - 20px + var(--wp) * .5px), 1px); }
+  .sb-logo .rk { right: 0; top: 1px; width: 18px; height: 18px; border: 2px solid var(--coral-500); transform: translate(calc(var(--wp) * .5px - 24px), 1px); transition-delay: .05s; }
+  .sb-logo .rd { right: 6px; top: 8px; width: 5px; height: 5px; background: var(--coral-500); transform: translate(calc(var(--row) / var(--z) - 24.5px + var(--wp) * .5px), .5px); transition-delay: .1s; }
+  .sb-logo .w { font-family: 'Space Grotesk', 'Inter', sans-serif; font-weight: 700; font-size: 18px; letter-spacing: -0.4px; line-height: 1; color: var(--cream); opacity: 0; transition: opacity .4s ease; }
+  .sb-par:hover .sb-fundo, .sb-pill:focus .sb-fundo { left: calc(50% - var(--z) * 18px); right: calc(50% - var(--z) * 18px); top: calc(50% - var(--z) * var(--wp) * .5px); bottom: calc(50% - var(--z) * var(--wp) * .5px); }
+  .sb-par:hover .sb-logo .g i, .sb-pill:focus .sb-logo .g i { transform: none; }
+  .sb-par:hover .sb-logo .w, .sb-pill:focus .sb-logo .w { opacity: 1; transition-delay: .4s; }
+  .sb-par:hover .sb-logo, .sb-pill:focus .sb-logo { background-color: var(--ink); transition-delay: .7s; }
+  .sb-item { display: flex; flex-direction: column; justify-content: center; border-top: 1px solid var(--stone); transition: opacity .4s ease; }
+  .sb-item:last-of-type { border-bottom: 1px solid var(--stone); }
+  .sb-item b { font-family: 'Space Grotesk', sans-serif; font-size: 28px; letter-spacing: -0.02em; }
+  .sb-item span { margin-top: 4px; font-size: 17px; line-height: 1.45; color: var(--graphite); max-width: 40ch; }
+  .sb .sb-dica { margin-top: 18px; font-family: 'JetBrains Mono', monospace; font-size: 11.5px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--ash); }
+  .sb-dica .is-toque { display: none; }
+  @media (hover: none) { .sb-dica .is-mouse { display: none; } .sb-dica .is-toque { display: inline; } }
+
+  .sb-volta-tempo { padding: 0 0 140px; }
+  .sb-cartoes { margin-top: 56px; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+  .sb-cartao { display: flex; flex-direction: column; gap: 18px; padding: 28px; background: var(--paper); border: 1px solid var(--stone); border-radius: 28px; }
+  .sb-num { font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: .1em; color: var(--coral-700); }
+  .sb-tela { flex: 1; min-height: 220px; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 22px; border-radius: 20px; background: var(--sand); }
+  .sb-cartao h3 { font-size: 22px; letter-spacing: -0.02em; }
+  .sb-cartao p { margin-top: 6px; font-size: 15px; line-height: 1.5; color: var(--graphite); }
+  .sb-ok { display: flex; align-items: center; gap: 12px; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 24px; letter-spacing: -0.8px; }
+  .sb-ok i { width: 44px; height: 44px; border-radius: 50%; background: var(--coral-500); color: var(--cream); display: flex; align-items: center; justify-content: center; }
+  .sb-quando { padding: 14px; background: var(--paper); border: 1px solid var(--stone); border-radius: 16px; }
+  .sb-quando small { display: block; font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 1px; color: var(--ash); }
+  .sb-quando b { display: block; margin-top: 2px; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 20px; letter-spacing: -0.5px; }
+  .sb-lm { background: var(--obsidian); color: var(--cream); }
+  .sb-lm small { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 1.5px; color: var(--coral-300); }
+  .sb-lm b { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 64px; letter-spacing: -0.04em; line-height: 1; }
+  .sb-estrada { position: relative; height: 34px; margin-top: 8px; }
+  .sb-estrada::before { content: ""; position: absolute; left: 0; right: 46px; top: 16px; border-top: 2px dashed rgba(250,250,246,.25); }
+  .sb-vaga { position: absolute; right: 0; top: 2px; width: 40px; height: 30px; border: 2px solid rgba(250,250,246,.5); border-left: 0; border-radius: 0 8px 8px 0; }
+  .sb-carro { position: absolute; top: 9px; left: 0; width: 26px; height: 16px; border-radius: 6px; background: var(--coral-500); animation: sb-carro 4s cubic-bezier(.55,0,.35,1) infinite; }
+  @keyframes sb-carro { 0%, 10% { left: 0; } 70%, 100% { left: calc(100% - 36px); } }
+  .sb-aviso { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; background: var(--paper); border-radius: 18px; box-shadow: 0 10px 24px -14px rgba(40,35,28,.35); }
+  .sb-aviso svg { flex: 0 0 36px; }
+  .sb-aviso b { display: block; font-size: 13px; font-weight: 600; }
+  .sb-aviso span { display: block; margin-top: 2px; font-size: 14px; line-height: 1.4; color: var(--graphite); }
+
+  .sb-fim { text-align: center; padding: 60px 0 120px; }
+  .sb-fim h2 { font-size: clamp(48px, 7vw, 104px) !important; line-height: .95; letter-spacing: -0.05em; }
+  .sb-fim .sb-dest { display: block; margin-top: 10px; font-size: clamp(52px, 8.6vw, 136px); line-height: 1; }
+  .sb-fim .sb-p { margin: 28px auto 0; }
+  .sb-botoes { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 40px; }
+  .sb-btn { display: inline-flex; align-items: center; gap: 10px; height: 56px; padding: 0 28px; border-radius: 9999px; font-size: 16px; font-weight: 600; text-decoration: none; transition: transform .18s ease, background .15s ease; }
+  .sb-btn:hover { transform: translateY(-2px); }
+  .sb-btn--cheio { background: var(--coral-500); color: #fff !important; box-shadow: 0 12px 28px -12px rgba(221,120,82,.8); }
+  .sb-btn--cheio:hover { background: var(--coral-700); }
+  .sb-btn--borda { border: 1.5px solid var(--ink); color: var(--ink) !important; }
+  .sb-btn--borda:hover { background: var(--sand); }
+
+  @media (max-width: 720px) {
+    .sb-wrap { padding: 0 22px; }
+    .sb-hero { padding: 104px 0 56px; }
+    .sb-manha, .sb-simbolo { padding-bottom: 96px; }
+    .sb-hora { grid-template-columns: 1fr; gap: 8px; padding: 22px 0; }
+    .sb-escuro { padding: 88px 0; border-radius: 32px; margin: 0 8px; }
+    .sb-simbolo { padding-top: 96px; }
+    .sb-volta-tempo { padding-bottom: 96px; }
+    .sb-volta svg { max-width: 240px; }
+    .sb-par { --s: 2.5; --z: 3; --row: 132px; column-gap: 22px; margin-top: 40px; }
+    .sb-item b { font-size: 22px; }
+    .sb-item span { font-size: 15px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sb-ponteiro, .sb-carro { animation: none; }
+    .sb-fundo, .sb-logo, .sb-logo .g i, .sb-logo .w { transition: none; }
+    .sb-carro { left: calc(100% - 36px); }
+  }
+</style>
+
+<div class="sb">
+  <section class="sb-hero">
+    <div class="sb-wrap">
+      <div class="sb-eb">Sobre a Loov</div>
+      <h1>Ninguém devia esperar na <span class="sb-dest">porta.</span></h1>
+      <p class="sb-p">A Loov existe por causa de uma manhã que todo mundo já perdeu. Esta é a história dela, e do nosso símbolo.</p>
+    </div>
+  </section>
+
+  <section class="sb-manha">
+    <div class="sb-wrap">
+      <div class="sb-eb">A manhã que ninguém devolve</div>
+      <h2 class="sb-h2">Era pra ser só uma lavagem. <span class="sb-dest">Levou o sábado.</span></h2>
+      <div class="sb-horas">
+        <div class="sb-hora"><b>8:40</b><span>Você liga pra saber se tem vaga. Chama, chama. Ninguém atende.</span></div>
+        <div class="sb-hora"><b>9:10</b><span>Chega lá. Três carros na frente e um banquinho de plástico.</span></div>
+        <div class="sb-hora"><b>9:55</b><span>O café esfriou. A bateria do celular acabou. Você continua ali.</span></div>
+        <div class="sb-hora"><b>10:40</b><span>O carro sai brilhando. A manhã, essa não volta.</span></div>
+      </div>
+      <p class="sb-virada">A gente não queria um lava-rápido mais rápido. <span class="sb-dest">Queria que você não precisasse esperar.</span></p>
+    </div>
+  </section>
+
+  <section class="sb-escuro">
+    <div class="sb-wrap sb-lado">
+      <div>
+        <div class="sb-eb">O que nos inspirou</div>
+        <h2 class="sb-h2">Existe um relógio que <span class="sb-dest">espera por você.</span></h2>
+        <p class="sb-p">Nas estações de trem da Suíça, o ponteiro vermelho dos segundos faz uma coisa bonita. Quando chega lá no alto, ele para. Um instante só, como quem respira, até o minuto virar.</p>
+        <p class="sb-p">É um relógio feito pra ninguém perder o trem, e pra ninguém ficar na plataforma esperando à toa. <b>Pontualidade que dá pra ver.</b></p>
+      </div>
+      <div class="sb-volta">
+        <svg viewBox="0 0 200 200" role="img" aria-label="Um ponto dá a volta e para no alto">
+          <circle cx="100" cy="100" r="86" fill="none" stroke="rgba(250,250,246,.14)" stroke-width="2"/>
+          <circle cx="100" cy="14" r="3" fill="rgba(250,250,246,.55)"/>
+          <circle cx="186" cy="100" r="3" fill="rgba(250,250,246,.28)"/>
+          <circle cx="100" cy="186" r="3" fill="rgba(250,250,246,.28)"/>
+          <circle cx="14" cy="100" r="3" fill="rgba(250,250,246,.28)"/>
+          <g class="sb-ponteiro"><circle cx="100" cy="30" r="11" fill="#dd7852"/></g>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <section class="sb-simbolo">
+    <div class="sb-wrap">
+      <div class="sb-eb">O nosso símbolo</div>
+      <h2 class="sb-h2">Olhamos de novo pro nosso símbolo e <span class="sb-dest">vimos a mesma coisa.</span></h2>
+      <div class="sb-par">
+        <div class="sb-pill" tabindex="0" role="img" aria-label="Os anéis e o ponto do símbolo da Loov; juntos, formam o logo">
+          <span class="sb-fundo"></span>
+          <span class="sb-logo" aria-hidden="true"><span class="g"><i class="rc"></i><i class="rk"></i><i class="rd"></i></span><span class="w">loov</span></span>
+        </div>
+        <div class="sb-item"><b>Você.</b><span>Com o dia cheio e mil coisas pra fazer.</span></div>
+        <div class="sb-item"><b>O lava-rápido.</b><span>Que sabe a que horas você vem, e está pronto.</span></div>
+        <div class="sb-item"><b>O seu horário.</b><span>O ponto que para no lugar certo. É ali que vocês se encontram.</span></div>
+      </div>
+      <p class="sb-dica"><span class="is-mouse">Passe o mouse e veja os três virarem um.</span><span class="is-toque">Toque nos anéis e veja os três virarem um.</span></p>
+    </div>
+  </section>
+
+  <section class="sb-volta-tempo">
+    <div class="sb-wrap">
+      <div class="sb-eb">O que a gente te devolve</div>
+      <h2 class="sb-h2">Seu tempo, <span class="sb-dest">de volta.</span></h2>
+      <div class="sb-cartoes">
+        <div class="sb-cartao">
+          <div class="sb-num">01 · AGENDAMENTO</div>
+          <div class="sb-tela" aria-hidden="true">
+            <div class="sb-ok"><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></i>Agendado</div>
+            <div class="sb-quando"><small>QUANDO</small><b>Sábado, 9:00</b></div>
+          </div>
+          <div><h3>Marcou, está marcado.</h3><p>Você escolhe a hora no app e pronto. Sem ligar, sem perguntar se tem vaga.</p></div>
+        </div>
+        <div class="sb-cartao">
+          <div class="sb-num">02 · LAST MINUTE</div>
+          <div class="sb-tela sb-lm" aria-hidden="true">
+            <small>PEDIDO ENVIADO</small>
+            <b>2:41</b>
+            <div class="sb-estrada"><span class="sb-carro"></span><span class="sb-vaga"></span></div>
+          </div>
+          <div><h3>Deu vontade agora?</h3><p>O Last Minute mostra a vaga da próxima meia hora perto de você. O lava-rápido responde em até 3 minutos.</p></div>
+        </div>
+        <div class="sb-cartao">
+          <div class="sb-num">03 · LEMBRETE</div>
+          <div class="sb-tela" aria-hidden="true">
+            <div class="sb-aviso">
+              <svg width="36" height="36" viewBox="0 0 64 64"><rect width="64" height="64" rx="18" fill="#28231c"/><circle cx="26" cy="32" r="13.5" fill="none" stroke="#fafaf6" stroke-width="4.5"/><circle cx="38" cy="32" r="13.5" fill="none" stroke="#dd7852" stroke-width="4.5"/><circle cx="40.5" cy="33" r="4.5" fill="#dd7852"/></svg>
+              <div><b>Loov</b><span>Amanhã, 9:00. Seu horário está guardado.</span></div>
+            </div>
+          </div>
+          <div><h3>A gente lembra por você.</h3><p>Um lembrete na véspera. Você só precisa aparecer.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sb-fim">
+    <div class="sb-wrap">
+      <h2>Chegou. Lavou. Vazou.</h2>
+      <span class="sb-dest">Seu horário, marcado.</span>
+      <p class="sb-p">O resto do dia é seu.</p>
+      <div class="sb-botoes">
+        <% if user_signed_in? %>
+          <a href="/" class="sb-btn sb-btn--cheio">Encontrar lava-rápido</a>
+        <% else %>
+          <%= link_to new_user_registration_path, class: "sb-btn sb-btn--cheio" do %>Criar conta grátis<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg><% end %>
+          <%= link_to "Tenho um lava-rápido", new_user_registration_path(role: "owner"), class: "sb-btn sb-btn--borda" %>
+        <% end %>
+      </div>
+    </div>
+  </section>
+</div>
+
+<%= render "shared/site_footer", audience: (user_signed_in? && current_user.client? ? :client : :visitor) %>

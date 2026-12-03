@@ -263,7 +263,16 @@
   .loov-cortina { position:fixed; inset:0; z-index:400; background:var(--obsidian); display:flex; align-items:center; justify-content:center; clip-path:inset(100% 0 0 0); pointer-events:none; }
   .loov-cortina .loov-brand { transform:scale(2); box-shadow: inset 0 0 0 1px rgba(250,250,246,.22); }
   .loov-cortina.is-cobrindo { animation: loov-cortina-entra .5s cubic-bezier(.7,0,.2,1) forwards; }
-  html.cortina-chegando .loov-cortina { clip-path:inset(0 0 0 0); animation: loov-cortina-sai .65s cubic-bezier(.7,0,.2,1) .12s forwards; }
+  /* Na chegada, o ponto (o horário marcado) dá uma volta no anel coral e para
+     no lugar dele; a cortina sobe quando ele termina a volta. */
+  html.cortina-chegando .loov-cortina { clip-path:inset(0 0 0 0); animation: loov-cortina-sai .65s cubic-bezier(.7,0,.2,1) .45s forwards; }
+  html.cortina-chegando .loov-cortina .ring-coral-dot { transform-origin:2.5px 2.5px; animation: loov-ponto .72s cubic-bezier(.55,0,.35,1) both; }
+  @keyframes loov-ponto {
+    0% { transform:rotate(0) translateY(0); }
+    12% { transform:rotate(0) translateY(-3.6px); }
+    70%, 84% { transform:rotate(360deg) translateY(-3.6px); }
+    100% { transform:rotate(360deg) translateY(0); }
+  }
   @keyframes loov-cortina-entra { from { clip-path:inset(100% 0 0 0); } to { clip-path:inset(0 0 0 0); } }
   @keyframes loov-cortina-sai { from { clip-path:inset(0 0 0 0); } to { clip-path:inset(0 0 100% 0); } }
 

@@ -1,5 +1,5 @@
-# Páginas públicas, sem login: Central de Ajuda, Termos de Uso e Política de
-# Privacidade. O app abre estas mesmas páginas dentro dele (?app=1, sem a
+# Páginas públicas, sem login: Central de Ajuda, Termos de Uso, Política de
+# Privacidade e Sobre a Loov. O app abre estas mesmas páginas dentro dele (?app=1, sem a
 # barra do site), então o texto é um só e corrigir um artigo não depende de
 # atualizar o app.
 class PaginasController < ApplicationController
@@ -37,6 +37,9 @@ class PaginasController < ApplicationController
 
   # GET /privacidade
   def privacidade; end
+
+  # GET /sobre: a história da Loov e do símbolo.
+  def sobre; end
 
   private
 
