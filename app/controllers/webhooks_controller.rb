@@ -35,6 +35,10 @@ class WebhooksController < ApplicationController
     when "payment_intent.canceled"
       handle_intent_cancelled(event.data.object)
 
+    # Pix vencido sem pagamento
+    when "payment_intent.payment_failed"
+      handle_intent_failed(event.data.object)
+
     else
       Rails.logger.info("Stripe webhook: evento não tratado #{event.type}")
     end
@@ -57,8 +61,23 @@ class WebhooksController < ApplicationController
     appointment = Appointment.find_by(stripe_payment_intent_id: intent.id)
     return unless appointment
 
-    Rails.logger.info("Stripe: PaymentIntent #{intent.id} capturado — appointment ##{appointment.id} confirmado")
-    # Já foi tratado no accept! do model — apenas log
+    Rails.logger.info("Stripe: PaymentIntent #{intent.id} pago — appointment ##{appointment.id} (#{appointment.status})")
+    return unless appointment.pix?
+    if appointment.awaiting_pix?
+      # Pix caiu dentro do prazo: a vaga vira reserva.
+      appointment.confirmar_pix!
+    elsif appointment.cancelled?
+      # Caiu depois que a vaga foi liberada (ou o cliente desistiu): devolve.
+      Rails.logger.warn("Stripe: Pix #{intent.id} pago com o pedido ##{appointment.id} cancelado — estornando")
+      appointment.estornar_prepagamento!
+    end
+  end
+
+  def handle_intent_failed(intent)
+    appointment = Appointment.find_by(stripe_payment_intent_id: intent.id)
+    return unless appointment&.awaiting_pix?
+    Rails.logger.info("Stripe: Pix #{intent.id} falhou/venceu — appointment ##{appointment.id}")
+    appointment.expirar_pix!
   end
 
   def handle_intent_cancelled(intent)
@@ -66,6 +85,9 @@ class WebhooksController < ApplicationController
     return unless appointment
 
     Rails.logger.info("Stripe: PaymentIntent #{intent.id} cancelado — appointment ##{appointment.id}")
+
+    # Pix cancelado do lado do Stripe: devolve a vaga como Pix vencido.
+    return appointment.expirar_pix! if appointment.awaiting_pix?
 
     # Se ainda está pending, marca como cancelado
     if appointment.pending_acceptance?

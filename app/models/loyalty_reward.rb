@@ -16,7 +16,7 @@
 # update_columns que não passam por callback.
 class LoyaltyReward < ApplicationRecord
   TYPES  = %w[percent fixed free_service gift].freeze
-  ATIVOS = %w[confirmed pending_acceptance awaiting_payment].freeze
+  ATIVOS = %w[confirmed pending_acceptance awaiting_payment awaiting_pix].freeze
   # Lembrete antes de vencer.
   AVISO_ANTES = 7.days
 

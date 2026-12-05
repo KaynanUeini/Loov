@@ -39,7 +39,7 @@ module Owner
 
       appointments = car_wash.appointments
         .where(scheduled_at: today_start..today_end)
-        .where.not(status: %w[cancelled awaiting_payment])
+        .where.not(status: %w[cancelled awaiting_payment awaiting_pix])
         .includes(:service, :user, :vale_aplicado, :vehicle_check, :car_wash)
         .order(:scheduled_at)
         .map { |a| serialize_appointment(a, loyalty, loyalty_counts) }

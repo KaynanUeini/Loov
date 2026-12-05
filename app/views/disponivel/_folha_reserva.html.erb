@@ -105,6 +105,13 @@
   .dp-pay-card a:hover { background: var(--sand); }
   .dp-pay-card.missing { background: var(--coral-50); color: var(--coral-700); line-height: 1.4; }
   .dp-pay-card.missing svg { color: var(--coral-500); }
+  /* Cartão ou Pix: duas escolhas lado a lado, a marcada com contorno tinta. */
+  .dp-pagto { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 18px; }
+  .dp-pagto button { display: flex; align-items: center; justify-content: center; gap: 8px; height: 52px; border-radius: 14px; border: 1.5px solid var(--stone); background: var(--paper); color: var(--ink); font: 600 15px 'Inter', sans-serif; cursor: pointer; transition: border-color .15s; }
+  .dp-pagto button:hover { border-color: var(--graphite); }
+  .dp-pagto button[aria-checked="true"] { border: 2px solid var(--ink); }
+  .dp-pix-info { display: flex; gap: 10px; margin-top: 10px; padding: 12px 14px; border-radius: 14px; background: var(--sand); font-size: 13px; line-height: 1.45; color: var(--ink); }
+  .dp-pix-info svg { flex-shrink: 0; margin-top: 1px; }
   .dp-hint { margin: 16px 0 12px; text-align: center; font-size: 11px; line-height: 15px; color: var(--ash); }
   .dp-hint-a { color: var(--graphite) !important; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
   .dp-confirm { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 16px; border: 0; border-radius: 14px !important; background: var(--coral-500) !important; color: var(--cream) !important; font-size: 14px; font-weight: 600; }
@@ -199,6 +206,11 @@
   var CURVA = 'cubic-bezier(.87,0,.13,1)';
 
   var useReward = true;
+  // Cartão ou Pix nos 35%. Lembra a última escolha; sem cartão, vem o Pix.
+  var PIX_IC = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l4.5 4.5L12 11 7.5 6.5z"/><path d="M12 13l4.5 4.5L12 22l-4.5-4.5z"/><path d="M2 12l4.5-4.5L11 12l-4.5 4.5z"/><path d="M13 12l4.5-4.5L22 12l-4.5 4.5z"/></svg>';
+  var pagamento = HAS_CARD ? 'cartao' : 'pix';
+  try { var pg = localStorage.getItem('loov_lm_pagamento'); if (pg === 'pix' || (pg === 'cartao' && HAS_CARD)) pagamento = pg; } catch (e) {}
+  function ehPix(cw, svc) { return pagamento === 'pix' && prepayOf(totalDe(cw, svc)) > 0; }
   var st = { target: null, selectedId: null, reserving: false, op: {}, origem: null, lastFocus: null, fechando: false };
 
   function $(id) { return document.getElementById(id); }
@@ -363,13 +375,17 @@
     if (rolou) $('dp-dk-dir').scrollTop = rolou;
   }
   function footHtml(svc, cw) {
-    return '<div class="dp-foot"><p class="dp-hint">' + (prepayOf(totalDe(cw, svc))
+    var pix = ehPix(cw, svc);
+    return '<div class="dp-foot"><p class="dp-hint">' + (pix
+        ? 'Depois de pago, não há reembolso se você não for; se o lava-rápido cancelar, você recebe de volta. <a class="dp-hint-a" href="/ajuda/last-minute-cancelar-reembolso" target="_blank" rel="noopener">Como funciona o reembolso</a>'
+        : prepayOf(totalDe(cw, svc))
         ? 'Os ' + PCT_LABEL + ' ficam reservados no cartão e só são cobrados se o lava-rápido aceitar: ele tem até 3 min pra responder. ' +
           'Se ele recusar ou o tempo acabar, o valor é liberado. Depois de aceita, não há reembolso se você não for; ' +
           'se o lava-rápido cancelar, você recebe de volta. <a class="dp-hint-a" href="/ajuda/last-minute-cancelar-reembolso" target="_blank" rel="noopener">Como funciona o reembolso</a>'
         : 'Nada é cobrado no cartão agora. O lava-rápido tem até 3 min pra responder' + (descontoDe(cw, svc) > 0 ? '; se ele recusar ou o tempo acabar, o vale volta pra você' : '') + '.') + '</p>' +
       '<button type="button" class="dp-confirm" id="dp-confirm"' + (st.reserving || !svc ? ' disabled' : '') + '>' +
         (st.reserving ? '<span class="dp-spin"></span>'
+          : pix ? icon('zap', 16) + 'Pedir a vaga ' + icon('arrow-right', 16)
           : (SIGNED_IN && !HAS_CARD) ? icon('credit-card', 16) + ' Cadastrar cartão para reservar'
           : svc ? icon('zap', 16) + (prepayOf(totalDe(cw, svc)) ? 'Reservar e pagar R$ ' + money(prepayOf(totalDe(cw, svc)), 2) : 'Reservar com o vale') + ' ' + icon('arrow-right', 16)
           : 'Confirmar reserva') + '</button></div>';
@@ -402,7 +418,13 @@
       '<span class="dp-vale-t"><b>Vale de fidelidade</b><small>' + esc(v.short) + ' · até ' + esc(v.expires) + '</small></span>' +
       (useReward ? '<b class="dp-vale-v">' + (v.type === 'gift' ? 'no balcão' : '−R$ ' + money(d, 2)) + '</b>' : '') +
       '<button type="button" class="dp-vale-sw" role="switch" aria-checked="' + useReward + '" aria-label="Usar o vale nesta reserva" data-vale></button></div>';
-    var cardLine = !SIGNED_IN ? ''
+    var pix = ehPix(cw, svc);
+    var escolha = (!SIGNED_IN || now <= 0) ? ''
+      : '<div class="dp-pagto" role="radiogroup" aria-label="Como pagar">' +
+          '<button type="button" role="radio" aria-checked="' + !pix + '" data-pag="cartao">' + icon('credit-card', 18) + 'Cartão</button>' +
+          '<button type="button" role="radio" aria-checked="' + pix + '" data-pag="pix">' + PIX_IC + 'Pix</button></div>' +
+        (pix ? '<div class="dp-pix-info">' + icon('clock', 16) + '<span>Você não paga nada agora. Se o lava-rápido aceitar, aparece o código Pix e você tem <b>3 minutos</b> pra pagar. A vaga fica guardada pra você nesse tempo.</span></div>' : '');
+    var cardLine = !SIGNED_IN || pix ? ''
       : HAS_CARD ? '<div class="dp-pay-card">' + icon('credit-card', 15) + '<span>' + esc(CARD_TXT) + '</span><a href="' + cardUrl(cw.id) + '">Trocar</a></div>'
       : '<div class="dp-pay-card missing">' + icon('credit-card', 15) + '<span>Para reservar no Last Minute você precisa de um cartão cadastrado. É ele que garante a vaga.</span></div>';
     var hoff = svc.hora_off ? Math.round((Number(svc.regular_price) - Number(svc.price)) * 100) / 100 : 0;
@@ -415,9 +437,11 @@
       : now <= 0
       ? '<div class="dp-pay-row"><span>Nada no cartão agora</span><b>R$ 0,00</b></div>' +
         '<div class="dp-pay-row now"><span>No lava-rápido</span><b>R$ ' + money(total, 2) + '</b></div>'
+      : pix ? '<div class="dp-pay-row now"><span>No Pix, depois do aceite<em>' + PCT_LABEL + '</em></span><b>R$ ' + money(now, 2) + '</b></div>' +
+        '<div class="dp-pay-row"><span>No lava-rápido<em>' + REST_LABEL + '</em></span><b>R$ ' + money(rest, 2) + '</b></div>'
       : '<div class="dp-pay-row now"><span>Agora, no cartão<em>' + PCT_LABEL + '</em></span><b>R$ ' + money(now, 2) + '</b></div>' +
         '<div class="dp-pay-row"><span>No lava-rápido<em>' + REST_LABEL + '</em></span><b>R$ ' + money(rest, 2) + '</b></div>';
-    return offRow + valeRow + '<div class="dp-pay">' + linhas + cardLine + '</div>';
+    return offRow + valeRow + escolha + '<div class="dp-pay">' + linhas + cardLine + '</div>';
   }
   // Lista ⇄ serviço: o miolo volta pro topo e entra com um fade curto; o foco
   // vai pro que o teclado precisa (o primeiro serviço ou o "Trocar").
@@ -451,7 +475,8 @@
     // Toque mudo em "Confirmar" era indistinguível de site travado.
     if (!it || !svc || !slot) { toast(!slot ? 'Este horário não está mais disponível. Atualize a lista.' : 'Selecione um serviço para continuar.', 'error'); return; }
     if (!SIGNED_IN) { toast('Entre na sua conta para reservar.', 'error'); setTimeout(function () { location.href = '/users/sign_in'; }, 900); return; }
-    if (!HAS_CARD) { location.href = cardUrl(it.car_wash.id); return; }
+    var pix = ehPix(it.car_wash, svc);
+    if (!HAS_CARD && !pix) { location.href = cardUrl(it.car_wash.id); return; }
     // Folha aberta há tempo (aba esquecida): o horário já passou. O servidor
     // também recusa; aqui só evita a ida e volta.
     if (new Date(slot).getTime() <= Date.now()) { fechar(); falhou('Esse horário já passou. Atualizamos as vagas: escolha de novo.'); return; }
@@ -459,6 +484,7 @@
     // O servidor só aceita o Last Minute no raio dele, então a posição vai junto.
     var pos = posicaoAtual();
     api('/disponivel', { method: 'POST', body: JSON.stringify({ car_wash_id: it.car_wash.id, service_id: svc.id, slot: slot, use_reward: !!valeDe(it.car_wash) && useReward,
+      pagamento: pix ? 'pix' : 'cartao',
       latitude: pos && pos.latitude, longitude: pos && pos.longitude }) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { r: r, d: d }; }); })
       .then(function (x) {
@@ -474,7 +500,8 @@
           var appt = { id: d.appointment_id, expires_at: d.expires_at, seconds: d.seconds || 180, car_wash: it.car_wash, service: svc, slot: slot,
             prepayment: d.prepayment != null ? d.prepayment : prepayOf(totalDe(it.car_wash, svc)),
             // Total já com o vale: o que sobra pra pagar na chegada sai dele.
-            total: d.total != null ? Number(d.total) : totalDe(it.car_wash, svc), desconto: Number(d.reward_discount) || 0 };
+            total: d.total != null ? Number(d.total) : totalDe(it.car_wash, svc), desconto: Number(d.reward_discount) || 0,
+            pix: d.metodo_pagamento === 'pix' };
           // Reservou: a folha sai sem encolher (a página vai pra espera).
           st.origem = null;
           fechar();
@@ -519,6 +546,8 @@
     if (e.target.id === 'dp-sheet-bg') { fecharPeloCliente(); return; }
     if (e.target.closest('#dp-confirm')) { confirmar(); return; }
     if (e.target.closest('#dp-sheet [data-vale]')) { useReward = !useReward; render(); return; }
+    var pg = e.target.closest('#dp-sheet [data-pag]');
+    if (pg && !st.reserving) { pagamento = pg.dataset.pag; try { localStorage.setItem('loov_lm_pagamento', pagamento); } catch (x) {} render(); return; }
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && st.target && !$('dp-sheet-bg').hidden) fecharPeloCliente(); });
 

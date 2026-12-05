@@ -45,6 +45,28 @@ class StripeService
     )
   end
 
+  # Cobrança Pix do Last Minute, criada no aceite do dono. Pix não tem
+  # captura manual: o valor sai quando o cliente paga. Vence em `expira_em`
+  # segundos (mínimo do Stripe: 60). O "copia e cola" e o QR voltam em
+  # next_action.pix_display_qr_code. Nome, e-mail e CPF (quando o cliente tem)
+  # vão nos dados de cobrança, que o Pix pede.
+  def create_pix_intent(amount_cents:, cliente:, expira_em:, metadata: {})
+    cliente.stripe_customer!
+    dados = { name: cliente.full_name.presence || cliente.email, email: cliente.email }
+    cpf = cliente.cpf.to_s.gsub(/\D/, "")
+    dados[:tax_id] = cpf if cpf.length == 11
+    Stripe::PaymentIntent.create(
+      amount:                 amount_cents,
+      currency:               "brl",
+      customer:               cliente.stripe_customer_id,
+      payment_method_types:   ["pix"],
+      payment_method_data:    { type: "pix", billing_details: dados },
+      payment_method_options: { pix: { expires_after_seconds: [expira_em.to_i, 60].max } },
+      confirm:                true,
+      metadata:               metadata
+    )
+  end
+
   def retrieve(payment_intent_id)
     Stripe::PaymentIntent.retrieve(payment_intent_id)
   end

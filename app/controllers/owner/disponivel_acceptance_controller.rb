@@ -108,7 +108,9 @@ module Owner
     # GET /owner/disponivel_acceptance/:id (JSON)
     # Detalhes de um pedido específico — para o countdown individual
     def show
-      render json: serialize(@appointment)
+      # Placar esperando o Pix: confere com o Stripe se já caiu.
+      @appointment.conferir_pix! if @appointment.awaiting_pix?
+      render json: serialize(@appointment.reload)
     end
 
     # PATCH /owner/disponivel_acceptance/:id/accept
@@ -131,11 +133,15 @@ module Owner
       stripe_service = StripeService.new
 
       if @appointment.accept!(stripe_service)
+        @appointment.reload
         render json: {
           ok:      true,
-          message: "Agendamento aceito e pagamento capturado.",
-          appointment: serialize(@appointment.reload)
+          # Pix: aceito, mas a vaga só vira reserva quando o cliente pagar.
+          message: @appointment.awaiting_pix? ? "Aceito. Esperando o Pix do cliente." : "Agendamento aceito e pagamento capturado.",
+          appointment: serialize(@appointment)
         }
+      elsif @appointment.pix?
+        render json: { error: "Não conseguimos gerar o Pix pro cliente agora. Tente aceitar de novo." }, status: :unprocessable_entity
       else
         render json: { error: "Não foi possível aceitar o agendamento." }, status: :unprocessable_entity
       end
@@ -298,7 +304,10 @@ module Owner
         # o que já ficou garantido no cartão. É o "Você recebe" do aceite.
         on_arrival:     (appointment.effective_price - appointment.prepayment_amount.to_f).clamp(0, Float::INFINITY).round(2),
         scheduled_at:   appointment.scheduled_at.strftime("%H:%M"),
-        scheduled_date: appointment.scheduled_at.strftime("%d/%m/%Y")
+        scheduled_date: appointment.scheduled_at.strftime("%d/%m/%Y"),
+        # Pix: depois do aceite, o placar espera o pagamento (status
+        # awaiting_pix, seconds_left = o que falta pro Pix vencer).
+        metodo_pagamento: appointment.metodo_pagamento
       }
     end
   end

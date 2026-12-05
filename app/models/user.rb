@@ -274,9 +274,9 @@ class User < ApplicationRecord
       # Agendamentos futuros: o horário volta pro lava-rápido. Pedido de Last
       # Minute ainda em aceite tem a reserva no cartão desfeita; o já aceito
       # segue a regra de sempre (o cliente desistiu, não há reembolso).
-      appointments.where(status: %w[confirmed pending_acceptance awaiting_payment])
+      appointments.where(status: %w[confirmed pending_acceptance awaiting_payment awaiting_pix])
                   .where("scheduled_at > ?", agora).find_each do |a|
-        if %w[pending_acceptance awaiting_payment].include?(a.status) && a.stripe_payment_intent_id.present?
+        if %w[pending_acceptance awaiting_payment awaiting_pix].include?(a.status) && a.stripe_payment_intent_id.present?
           StripeService.new.cancel(a.stripe_payment_intent_id) rescue nil
         end
         a.update_columns(status: "cancelled", cancelled_by_id: id, cancelled_by_role: role,

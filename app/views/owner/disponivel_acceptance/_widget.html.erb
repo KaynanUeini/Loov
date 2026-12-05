@@ -39,7 +39,7 @@
       <dl class="lma-rows">
         <div><dt>Carro</dt><dd id="lma-car"></dd></div>
         <div><dt>Serviço</dt><dd><span id="lma-svc">—</span> · <span id="lma-total">—</span></dd></div>
-        <div><dt>Já no cartão</dt><dd id="lma-pre">—</dd></div>
+        <div><dt id="lma-pre-t">Já no cartão</dt><dd id="lma-pre">—</dd></div>
       </dl>
       <span id="lma-when" hidden></span><span id="lma-av" hidden></span>
       <button type="button" class="lma-mute" id="lma-mute" hidden>Som bloqueado pelo navegador · clique pra ouvir</button>
@@ -312,6 +312,7 @@
     var total = Number(a.service_price) || 0, pre = Number(a.prepayment) || 0;
     $('lma-total').textContent = brl(total);
     $('lma-pre').textContent = brl(pre);
+    $('lma-pre-t').textContent = a.metodo_pagamento === 'pix' ? 'No Pix, se aceitar' : 'Já no cartão';
     $('lma-rest').textContent = brl(a.on_arrival != null ? a.on_arrival : Math.max(0, total - pre));
   }
 
@@ -376,6 +377,45 @@
     next();
   }
 
+  // Pix: aceito, mas a vaga só vira reserva quando o cliente pagar. O cartão
+  // fica escuro com o relógio do Pix no lugar do horário e confere a cada 3 s;
+  // pago → "pago.", vencido ou desistência → "não pagou.".
+  var pixT = null, pixP = null;
+  function esperarPix(ap, nome) {
+    st.done = true; stopSignals(); clearTimeout(st.tick);
+    root.classList.remove('urgent', 'is-err', 'is-no'); root.classList.add('is-ok');
+    $('lma-mute').hidden = true; $('lma-actions').hidden = true; $('lma-confirm').hidden = true;
+    var id = st.cur && st.cur.id, hora = (st.cur && st.cur.scheduled_at) || '';
+    if (id) st.closed[id] = true;
+    st.queue = st.queue.filter(function (q) { return q.id !== id; });
+    $('lma-result').hidden = false; $('lma-r-hora').hidden = false;
+    $('lma-result-t').textContent = 'esperando o Pix.';
+    $('lma-result-s').textContent = nome + ' tem 3 minutos pra pagar. A vaga das ' + hora + ' fica guardada e só entra na agenda quando o Pix cair. Se o tempo acabar, ela volta pro Last Minute.';
+    var fim = Date.now() + Math.max(0, ap.seconds_left || 180) * 1000;
+    var tick = function () {
+      var sg = Math.max(0, Math.ceil((fim - Date.now()) / 1000));
+      $('lma-r-hora').textContent = Math.floor(sg / 60) + ':' + String(sg % 60).padStart(2, '0');
+      pixT = setTimeout(tick, 1000);
+    };
+    var acabou = function (pago) {
+      clearTimeout(pixT); clearTimeout(pixP);
+      if (pago) finish('ok', 'pago.', nome + ' pagou o Pix e está a caminho. O horário entrou na agenda do dia.');
+      else finish('no', 'não pagou.', 'O Pix não foi pago. A vaga voltou pro Last Minute; nenhum carro a caminho.');
+    };
+    var confere = function () {
+      fetch('/owner/disponivel_acceptance/' + id, { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (a) {
+          if (a && a.status === 'confirmed') return acabou(true);
+          if (a && ['cancelled', 'rejected'].indexOf(a.status) !== -1) return acabou(false);
+          if (Date.now() > fim + 30000) return acabou(false);
+          pixP = setTimeout(confere, 3000);
+        })
+        .catch(function () { pixP = setTimeout(confere, 5000); });
+    };
+    clearTimeout(pixT); clearTimeout(pixP); tick(); pixP = setTimeout(confere, 3000);
+  }
+
   function finish(kind, titulo, text) {
     st.done = true; stopSignals(); clearTimeout(st.tick);
     root.classList.remove('urgent'); $('lma-mute').hidden = true;
@@ -421,7 +461,8 @@
       .then(function (x) {
         if (x.ok) {
           var nome = $('lma-name').textContent;
-          if (action === 'accept') finish('ok', 'preenchido.', nome + ' foi avisado e está a caminho. O horário saiu da vitrine e entrou na agenda do dia.');
+          if (action === 'accept' && x.d.appointment && x.d.appointment.status === 'awaiting_pix') esperarPix(x.d.appointment, nome);
+          else if (action === 'accept') finish('ok', 'preenchido.', nome + ' foi avisado e está a caminho. O horário saiu da vitrine e entrou na agenda do dia.');
           else finish('no', 'recusado.', nome + ' foi avisado e não é cobrado. O horário continua na vitrine.');
           document.dispatchEvent(new CustomEvent('loov:lm-decided', { detail: { action: action } }));
         } else {
@@ -449,8 +490,10 @@
     var nome = $('lma-name').textContent, aceitar = action === 'accept';
     $('lma-confirm-tit').textContent = (aceitar ? 'Aceitar' : 'Recusar') + ' o pedido de ' + nome + '?';
     var pre = Number(st.cur.prepayment) || 0;
+    var pix = st.cur.metodo_pagamento === 'pix';
     $('lma-confirm-txt').textContent = aceitar
-      ? (pre > 0 ? 'Os ' + brl(pre) + ' são cobrados no cartão agora. Depois, desistir só com estorno pro cliente, e a taxa do cartão não volta.'
+      ? (pix && pre > 0 ? nome + ' recebe o código Pix e tem 3 minutos pra pagar ' + brl(pre) + '. A vaga só entra na agenda quando o Pix cair.'
+        : pre > 0 ? 'Os ' + brl(pre) + ' são cobrados no cartão agora. Depois, desistir só com estorno pro cliente, e a taxa do cartão não volta.'
                  : 'O horário sai da vitrine e entra na agenda do dia. Depois disso, desistir só cancelando com o cliente.')
       : nome + ' é avisado na hora e não é cobrado. Não dá pra desfazer.';
     $('lma-c-ok').textContent = aceitar ? 'Aceitar' : 'Recusar';

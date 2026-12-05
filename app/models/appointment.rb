@@ -29,8 +29,16 @@ class Appointment < ApplicationRecord
   # awaiting_payment: reserva do site cujo banco pediu confirmação extra (3DS)
   # pros 35%. Segura a vaga enquanto o cliente confirma, mas o dono ainda não
   # vê nem é avisado — o pedido só existe pra ele depois do banco aprovar.
-  STATUSES = %w[confirmed pending_acceptance awaiting_payment attended no_show cancelled rejected].freeze
+  #
+  # Pix (metodo_pagamento "pix"): Pix não reserva valor como o cartão, então a
+  # ordem inverte. pending_acceptance → (dono aceita) awaiting_pix → confirmed
+  # quando o Pix cai, ou → cancelled se o cliente não paga em PIX_TTL. Em
+  # awaiting_pix a vaga fica guardada pro cliente (some da vitrine), mas ainda
+  # não é reserva: não entra na agenda nem no check-in.
+  STATUSES = %w[confirmed pending_acceptance awaiting_payment awaiting_pix attended no_show cancelled rejected].freeze
   PAYMENT_AUTH_TTL = 5.minutes # tempo pro cliente confirmar no banco
+  PIX_TTL          = 3.minutes # tempo pro cliente pagar o Pix depois do aceite
+  METODOS_PAGAMENTO = %w[cartao pix].freeze
 
   # ── COMISSÃO E PRÉ-PAGAMENTO ──────────────────────────────────────────────
   PREPAYMENT_PCT   = 0.35  # 35% do valor total pago no app
@@ -116,7 +124,7 @@ class Appointment < ApplicationRecord
       "appointments.status IN (?) OR " \
       "(appointments.status IN (?) AND appointments.acceptance_expires_at > ?)",
       %w[confirmed attended],
-      %w[pending_acceptance awaiting_payment],
+      %w[pending_acceptance awaiting_payment awaiting_pix],
       Time.current
     )
   }
@@ -149,6 +157,13 @@ class Appointment < ApplicationRecord
     end
 
     count = stale.update_all(status: "cancelled", updated_at: Time.current)
+
+    # Pix vencido: um a um, porque o Pix pode ter caído no último segundo (aí
+    # confirma em vez de cancelar) e o dono é avisado de que a vaga voltou.
+    where(status: "awaiting_pix").where("acceptance_expires_at < ?", Time.current).find_each do |a|
+      a.expirar_pix!
+      count += 1
+    end
 
     begin
       Rails.cache.write("appointments:expire_stale:last_run", Time.current, expires_in: 30.seconds)
@@ -240,6 +255,14 @@ class Appointment < ApplicationRecord
     status == "awaiting_payment"
   end
 
+  def awaiting_pix?
+    status == "awaiting_pix"
+  end
+
+  def pix?
+    metodo_pagamento == "pix"
+  end
+
   def confirmed?
     status == "confirmed"
   end
@@ -258,7 +281,7 @@ class Appointment < ApplicationRecord
 
   # Tempo restante para aceite (em segundos), nil se não aplicável
   def seconds_until_expiry
-    return nil unless pending_acceptance? && acceptance_expires_at.present?
+    return nil unless (pending_acceptance? || awaiting_pix?) && acceptance_expires_at.present?
     [(acceptance_expires_at - Time.current).to_i, 0].max
   end
 
@@ -281,6 +304,9 @@ class Appointment < ApplicationRecord
   def status_para_cliente
     return status unless disponivel? && acceptance_expires_at.present?
     return "expired" if pending_acceptance? && acceptance_expired?
+    # Pix aceito e não pago a tempo: não é recusa nem tempo do lava-rápido.
+    return "pix_expired" if awaiting_pix? && acceptance_expired?
+    return "pix_expired" if cancelled? && pix? && pix_codigo.present? && updated_at >= acceptance_expires_at
     return "expired" if cancelled? && updated_at >= acceptance_expires_at
     status
   end
@@ -415,6 +441,9 @@ class Appointment < ApplicationRecord
     return false if acceptance_expired?
     return false if horario_passou?
 
+    # Pix: o aceite gera o código e a vaga espera o pagamento (PIX_TTL).
+    return gerar_pix!(stripe_service || StripeService.new) if pix? && prepayment_amount.to_f >= PREPAGO_MINIMO
+
     ActiveRecord::Base.transaction do
       # Captura o PaymentIntent no Stripe (de autorizado para capturado)
       if stripe_payment_intent_id.present? && stripe_service.present?
@@ -431,6 +460,107 @@ class Appointment < ApplicationRecord
   rescue => e
     Rails.logger.error("Appointment#accept! failed: #{e.message}")
     false
+  end
+
+  # ── PIX ──────────────────────────────────────────────────────────────────
+  # Aceito: cria a cobrança Pix (vence em PIX_TTL) e guarda o "copia e cola".
+  # Se o Stripe não gerar o código, o pedido continua esperando o aceite e o
+  # dono vê o erro.
+  def gerar_pix!(stripe_service = StripeService.new)
+    intent = stripe_service.create_pix_intent(
+      amount_cents: (prepayment_amount.to_f * 100).round,
+      cliente:      user,
+      expira_em:    PIX_TTL.to_i,
+      metadata:     { appointment_id: id, kind: "last_minute_pix" }
+    )
+    qr = intent.next_action&.pix_display_qr_code
+    raise "Stripe não devolveu o código Pix (status #{intent.status})" unless qr&.data.present?
+    update!(
+      status:                   "awaiting_pix",
+      stripe_payment_intent_id: intent.id,
+      pix_codigo:               qr.data,
+      pix_qr_url:               qr.image_url_png,
+      acceptance_expires_at:    Time.current + PIX_TTL
+    )
+    begin
+      ExpireDisponivelAcceptanceJob.set(wait: PIX_TTL + 5.seconds).perform_later(id)
+    rescue => e
+      Rails.logger.warn("[Appointment##{id}] não agendou a expiração do Pix: #{e.message}")
+    end
+    true
+  rescue => e
+    Rails.logger.error("[Appointment##{id}] gerar_pix! falhou: #{e.class}: #{e.message}")
+    false
+  end
+
+  # Pix caiu: a vaga vira reserva. Idempotente (webhook e polling chamam).
+  def confirmar_pix!
+    mudou = false
+    with_lock do
+      if awaiting_pix?
+        update!(status: "confirmed", acceptance_expires_at: nil)
+        mudou = true
+      end
+    end
+    avisar_dono_pix(:pago) if mudou
+    mudou
+  end
+
+  # Tempo do Pix acabou. Se o pagamento caiu no último segundo, confirma; se
+  # não, cancela a cobrança e devolve a vaga pro Last Minute.
+  def expirar_pix!(stripe_service = StripeService.new)
+    return false unless awaiting_pix?
+    intent = (stripe_service.retrieve(stripe_payment_intent_id) rescue nil) if stripe_payment_intent_id.present?
+    return confirmar_pix! if intent&.status == "succeeded"
+    begin
+      stripe_service.cancel(stripe_payment_intent_id) if stripe_payment_intent_id.present? && intent&.status != "canceled"
+    rescue => e
+      Rails.logger.warn("[Appointment##{id}] cancelar Pix vencido: #{e.message}")
+    end
+    mudou = false
+    with_lock do
+      if awaiting_pix?
+        update!(status: "cancelled")
+        mudou = true
+      end
+    end
+    avisar_dono_pix(:vencido) if mudou
+    mudou
+  end
+
+  # Rede de segurança do webhook: quem está olhando a tela (cliente ou dono)
+  # pergunta ao Stripe, no máximo a cada 5 s por pedido, se o Pix já caiu.
+  def conferir_pix!
+    return unless awaiting_pix? && stripe_payment_intent_id.present?
+    chave = "pix:conferido:#{id}"
+    return if Rails.cache.exist?(chave)
+    Rails.cache.write(chave, true, expires_in: 5.seconds)
+    intent = StripeService.new.retrieve(stripe_payment_intent_id)
+    confirmar_pix! if intent.status == "succeeded"
+    expirar_pix! if acceptance_expired?
+  rescue => e
+    Rails.logger.warn("[Appointment##{id}] conferir_pix!: #{e.message}")
+  end
+
+  def avisar_dono_pix(como)
+    owner = car_wash&.user
+    return unless owner
+    atendentes = User.where(id: car_wash.attendant_invitations.accepted.select(:attendant_id)).to_a
+    horario = scheduled_at.in_time_zone("America/Sao_Paulo").strftime("%H:%M")
+    title, body = if como == :pago
+      ["Pix pago · #{horario}", "#{display_client} pagou o Pix e está a caminho. A vaga entrou na agenda."]
+    elsif como == :desistiu
+      ["Cliente desistiu do Pix", "A vaga das #{horario} voltou pro Last Minute. Nenhum carro a caminho."]
+    else
+      ["Cliente não pagou o Pix", "A vaga das #{horario} voltou pro Last Minute. Nenhum carro a caminho."]
+    end
+    notifier = ExpoPushNotifier.new
+    ([owner] + atendentes).uniq.reject { |u| u == user }.each do |destino|
+      notifier.notify_user(destino, title: title, body: body,
+        data: { type: "disponivel_pix", appointment_id: id, car_wash_id: car_wash_id, pago: como == :pago })
+    end
+  rescue => e
+    Rails.logger.warn("[Appointment##{id}] aviso do Pix ao dono: #{e.message}")
   end
 
   # Lava-rápido cancelou um Last Minute (ou um agendamento comum com sinal):

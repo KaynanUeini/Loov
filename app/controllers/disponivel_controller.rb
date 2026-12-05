@@ -255,7 +255,10 @@ class DisponivelController < ApplicationController
       return
     end
 
-    unless current_user.has_payment_method?
+    # Pix: nada é pago agora; o código só sai depois do aceite do dono.
+    pix = params[:pagamento].to_s == "pix"
+
+    unless pix || current_user.has_payment_method?
       render json: {
         error: "Cadastre um cartão para reservar no Last Minute. Você paga #{(Appointment::PREPAYMENT_PCT * 100).round}% agora pra garantir a vaga.",
         code:  "card_required"
@@ -310,7 +313,8 @@ class DisponivelController < ApplicationController
         scheduled_at:          slot,
         status:                "pending_acceptance",
         appointment_type:      "disponivel",
-        acceptance_expires_at: expires_at
+        acceptance_expires_at: expires_at,
+        metodo_pagamento:      pix ? "pix" : "cartao"
       )
       # Preço do Last Minute congelado na reserva: se o dono mudar depois, o
       # cliente paga o que viu. Vem do mesmo cálculo que montou a lista.
@@ -343,7 +347,7 @@ class DisponivelController < ApplicationController
       return
     end
 
-    outcome, detail = authorize_prepayment!(appointment, log_tag)
+    outcome, detail = pix ? [:ok] : authorize_prepayment!(appointment, log_tag)
     if outcome == :declined
       render json: { error: detail, code: "card_declined" }, status: :payment_required
       return
@@ -458,7 +462,7 @@ class DisponivelController < ApplicationController
       return
     end
 
-    unless %w[pending_acceptance awaiting_payment].include?(appointment.status)
+    unless %w[pending_acceptance awaiting_payment awaiting_pix].include?(appointment.status)
       render json: {
         error: "Esta reserva não pode mais ser cancelada.",
         status: appointment.status
@@ -466,8 +470,11 @@ class DisponivelController < ApplicationController
       return
     end
 
+    estava_no_pix = appointment.awaiting_pix?
     appointment.update!(status: "cancelled")
     release_prepayment(appointment)
+    # O dono já tinha aceito: avisa que a vaga voltou pro Last Minute.
+    appointment.avisar_dono_pix(:desistiu) if estava_no_pix
     render json: { ok: true, status: appointment.status }
 
   rescue ActiveRecord::RecordNotFound
@@ -484,6 +491,8 @@ class DisponivelController < ApplicationController
       render json: { error: "Acesso negado." }, status: :forbidden
       return
     end
+    # Pix esperando: pergunta ao Stripe se já caiu (o webhook pode atrasar).
+    appointment.conferir_pix! if appointment.awaiting_pix?
     render json: {
       status:        appointment.status_para_cliente,
       seconds_left:  appointment.seconds_until_expiry,
@@ -495,8 +504,9 @@ class DisponivelController < ApplicationController
       prepayment:    appointment.prepayment_amount,
       total:         appointment.effective_price,
       # "Adicionar à agenda" da tela de Agendado, depois do aceite.
-      agenda_url:    (agenda_url(appointment.signed_id(purpose: :agenda, expires_in: 60.days)) if appointment.status == "confirmed")
-    }
+      agenda_url:    (agenda_url(appointment.signed_id(purpose: :agenda, expires_in: 60.days)) if appointment.status == "confirmed"),
+      metodo_pagamento: appointment.metodo_pagamento
+    }.merge(pix_payload(appointment))
   end
 
   private
@@ -569,7 +579,22 @@ class DisponivelController < ApplicationController
       prepayment:     appointment.prepayment_amount.to_f,
       total:          appointment.effective_price,
       reward_discount: appointment.reward_discount.to_f,
-      payment_status: appointment.stripe_payment_intent_id.present? ? "authorized" : "pending"
+      payment_status: appointment.stripe_payment_intent_id.present? ? "authorized" : "pending",
+      metodo_pagamento: appointment.metodo_pagamento
+    }
+  end
+
+  # O código Pix do pedido aceito: "copia e cola", a imagem do QR e o prazo.
+  def pix_payload(appointment)
+    return {} unless appointment.awaiting_pix?
+    {
+      pix: {
+        codigo:     appointment.pix_codigo,
+        qr_url:     appointment.pix_qr_url,
+        valor:      appointment.prepayment_amount.to_f,
+        expires_at: appointment.acceptance_expires_at&.iso8601,
+        seconds:    appointment.seconds_until_expiry
+      }
     }
   end
 

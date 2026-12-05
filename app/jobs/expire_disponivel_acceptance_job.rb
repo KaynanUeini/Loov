@@ -6,6 +6,11 @@ class ExpireDisponivelAcceptanceJob < ApplicationJob
   def perform(appointment_id)
     appointment = Appointment.find_by(id: appointment_id)
     return unless appointment.present?
+    # Pix aceito e não pago no prazo: devolve a vaga (ou confirma, se caiu).
+    if appointment.awaiting_pix?
+      appointment.expirar_pix! if appointment.acceptance_expired?
+      return
+    end
     # awaiting_payment: cliente não concluiu a confirmação do banco a tempo.
     # Agendamento comum com sinal também passa por awaiting_payment.
     return unless appointment.awaiting_payment? || (appointment.pending_acceptance? && appointment.disponivel?)

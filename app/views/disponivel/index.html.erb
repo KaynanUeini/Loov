@@ -342,6 +342,40 @@
   }
   @keyframes dw-bolha { 0% { opacity: 0; transform: scale(.2); } 30% { opacity: .9; } 100% { opacity: 0; transform: scale(1.3) translateY(-6px); } }
 
+  /* Pix: o lava-rápido aceitou e a vaga espera o pagamento. O mesmo topo
+     escuro da espera, com o relógio dos 3 minutos do Pix; embaixo o valor,
+     o código, copiar (coral: é o que efetiva), o QR e os passos do banco. */
+  .dw-pix { flex: 1; display: flex; flex-direction: column; }
+  .dw-pix .dw-faixa { flex: 0 0 auto; }
+  .dw-pix .dw-meio { margin-block: clamp(10px, 2.4vh, 22px) 0; }
+  .dw-pix-txt { margin: 10px 0 0; max-width: 40ch; font-size: 13.5px; line-height: 1.45; color: var(--ash); }
+  .dw-pix-barra { height: 4px; margin-top: 16px; border-radius: 2px; background: rgba(250,250,246,.16); overflow: hidden; }
+  .dw-pix-barra b { display: block; height: 100%; background: var(--coral-500); transition: width 1s linear; }
+  .dw-pix.is-urgent .dw-pix-barra b, .dw-pix.is-urgent .dw-dot { background: var(--rose-500); }
+  .dw-pix.is-urgent .dw-frase { color: var(--rose-500); }
+  .dw-pix-corpo { display: flex; flex-direction: column; gap: 12px; padding-top: 20px; max-width: 520px; }
+  .dw-pix-val { display: flex; justify-content: space-between; align-items: baseline; }
+  .dw-pix-val span { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--graphite); }
+  .dw-pix-val b { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 28px; letter-spacing: -0.6px; color: var(--ink); }
+  .dw-pix-cod { padding: 12px 14px; border-radius: 14px; background: var(--paper); border: 1px solid var(--stone); font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--graphite); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dw-pix-copiar { display: flex; align-items: center; justify-content: center; gap: 8px; height: 56px; border: 0; border-radius: 999px; background: var(--coral-500); color: var(--cream); font-size: 16px; font-weight: 600; cursor: pointer; }
+  .dw-pix-copiar:hover { background: var(--coral-700); }
+  .dw-pix-copiar.is-ok { background: var(--ink); }
+  .dw-pix-qrbtn { display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px; border-radius: 999px; border: 1.5px solid var(--ink); background: transparent; color: var(--ink); font-size: 14.5px; font-weight: 600; cursor: pointer; }
+  .dw-pix-qrbtn:hover { background: var(--sand); }
+  .dw-pix-qr { display: flex; justify-content: center; padding: 14px; border-radius: 16px; background: #fff; border: 1px solid var(--stone); }
+  .dw-pix-qr img { width: 200px; height: 200px; display: block; }
+  .dw-pix-passos { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 13.5px; line-height: 1.4; color: var(--graphite); }
+  .dw-pix-passos li { display: flex; gap: 10px; }
+  .dw-pix-passos b { flex: 0 0 20px; height: 20px; border-radius: 50%; background: var(--sand); color: var(--ink); font-size: 11px; display: flex; align-items: center; justify-content: center; }
+  .dw-pix-esp { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 0 4px; font-size: 12.5px; color: var(--graphite); }
+  .dw-pix-esp i { width: 7px; height: 7px; border-radius: 50%; background: var(--ash); }
+  .dw-pix-desistir { align-self: center; padding: 8px 12px; border: 0; background: transparent; color: var(--rose-500); font-size: 13.5px; font-weight: 600; cursor: pointer; }
+  @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+    .dw-in:has(> .dw-pix) { max-width: 560px; }
+    .dw-pix .dw-faixa { margin: 24px 0 0; border-radius: 28px; }
+  }
+
   /* Desfecho sem reserva: o mesmo molde do placar, em creme. */
   .dw-fim { padding-top: clamp(14px, 3vh, 24px); }
   .dw-fim .dw-vivo { color: var(--graphite); }
@@ -838,7 +872,9 @@
       api('/disponivel/' + id).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
         if (d.seen_at && state.appt && !state.appt.seen_at) { state.appt.seen_at = d.seen_at; marcaVisto(); }
         if (d.status === 'confirmed') { stopPolling(); if (state.appt) state.appt.agenda_url = d.agenda_url || null; setOutcome('accepted'); }
-        else if (['rejected', 'cancelled', 'expired'].indexOf(d.status) !== -1) { stopPolling(); setOutcome(d.status); }
+        // Pix: o lava-rápido aceitou; a vaga espera o pagamento.
+        else if (d.status === 'awaiting_pix' && d.pix) mostrarPix(d.pix);
+        else if (['rejected', 'cancelled', 'expired', 'pix_expired'].indexOf(d.status) !== -1) { stopPolling(); setOutcome(d.status); }
         wait = POLL_MS;
       }).catch(function () { wait = Math.min(30000, wait * 2); }).finally(function () {
         if (pollT) pollT = setTimeout(step, wait);
@@ -850,6 +886,7 @@
   // O desfecho chega com a espera na tela: um movimento conta o que
   // aconteceu antes da tela seguinte. Sem a espera na tela, vai direto.
   function setOutcome(o) {
+    clearTimeout(pixT);
     state.outcome = o;
     avisaAba(o);
     if (state.saindo) return;
@@ -879,7 +916,8 @@
   function paraPisca() { clearInterval(piscaT); piscaT = null; }
   function avisaAba(o) {
     var a = state.appt || {}, name = (a.car_wash && a.car_wash.name) || 'lava-rápido';
-    var t = o === 'accepted' ? '✓ Aceito · ' + name + ' · Loov' : o === 'rejected' ? 'Não rolou · Loov' : o === 'expired' ? 'Não deu tempo · Loov' : TITULO;
+    var t = o === 'accepted' ? '✓ Aceito · ' + name + ' · Loov' : o === 'rejected' ? 'Não rolou · Loov' : o === 'expired' ? 'Não deu tempo · Loov'
+      : o === 'pix' ? 'Pague o Pix · ' + name + ' · Loov' : o === 'pix_expired' ? 'Vaga liberada · Loov' : TITULO;
     paraPisca();
     document.title = t;
     if (!document.hidden || o === 'cancelled') return;
@@ -1077,7 +1115,8 @@
           '<b><em>' + esc(nome) + '</em>' + (onde ? '<small>' + esc(onde) + '</small>' : '') + '</b></div>' +
         '<div class="dw-lp"><span>Serviço</span><b>' + esc(a.service.title || 'Lavagem') + dur + '</b></div>' +
         (a.desconto > 0 ? '<div class="dw-lp"><span>Vale</span><b>−R$ ' + money(a.desconto, 2) + '</b></div>' : '') +
-        '<div class="dw-lp"><span>No cartão</span><b>' + (v.held > 0 ? 'R$ ' + money(v.held, 2) : 'nada') + '</b></div>' +
+        (a.pix ? '<div class="dw-lp"><span>No Pix, se aceitar</span><b>R$ ' + money(v.held, 2) + '</b></div>'
+          : '<div class="dw-lp"><span>No cartão</span><b>' + (v.held > 0 ? 'R$ ' + money(v.held, 2) : 'nada') + '</b></div>') +
         '<div class="dw-lp"><span>No lava-rápido</span><b>R$ ' + money(v.rest, 2) + '</b></div>' +
         '<div class="dw-desl" id="dw-desl"><span class="dw-desl-r" id="dw-desl-r"></span>' +
           '<span class="dw-desl-t" id="dw-desl-t">Deslize para cancelar<em aria-hidden="true">›››</em></span>' +
@@ -1103,15 +1142,82 @@
       lastMinute: true,
       quando: dia + ', ' + fmtTime(a.slot),
       cw: a.car_wash, servico: a.service,
-      pagoCartao: pago, pagoLabel: 'Pago no cartão',
+      pagoCartao: pago, pagoLabel: a.pix ? 'Pago no Pix' : 'Pago no cartão',
       aPagar: Math.max(0, Math.round((total - pago) * 100) / 100),
       comVale: a.desconto > 0, valeTxt: a.desconto > 0 ? 'Vale aplicado: −R$ ' + money(a.desconto, 2) : null,
-      aviso: 'Se não puder ir, o valor pago no cartão não volta. Se o lava-rápido cancelar, você recebe de volta.',
+      pagoVia: a.pix ? 'Pix' : 'cartão',
+      aviso: 'Se não puder ir, o valor pago no ' + (a.pix ? 'Pix' : 'cartão') + ' não volta. Se o lava-rápido cancelar, você recebe de volta.',
       homeUrl: '/'
     });
     $('dw').scrollTop = 0;
     LoovConfirmacao.montar($('dw-in'), state.coords ? { lat: state.coords.latitude, lng: state.coords.longitude } : null);
     var b = document.querySelector('#dw-in .ok-primary'); if (b) b.focus({ preventScroll: true });
+  }
+  // ── Pix: aceito, falta pagar ───────────────────────────────────────────
+  // O lava-rápido aceitou e o servidor gerou o Pix. A vaga fica guardada por
+  // 3 minutos; o polling continua e, quando o Pix cai, vem o Agendado.
+  var pixT = null;
+  function mostrarPix(px) {
+    var a = state.appt; if (!a || state.saindo) return;
+    a.pix = true; state.pixDados = px;
+    if (state.outcome === 'pix') return; // já na tela; o relógio segue
+    state.outcome = 'pix';
+    clearTimeout(tickT); tickT = null;
+    avisaAba('pix');
+    var nome = (a.car_wash && a.car_wash.name) || 'lava-rápido';
+    $('dw').classList.remove('is-urgent');
+    $('dw-in').innerHTML = '<div class="dw-pix" id="dw-pix">' +
+      '<div class="dw-faixa">' +
+        '<div class="dw-vivo"><span><span class="dw-dot"></span><span>Aceito · falta o Pix</span></span><span>' + quandoTopo(a) + '</span></div>' +
+        '<div class="dw-meio"><span class="dw-rel" id="dw-pix-rel" role="timer" aria-label="Tempo pra pagar o Pix">' + relogio(px.seconds || 180) + '</span>' +
+          '<p class="dw-frase" id="dw-pix-frase">a vaga é sua. Falta o Pix.</p>' +
+          '<p class="dw-pix-txt">O ' + esc(nome) + ' aceitou. A vaga fica guardada até o tempo acabar.</p>' +
+          '<div class="dw-pix-barra"><b id="dw-pix-barra" style="width:100%"></b></div></div>' +
+      '</div>' +
+      '<div class="dw-pix-corpo">' +
+        '<div class="dw-pix-val"><span>Pix pra pagar</span><b>R$ ' + money(px.valor, 2) + '</b></div>' +
+        '<div class="dw-pix-cod" aria-label="Código Pix">' + esc(px.codigo) + '</div>' +
+        '<button type="button" class="dw-pix-copiar" id="dw-pix-copiar">' + icon('copy', 18) + '<span>Copiar código Pix</span></button>' +
+        (px.qr_url ? '<button type="button" class="dw-pix-qrbtn" id="dw-pix-qrbtn" aria-expanded="false">' + icon('grid', 16) + 'Mostrar QR Code</button>' +
+          '<div class="dw-pix-qr" id="dw-pix-qr" hidden><img src="' + esc(px.qr_url) + '" alt="QR Code do Pix"></div>' : '') +
+        '<ol class="dw-pix-passos">' +
+          '<li><b>1</b>Abra o app do seu banco e vá em Pix</li>' +
+          '<li><b>2</b>Escolha "Pix copia e cola" e cole o código, ou leia o QR Code</li>' +
+          '<li><b>3</b>Volte aqui: a reserva confirma sozinha</li></ol>' +
+        '<div class="dw-pix-esp"><i></i>Esperando o pagamento cair…</div>' +
+        '<button type="button" class="dw-pix-desistir" id="dw-pix-desistir">Desistir da vaga</button>' +
+      '</div></div>';
+    $('dw').scrollTop = 0;
+    var fim = new Date(px.expires_at).getTime(), total = 180000;
+    var tick = function () {
+      var resta = fim - Date.now(), seg = Math.max(0, Math.ceil(resta / 1000));
+      var r = $('dw-pix-rel'); if (!r) return;
+      r.textContent = relogio(seg);
+      var b = $('dw-pix-barra'); if (b) b.style.width = Math.max(0, Math.min(100, resta / total * 100)) + '%';
+      var box = $('dw-pix'); if (box) box.classList.toggle('is-urgent', seg <= 30);
+      if (!document.hidden) document.title = relogio(seg) + ' · Pague o Pix · Loov';
+      pixT = setTimeout(tick, seg > 0 ? 1000 : 2000);
+    };
+    clearTimeout(pixT); tick();
+    $('dw-pix-copiar').addEventListener('click', function () {
+      var btn = this, ok = function () { btn.classList.add('is-ok'); btn.querySelector('span').textContent = 'Código copiado'; setTimeout(function () { btn.classList.remove('is-ok'); btn.querySelector('span').textContent = 'Copiar código Pix'; }, 2500); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(px.codigo).then(ok).catch(function () { copiaVelha(px.codigo); ok(); });
+      else { copiaVelha(px.codigo); ok(); }
+    });
+    var qb = $('dw-pix-qrbtn');
+    if (qb) qb.addEventListener('click', function () {
+      var q = $('dw-pix-qr'), on = q.hidden; q.hidden = !on; qb.setAttribute('aria-expanded', String(on));
+      qb.lastChild.textContent = on ? 'Esconder QR Code' : 'Mostrar QR Code';
+    });
+    $('dw-pix-desistir').addEventListener('click', function () {
+      if (!confirm('Desistir da vaga? Ela volta pro Last Minute.')) return;
+      stopPolling(); clearTimeout(pixT);
+      api('/disponivel/' + a.id + '/cancel', { method: 'PATCH' }).catch(function () {}).then(function () { setOutcome('cancelled'); });
+    });
+  }
+  function copiaVelha(txt) {
+    var t = document.createElement('textarea'); t.value = txt; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;opacity:0';
+    document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (e) {} t.remove();
   }
   function renderResult() {
     var o = state.outcome, a = state.appt || {}, name = (a.car_wash && a.car_wash.name) || 'lava-rápido';
@@ -1119,16 +1225,20 @@
     var v = valores(a);
     // Cada desfecho diz quem decidiu. O tempo esgotado não diz "não
     // respondeu": soa como se o lava-rápido tivesse visto e ignorado.
-    var estado = o === 'rejected' ? 'Recusado' : o === 'expired' ? 'Tempo esgotado' : 'Cancelado';
-    var palavra = o === 'rejected' ? 'não rolou.' : o === 'expired' ? 'não deu tempo.' : 'pedido cancelado.';
+    var estado = o === 'rejected' ? 'Recusado' : o === 'expired' ? 'Tempo esgotado' : o === 'pix_expired' ? 'Pix não pago' : 'Cancelado';
+    var palavra = o === 'rejected' ? 'não rolou.' : o === 'expired' ? 'não deu tempo.' : o === 'pix_expired' ? 'vaga liberada.' : 'pedido cancelado.';
     var motivo = o === 'rejected' ? 'O ' + name + ' não pôde aceitar agora.'
       : o === 'expired' ? 'O ' + name + ' não conseguiu responder dentro dos 3 minutos.'
+      : o === 'pix_expired' ? 'O tempo do Pix acabou e a vaga voltou pro Last Minute.'
+      : a.pix && state.pixDados ? 'Você desistiu e a vaga voltou pro Last Minute.'
       : 'Você cancelou antes da resposta e o horário foi liberado.';
-    var dinheiro = v.held > 0 ? ' Os R$ ' + money(v.held, 2) + ' reservados foram liberados: nada foi cobrado.' : ' Nada foi cobrado.';
+    var dinheiro = o === 'pix_expired' ? ' Nada foi cobrado. Se o pagamento cair agora, a Loov devolve na hora, sozinha.'
+      : a.pix ? ' Nada foi cobrado.'
+      : v.held > 0 ? ' Os R$ ' + money(v.held, 2) + ' reservados foram liberados: nada foi cobrado.' : ' Nada foi cobrado.';
     $('dw-in').innerHTML = '<div class="dw-fim">' +
       '<div class="dw-vivo"><span>Last Minute</span><span' + (o === 'rejected' ? ' class="is-rec"' : '') + '>' + estado + '</span></div>' +
       '<span class="dw-rel">' + fmtTime(a.slot) + '</span>' +
-      (o !== 'cancelled' ? '<p class="dw-frase riscada">' + esc(frase(a)) + '</p>' : '') +
+      (o === 'pix_expired' ? '<p class="dw-frase riscada">a vaga é sua.</p>' : o !== 'cancelled' ? '<p class="dw-frase riscada">' + esc(frase(a)) + '</p>' : '') +
       '<p class="dw-frase">' + palavra + '</p>' +
       '<p class="dw-fim-txt">' + esc(motivo + dinheiro) + '</p>' +
       '<div class="dw-lp"><span>' + esc((a.service && a.service.title) || 'Lavagem') + '</span><b>' + fmtTime(a.slot) + ' · R$ ' + money(v.total, 2) + '</b></div>' +
@@ -1143,7 +1253,7 @@
       : '<button type="button" class="is-rosa" data-canc="perguntar">Cancelar pedido</button>';
   }
   function closeWaiting() {
-    stopPolling();
+    stopPolling(); clearTimeout(pixT);
     paraPisca(); document.title = TITULO;
     state.appt = null; state.outcome = null; state.saindo = false;
     $('dw').classList.remove('is-on', 'is-urgent');

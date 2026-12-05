@@ -297,7 +297,7 @@ class AppointmentsController < ApplicationController
     # awaiting_payment é a reserva ainda na janela do banco (3DS): não é
     # agendamento até o banco confirmar.
     all = current_user.appointments
-      .where.not(status: "awaiting_payment")
+      .where.not(status: %w[awaiting_payment awaiting_pix])
       .includes(:service, :car_wash, :review, :vale_aplicado, :nao_atendido)
       .order(scheduled_at: :desc)
 
@@ -487,7 +487,7 @@ class AppointmentsController < ApplicationController
 
     dia = start_time.in_time_zone("America/Sao_Paulo").to_date
     mesmo_dia = current_user.appointments
-      .where(car_wash_id: @car_wash.id, status: %w[confirmed awaiting_payment pending_acceptance])
+      .where(car_wash_id: @car_wash.id, status: %w[confirmed awaiting_payment awaiting_pix pending_acceptance])
       .where(scheduled_at: dia.in_time_zone("America/Sao_Paulo").all_day)
     if mesmo_dia.count >= User::LIMITE_MESMO_DIA
       return { code: "same_day",

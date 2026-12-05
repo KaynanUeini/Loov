@@ -9,7 +9,7 @@
     quando, cw, servico ({ title, duration })
     cancelaAte    "17:00": até quando cancelar sem custo (agendamento comum)
     lastMinute    selo da aba ao lado de QUANDO
-    pagoCartao    o que já saiu do cartão (sinal ou os 35%); pagoLabel
+    pagoCartao    o que já saiu do cartão (sinal ou os 35%); pagoLabel; pagoVia ('Pix' ou 'cartão')
     aPagar        o que falta pagar no lava-rápido; comVale; valeTxt
     aviso         regra que o cliente precisa levar
     homeUrl
@@ -213,9 +213,10 @@
     var cw = o.cw, c = coords(cw);
     var rua = cw.logradouro ? cw.logradouro + (cw.numero ? ', ' + cw.numero : '') : (cw.address || '');
     var sub = [cw.bairro, cw.cidade].filter(Boolean).join(' · ') + (cw.distance_km != null ? ' · a ' + Number(cw.distance_km).toFixed(1).replace('.', ',') + ' km de você' : '');
+    var via = o.pagoVia || 'cartão';
     var pagar = o.aPagar > 0
-      ? '<b>Pague R$ ' + money(o.aPagar, 2) + ' lá:</b> dinheiro, PIX ou cartão.' + (o.pagoCartao ? ' Os R$ ' + money(o.pagoCartao, 2) + ' do cartão já foram pagos.' : '')
-      : '<b>Nada a pagar no lava-rápido.</b>' + (o.pagoCartao ? ' Os R$ ' + money(o.pagoCartao, 2) + ' já foram pagos no cartão.' : '');
+      ? '<b>Pague R$ ' + money(o.aPagar, 2) + ' lá:</b> dinheiro, PIX ou cartão.' + (o.pagoCartao ? ' Os R$ ' + money(o.pagoCartao, 2) + ' ' + (via === 'Pix' ? 'do Pix' : 'do cartão') + ' já foram pagos.' : '')
+      : '<b>Nada a pagar no lava-rápido.</b>' + (o.pagoCartao ? ' Os R$ ' + money(o.pagoCartao, 2) + ' já foram pagos no ' + via + '.' : '');
     var cancelar = o.lastMinute
       ? (o.aviso ? esc(o.aviso).replace(/^([^.]*\.)/, '<b>$1</b>') : '')
       : o.cancelaAte ? '<b>Cancelamento grátis até ' + esc(o.cancelaAte) + '</b> (2 h antes). Falta sem cancelar conta contra você.' : '';
