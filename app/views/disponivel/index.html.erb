@@ -365,6 +365,7 @@
   .dw-pix-qrbtn:hover { background: var(--sand); }
   .dw-pix-qr { display: flex; justify-content: center; padding: 14px; border-radius: 16px; background: #fff; border: 1px solid var(--stone); }
   .dw-pix-qr img { width: 200px; height: 200px; display: block; }
+  .dw-pix-qr[hidden] { display: none; }
   .dw-pix-passos { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 13.5px; line-height: 1.4; color: var(--graphite); }
   .dw-pix-passos li { display: flex; gap: 10px; }
   .dw-pix-passos b { flex: 0 0 20px; height: 20px; border-radius: 50%; background: var(--sand); color: var(--ink); font-size: 11px; display: flex; align-items: center; justify-content: center; }
@@ -380,9 +381,36 @@
     .dw-pix .dw-pix-desistir { display: block; }
   }
   .dw-pix-desistir { align-self: center; padding: 8px 12px; border: 0; background: transparent; color: var(--rose-500); font-size: 13.5px; font-weight: 600; cursor: pointer; }
+  .dw-pix-passos-dk, .dw-pix-qrdk { display: none; }
+  /* Computador com mouse: o mesmo molde da espera. Faixa escura de ponta a
+     ponta com o relógio à esquerda e a frase, o texto e os passos à
+     direita, o QR à vista; embaixo uma linha clara com o valor, o código e
+     os botões (copiar, simular no teste, desistir). */
   @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
-    .dw-in:has(> .dw-pix) { max-width: 560px; }
-    .dw-pix .dw-faixa { margin: 24px 0 0; border-radius: 28px; }
+    .dw-in:has(> .dw-pix) { max-width: none; padding: 0; }
+    .dw-in > .dw-pix { flex: 1; }
+    .dw-pix .dw-faixa { flex: 1; position: relative; margin: 0; border-radius: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr auto; column-gap: 40px;
+      padding: clamp(18px, 4vh, 34px) max(32px, calc((100% - 1120px) / 2)) clamp(16px, 3.4vh, 28px); }
+    .dw-pix .dw-vivo { grid-column: 1 / -1; }
+    .dw-pix .dw-meio { grid-column: 1; align-self: end; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: clamp(32px, 5vw, 72px); align-items: end; margin: 0; padding-top: 18px; }
+    .dw-pix .dw-meio > * { grid-column: 2; }
+    .dw-pix .dw-meio > .dw-rel { grid-column: 1; grid-row: 1 / span 4; align-self: end; margin-left: 0; font-size: clamp(120px, min(16vw, 30vh), 240px); }
+    .dw-pix .dw-frase { font-size: clamp(30px, min(3.6vw, 6.4vh), 52px); }
+    .dw-pix-txt { font-size: 15px; line-height: 1.55; }
+    .dw-pix-passos-dk { display: grid; gap: 6px; margin: 14px 0 0; padding: 0 0 0 18px; color: var(--ash); font-size: 14.5px; line-height: 1.45; }
+    .dw-pix-passos-dk li::marker { color: var(--cream); font-weight: 600; }
+    .dw-pix-qrdk { grid-column: 2; grid-row: 2; align-self: end; display: block; padding: 12px; border-radius: 18px; background: #fff; }
+    .dw-pix-qrdk img { display: block; width: clamp(150px, 22vh, 200px); height: clamp(150px, 22vh, 200px); }
+    .dw-pix .dw-pix-barra { grid-column: 1 / -1; margin-top: clamp(16px, 3vh, 28px); }
+    .dw-pix-corpo { flex-direction: row; align-items: center; gap: 22px; width: min(1120px, 100% - 64px); max-width: none; margin: 0 auto; padding: clamp(14px, 3vh, 24px) 0; }
+    .dw-pix-val { flex-direction: column; align-items: flex-start; gap: 6px; flex-shrink: 0; padding-right: 22px; border-right: 1.5px solid var(--ink); }
+    .dw-pix-val b { font-size: 24px; }
+    .dw-pix-cod { flex: 1; min-width: 0; }
+    .dw-pix-copiar { flex-shrink: 0; height: 48px; padding: 0 24px; }
+    .dw-pix-teste { flex-shrink: 0; height: 46px; padding: 0 18px; }
+    .dw-pix-qrbtn, .dw-pix-qr, .dw-pix-passos, .dw-pix-esp { display: none !important; }
+    .dw-pix .dw-desl { display: none; }
+    .dw-pix .dw-pix-desistir { display: block; flex-shrink: 0; height: 46px; padding: 0 22px; border: 1.5px solid var(--rose-500); border-radius: 999px; color: var(--rose-500); font-size: 15px; }
   }
 
   /* Desfecho sem reserva: o mesmo molde do placar, em creme. */
@@ -1181,7 +1209,12 @@
         '<div class="dw-meio"><span class="dw-rel" id="dw-pix-rel" role="timer" aria-label="Tempo pra pagar o Pix">' + relogio(px.seconds || 180) + '</span>' +
           '<p class="dw-frase" id="dw-pix-frase">a vaga é sua. Falta o Pix.</p>' +
           '<p class="dw-pix-txt">O ' + esc(nome) + ' aceitou. A vaga fica guardada até o tempo acabar.</p>' +
-          '<div class="dw-pix-barra"><b id="dw-pix-barra" style="width:100%"></b></div></div>' +
+          // Computador: os passos ficam no escuro, ao lado do relógio.
+          '<ol class="dw-pix-passos-dk"><li>Abra o app do seu banco e vá em Pix</li><li>Leia o QR Code com o celular, ou use "Pix copia e cola"</li><li>Volte aqui: a reserva confirma sozinha</li></ol></div>' +
+        // Computador: o QR já à vista, porque quem está no computador paga
+        // lendo com o celular.
+        (px.qr_url ? '<div class="dw-pix-qrdk"><img src="' + esc(px.qr_url) + '" alt="QR Code do Pix"></div>' : '') +
+        '<div class="dw-pix-barra"><b id="dw-pix-barra" style="width:100%"></b></div>' +
       '</div>' +
       '<div class="dw-pix-corpo">' +
         '<div class="dw-pix-val"><span>Pix pra pagar</span><b>R$ ' + money(px.valor, 2) + '</b></div>' +
