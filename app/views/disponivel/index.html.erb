@@ -373,6 +373,12 @@
   /* Só com a chave de teste do Stripe: paga o Pix de mentira. */
   .dw-pix-teste { height: 44px; border-radius: 999px; border: 1.5px dashed var(--graphite); background: transparent; color: var(--ink); font-size: 13.5px; font-weight: 600; cursor: pointer; }
   .dw-pix-teste:hover { border-color: var(--ink); }
+  .dw-pix .dw-desl { margin-top: 6px; }
+  .dw-pix-desistir { display: none; }
+  @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+    .dw-pix .dw-desl { display: none; }
+    .dw-pix .dw-pix-desistir { display: block; }
+  }
   .dw-pix-desistir { align-self: center; padding: 8px 12px; border: 0; background: transparent; color: var(--rose-500); font-size: 13.5px; font-weight: 600; cursor: pointer; }
   @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
     .dw-in:has(> .dw-pix) { max-width: 560px; }
@@ -1189,6 +1195,11 @@
           '<li><b>3</b>Volte aqui: a reserva confirma sozinha</li></ol>' +
         (px.teste ? '<button type="button" class="dw-pix-teste" id="dw-pix-teste">Simular pagamento (teste)</button>' : '') +
         '<div class="dw-pix-esp"><i></i>Esperando o pagamento cair…</div>' +
+        // Desistir: no celular o mesmo deslizar do cancelar o pedido; com
+        // mouse, um botão (como o cancelar da espera no computador).
+        '<div class="dw-desl" id="dw-desl"><span class="dw-desl-r" id="dw-desl-r"></span>' +
+          '<span class="dw-desl-t" id="dw-desl-t">Deslize para desistir<em aria-hidden="true">›››</em></span>' +
+          '<button type="button" class="dw-bola" id="dw-bola" aria-label="Desistir da vaga. Deslize até o fim, ou aperte Enter">' + icon('x', 20, { 'stroke-width': 2.6 }) + '</button></div>' +
         '<button type="button" class="dw-pix-desistir" id="dw-pix-desistir">Desistir da vaga</button>' +
       '</div></div>';
     $('dw').scrollTop = 0;
@@ -1220,10 +1231,15 @@
         .then(function (x) { tb.textContent = x.ok ? 'Pagamento simulado · confirmando…' : (x.d.error || 'Não deu pra simular'); if (!x.ok) tb.disabled = false; })
         .catch(function () { tb.disabled = false; tb.textContent = 'Simular pagamento (teste)'; });
     });
-    $('dw-pix-desistir').addEventListener('click', function () {
-      if (!confirm('Desistir da vaga? Ela volta pro Last Minute.')) return;
+    var desistiu = false;
+    var desistir = function () {
+      if (desistiu) return; desistiu = true;
       stopPolling(); clearTimeout(pixT);
       api('/disponivel/' + a.id + '/cancel', { method: 'PATCH' }).catch(function () {}).then(function () { setOutcome('cancelled'); });
+    };
+    bindSlide(desistir);
+    $('dw-pix-desistir').addEventListener('click', function () {
+      if (confirm('Desistir da vaga? Ela volta pro Last Minute.')) desistir();
     });
   }
   function copiaVelha(txt) {
@@ -1274,7 +1290,8 @@
   // Deslizar pra cancelar: arrastar a bolinha até 90% da trilha cancela;
   // soltar antes volta com mola. Teclado e leitor de tela cancelam direto,
   // porque não arrastam.
-  function bindSlide() {
+  // fimDoGesto: o que o deslizar faz no fim (padrão: cancelar o pedido).
+  function bindSlide(fimDoGesto) {
     var trilha = $('dw-desl'), bola = $('dw-bola'), rastro = $('dw-desl-r'), txt = $('dw-desl-t');
     var x0 = null, dx = 0, foi = false;
     var maxX = function () { return trilha.clientWidth - bola.offsetWidth - 8; };
@@ -1284,7 +1301,7 @@
       rastro.style.width = (dx + 52) + 'px';
       txt.style.opacity = String(Math.max(0, 1 - dx / (maxX() * .6)));
     };
-    var cancela = function () { if (foi) return; foi = true; giveUp(); };
+    var cancela = function () { if (foi) return; foi = true; (fimDoGesto || giveUp)(); };
     bola.addEventListener('pointerdown', function (e) { x0 = e.clientX - dx; trilha.classList.remove('volta'); try { bola.setPointerCapture(e.pointerId); } catch (_) {} });
     bola.addEventListener('pointermove', function (e) { if (x0 !== null) poe(e.clientX - x0); });
     var solta = function () {
