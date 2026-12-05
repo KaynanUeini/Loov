@@ -50,9 +50,11 @@ class StripeService
   # segundos (mínimo do Stripe: 60). O "copia e cola" e o QR voltam em
   # next_action.pix_display_qr_code. Nome, e-mail e CPF (quando o cliente tem)
   # vão nos dados de cobrança, que o Pix pede.
-  def create_pix_intent(amount_cents:, cliente:, expira_em:, metadata: {})
+  # email_teste: no modo de teste do Stripe, o e-mail de cobrança escolhe o
+  # cenário (ex.: "succeed_immediately@…" paga em segundos).
+  def create_pix_intent(amount_cents:, cliente:, expira_em:, metadata: {}, email_teste: nil)
     cliente.stripe_customer!
-    dados = { name: cliente.full_name.presence || cliente.email, email: cliente.email }
+    dados = { name: cliente.full_name.presence || cliente.email, email: email_teste || cliente.email }
     cpf = cliente.cpf.to_s.gsub(/\D/, "")
     dados[:tax_id] = cpf if cpf.length == 11
     Stripe::PaymentIntent.create(
@@ -65,6 +67,11 @@ class StripeService
       confirm:                true,
       metadata:               metadata
     )
+  end
+
+  # Chave de teste do Stripe: nada é cobrado de verdade.
+  def self.teste?
+    Stripe.api_key.to_s.start_with?("sk_test")
   end
 
   def retrieve(payment_intent_id)

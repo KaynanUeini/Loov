@@ -528,6 +528,27 @@ class Appointment < ApplicationRecord
     mudou
   end
 
+  # Só no modo de teste do Stripe: troca o Pix por um que o próprio Stripe
+  # paga em segundos ("succeed_immediately"). A confirmação chega pelo mesmo
+  # caminho do Pix real (webhook ou conferir_pix!).
+  def simular_pix_pago!(stripe_service = StripeService.new)
+    return false unless awaiting_pix? && StripeService.teste?
+    stripe_service.cancel(stripe_payment_intent_id) rescue nil
+    intent = stripe_service.create_pix_intent(
+      amount_cents: (prepayment_amount.to_f * 100).round,
+      cliente:      user,
+      expira_em:    [seconds_until_expiry.to_i, 60].max,
+      metadata:     { appointment_id: id, kind: "last_minute_pix", simulado: true },
+      email_teste:  "succeed_immediately@loov.app"
+    )
+    update_columns(stripe_payment_intent_id: intent.id, updated_at: Time.current)
+    Rails.cache.delete("pix:conferido:#{id}")
+    true
+  rescue => e
+    Rails.logger.error("[Appointment##{id}] simular_pix_pago! falhou: #{e.class}: #{e.message}")
+    false
+  end
+
   # Rede de segurança do webhook: quem está olhando a tela (cliente ou dono)
   # pergunta ao Stripe, no máximo a cada 5 s por pedido, se o Pix já caiu.
   def conferir_pix!

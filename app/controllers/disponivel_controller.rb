@@ -450,6 +450,20 @@ class DisponivelController < ApplicationController
     redirect_to root_path, alert: "Acesso negado." unless @appointment.user == current_user
   end
 
+  # POST /disponivel/:id/simular_pix — só com a chave de teste do Stripe.
+  def simular_pix
+    appointment = Appointment.find(params[:id])
+    return render(json: { error: "Acesso negado." }, status: :forbidden) unless appointment.user_id == current_user.id
+    return render(json: { error: "Só no modo de teste." }, status: :forbidden) unless StripeService.teste?
+    if appointment.simular_pix_pago!
+      render json: { ok: true }
+    else
+      render json: { error: "Não deu pra simular o pagamento agora." }, status: :unprocessable_entity
+    end
+  rescue ActiveRecord::RecordNotFound
+    render json: { error: "Reserva não encontrada." }, status: :not_found
+  end
+
   # PATCH /disponivel/:id/cancel
   # Cliente desiste da reserva antes do dono aceitar. Só permite enquanto o
   # status ainda é pending_acceptance — depois disso (confirmed/cancelled/
@@ -593,7 +607,9 @@ class DisponivelController < ApplicationController
         qr_url:     appointment.pix_qr_url,
         valor:      appointment.prepayment_amount.to_f,
         expires_at: appointment.acceptance_expires_at&.iso8601,
-        seconds:    appointment.seconds_until_expiry
+        seconds:    appointment.seconds_until_expiry,
+        # Chave de teste: a tela mostra "Simular pagamento (teste)".
+        teste:      StripeService.teste?
       }
     }
   end

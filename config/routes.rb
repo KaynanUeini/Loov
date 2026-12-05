@@ -48,6 +48,7 @@ Rails.application.routes.draw do
       get   :confirmacao
       patch :cancel
       post  :authorized
+      post  :simular_pix
     end
     collection { get :checkout }
   end

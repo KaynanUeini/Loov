@@ -370,6 +370,9 @@
   .dw-pix-passos b { flex: 0 0 20px; height: 20px; border-radius: 50%; background: var(--sand); color: var(--ink); font-size: 11px; display: flex; align-items: center; justify-content: center; }
   .dw-pix-esp { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 0 4px; font-size: 12.5px; color: var(--graphite); }
   .dw-pix-esp i { width: 7px; height: 7px; border-radius: 50%; background: var(--ash); }
+  /* Só com a chave de teste do Stripe: paga o Pix de mentira. */
+  .dw-pix-teste { height: 44px; border-radius: 999px; border: 1.5px dashed var(--graphite); background: transparent; color: var(--ink); font-size: 13.5px; font-weight: 600; cursor: pointer; }
+  .dw-pix-teste:hover { border-color: var(--ink); }
   .dw-pix-desistir { align-self: center; padding: 8px 12px; border: 0; background: transparent; color: var(--rose-500); font-size: 13.5px; font-weight: 600; cursor: pointer; }
   @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
     .dw-in:has(> .dw-pix) { max-width: 560px; }
@@ -1184,6 +1187,7 @@
           '<li><b>1</b>Abra o app do seu banco e vá em Pix</li>' +
           '<li><b>2</b>Escolha "Pix copia e cola" e cole o código, ou leia o QR Code</li>' +
           '<li><b>3</b>Volte aqui: a reserva confirma sozinha</li></ol>' +
+        (px.teste ? '<button type="button" class="dw-pix-teste" id="dw-pix-teste">Simular pagamento (teste)</button>' : '') +
         '<div class="dw-pix-esp"><i></i>Esperando o pagamento cair…</div>' +
         '<button type="button" class="dw-pix-desistir" id="dw-pix-desistir">Desistir da vaga</button>' +
       '</div></div>';
@@ -1208,6 +1212,13 @@
     if (qb) qb.addEventListener('click', function () {
       var q = $('dw-pix-qr'), on = q.hidden; q.hidden = !on; qb.setAttribute('aria-expanded', String(on));
       qb.lastChild.textContent = on ? 'Esconder QR Code' : 'Mostrar QR Code';
+    });
+    var tb = $('dw-pix-teste');
+    if (tb) tb.addEventListener('click', function () {
+      tb.disabled = true; tb.textContent = 'Simulando…';
+      api('/disponivel/' + a.id + '/simular_pix', { method: 'POST' }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; }); })
+        .then(function (x) { tb.textContent = x.ok ? 'Pagamento simulado · confirmando…' : (x.d.error || 'Não deu pra simular'); if (!x.ok) tb.disabled = false; })
+        .catch(function () { tb.disabled = false; tb.textContent = 'Simular pagamento (teste)'; });
     });
     $('dw-pix-desistir').addEventListener('click', function () {
       if (!confirm('Desistir da vaga? Ela volta pro Last Minute.')) return;
