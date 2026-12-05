@@ -471,7 +471,11 @@ class Appointment < ApplicationRecord
       amount_cents: (prepayment_amount.to_f * 100).round,
       cliente:      user,
       expira_em:    PIX_TTL.to_i,
-      metadata:     { appointment_id: id, kind: "last_minute_pix" }
+      metadata:     { appointment_id: id, kind: "last_minute_pix" },
+      # Modo de teste: com um e-mail comum o Stripe "paga" sozinho em ~3 min e
+      # ignora o vencimento. fill_never nunca paga e vence no prazo, como um
+      # Pix real não pago; pagar fica no "Simular pagamento (teste)".
+      email_teste:  (StripeService.teste? ? "fill_never@loov.app" : nil)
     )
     qr = intent.next_action&.pix_display_qr_code
     raise "Stripe não devolveu o código Pix (status #{intent.status})" unless qr&.data.present?
