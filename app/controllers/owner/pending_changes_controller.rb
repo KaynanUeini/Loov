@@ -190,14 +190,25 @@ module Owner
     end
 
     def serialize(pc)
+      payload, descricao = pc.payload_data, pc.description
+      # Pedido do Gerenciar gravado antes de guardar só o que mudou (sem
+      # "resumo"): enquanto ele espera, o lava-rápido ainda está como antes,
+      # então dá pra recalcular o que mudou, e a posição de antes do pino.
+      if pc.change_type == "manage_car_wash" && pc.pending? && !payload.key?("resumo") && payload["car_wash_params"].present?
+        pedido = PendingChange.para_car_wash(pc.car_wash, payload["car_wash_params"])
+        if pedido
+          payload   = pedido[:payload].deep_stringify_keys
+          descricao = pedido[:description]
+        end
+      end
       {
         id:          pc.id,
         change_type: pc.change_type,
-        description: pc.description,
+        description: descricao,
         attendant:   pc.attendant.display_name,
         created_at:  pc.created_at.strftime("%d/%m %H:%M"),
         status:      pc.status,
-        payload:     pc.payload_data
+        payload:     payload
       }
     end
   end
