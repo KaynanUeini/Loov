@@ -382,13 +382,23 @@ class CarWashesController < ApplicationController
     update_params = car_wash_params
 
     if current_user.attendant?
+      # Só o que mudou vai pro dono aprovar (PendingChange.para_car_wash).
+      pedido = PendingChange.para_car_wash(@car_wash, update_params)
+      unless pedido
+        message = "Nada mudou: não há o que enviar pro dono."
+        respond_to do |format|
+          format.html { redirect_to manage_car_wash_path(@car_wash), notice: message }
+          format.json { render json: { ok: false, error: message }, status: :unprocessable_entity }
+        end
+        return
+      end
       PendingChange.create!(
         car_wash:    @car_wash,
         attendant:   current_user,
         change_type: "manage_car_wash",
         status:      "pending",
-        description: "Alterações no gerenciamento do lava-rápido",
-        payload:     { car_wash_params: update_params.to_h }.to_json
+        description: pedido[:description],
+        payload:     pedido[:payload].to_json
         )
 
       message = "Alterações enviadas para aprovação do proprietário."

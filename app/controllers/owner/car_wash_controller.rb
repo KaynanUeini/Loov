@@ -90,15 +90,20 @@ module Owner
         services_attributes:        [:id, :title, :category, :description, :price, :duration, :last_minute_pct, :_destroy]
       )
 
-      attendant_change = current_user.attendant?
-
-      # Captura snapshot ANTES do update pra calcular diff preciso depois.
-      before_snapshot = attendant_change ? car_wash_snapshot(@car_wash) : nil
+      # Atendente: vai pra aprovação do dono, como no site. Antes o app
+      # salvava direto (e só avisava o dono depois), apesar do botão dizer
+      # "Enviar para aprovação". Só o que mudou vai no pedido.
+      if current_user.attendant?
+        pedido = PendingChange.para_car_wash(@car_wash, update_params)
+        return render(json: { ok: false, error: "Nada mudou: não há o que enviar pro dono." }, status: :unprocessable_entity) unless pedido
+        PendingChange.create!(
+          car_wash: @car_wash, attendant: current_user, change_type: "manage_car_wash", status: "pending",
+          description: pedido[:description], payload: pedido[:payload].to_json
+        )
+        return render json: { ok: true, pending: true, message: "Alterações enviadas para aprovação do dono." }
+      end
 
       if @car_wash.update(update_params)
-        if attendant_change
-          notify_owner_of_attendant_change!(@car_wash, current_user, before_snapshot)
-        end
         render json: { ok: true }
       else
         render json: { error: @car_wash.errors.full_messages.join(', ') }, status: :unprocessable_entity

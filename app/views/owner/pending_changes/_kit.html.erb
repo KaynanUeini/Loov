@@ -49,6 +49,18 @@
   .apv[data-ask] .apv-confirm { display: block; }
   .apv-spin { width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid rgba(250,250,246,.35); border-top-color: var(--cream); animation: apvspin .8s linear infinite; }
   @keyframes apvspin { to { transform: rotate(360deg); } }
+  /* O pino mudou de lugar: o mapa com a posição nova (coral) e a de antes
+     (apagada), em vez de latitude e longitude em número. */
+  .apv-mapa { position: relative; z-index: 0; isolation: isolate; height: 190px; border-top: 1px solid var(--stone); background: var(--sand); }
+  .apv-mapa .leaflet-tile-pane { filter: grayscale(1) sepia(.18) contrast(.92) brightness(1.03); }
+  .apv-mapa .leaflet-control-attribution { font-size: 9px; }
+  .apv-pino { width: 26px; height: 26px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--coral-500, #dd7852); border: 3px solid #fff; box-shadow: 0 3px 8px rgba(0,0,0,.3); }
+  .apv-pino.is-antes { background: var(--ash, #ada699); opacity: .85; }
+  .apv-mapa-leg { display: flex; gap: 14px; padding: 8px 12px; border-top: 1px solid var(--stone); font-size: 11.5px; color: var(--graphite); }
+  .apv-mapa-leg i { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 50%; background: var(--coral-500, #dd7852); vertical-align: -1px; }
+  .apv-mapa-leg i.is-antes { background: var(--ash, #ada699); }
+  .apv-linha { padding: 8px 12px; border-top: 1px solid var(--stone); font-size: 12.5px; color: var(--ink); }
+  .apv-sec + .apv-linha { border-top: 0; }
   /* Versão da coluna do dashboard: mais justa, sem o resumo longo. */
   .apv.is-compact { padding: 14px; border-radius: 16px; }
   .apv.is-compact .apv-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -99,15 +111,24 @@
       if (Array.isArray(d.deleted) && d.deleted.length) html += '<div class="apv-sec">Removidas</div>' + d.deleted.map(function (id) { return row('Linha #' + id, 'removida'); }).join('');
       if (!d.added && !d.updated && Array.isArray(p.custom_lines) && p.custom_lines.length) html += '<div class="apv-sec">Linhas customizadas</div>' + p.custom_lines.map(line).join('');
     } else if (pc.change_type === 'manage_car_wash') {
-      var cw = p.car_wash_params || {};
-      Object.keys(cw).forEach(function (k) {
-        if (k === 'operating_hours_attributes' || k === 'services_attributes') return;
-        html += row(LABELS[k] || k, val(k, cw[k]));
-      });
+      var cw = p.car_wash_params || {}, rs = p.resumo || {};
+      // O pino mudou: o mapa, não os números.
+      if (cw.latitude != null && cw.longitude != null) {
+        var a = p.antes || {};
+        html += '<div class="apv-sec">Posição no mapa</div>' +
+          '<div class="apv-mapa" data-lat="' + esc(cw.latitude) + '" data-lng="' + esc(cw.longitude) + '"' +
+            (a.latitude != null ? ' data-alat="' + esc(a.latitude) + '" data-alng="' + esc(a.longitude) + '"' : '') + '></div>' +
+          '<div class="apv-mapa-leg"><span><i></i>Novo lugar do pino</span>' + (a.latitude != null ? '<span><i class="is-antes"></i>Onde estava</span>' : '') + '</div>';
+      }
+      var outros = Object.keys(cw).filter(function (k) { return ['latitude', 'longitude', 'operating_hours_attributes', 'services_attributes'].indexOf(k) === -1; });
+      if (outros.length) html += '<div class="apv-sec">Dados</div>' + outros.map(function (k) { return row(LABELS[k] || k, val(k, cw[k])); }).join('');
+      var linhas = function (t, l) { return '<div class="apv-sec">' + t + '</div>' + l.map(function (x) { return '<div class="apv-linha">' + esc(x) + '</div>'; }).join(''); };
       var n1 = Object.keys(cw.operating_hours_attributes || {}).length;
       var n2 = Object.keys(cw.services_attributes || {}).length;
-      if (n1) html += row('Horários', n1 + (n1 > 1 ? ' alterações' : ' alteração'));
-      if (n2) html += row('Serviços', n2 + (n2 > 1 ? ' alterações' : ' alteração'));
+      if (rs.horarios && rs.horarios.length) html += linhas('Horários', rs.horarios);
+      else if (n1) html += row('Horários', n1 + (n1 > 1 ? ' alterações' : ' alteração'));
+      if (rs.servicos && rs.servicos.length) html += linhas('Serviços', rs.servicos);
+      else if (n2) html += row('Serviços', n2 + (n2 > 1 ? ' alterações' : ' alteração'));
     }
     return html || '<div class="apv-row"><span>Sem detalhes disponíveis.</span><span></span></div>';
   }
@@ -133,6 +154,37 @@
     '</article>';
   }
 
+  // Mapa do pino: monta quando o "Ver o que muda" abre (o Leaflet não mede
+  // um mapa escondido). Carrega o Leaflet na hora se a página não tem.
+  function comLeaflet(fn) {
+    if (window.L) return fn();
+    if (!document.querySelector('link[href*="leaflet.css"]')) {
+      var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/vendor/leaflet-1.9.4/leaflet.css'; document.head.appendChild(l);
+    }
+    var sc = document.createElement('script'); sc.src = '/vendor/leaflet-1.9.4/leaflet.js'; sc.onload = fn; document.head.appendChild(sc);
+  }
+  function mapas(el) {
+    var alvos = el.querySelectorAll('.apv-mapa:not([data-ok])'); if (!alvos.length) return;
+    comLeaflet(function () {
+      Array.prototype.forEach.call(alvos, function (m) {
+        m.dataset.ok = '1';
+        var nova = [Number(m.dataset.lat), Number(m.dataset.lng)];
+        var map = L.map(m, { zoomControl: false, attributionControl: true, scrollWheelZoom: false, dragging: true });
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
+        var pino = function (c) { return L.divIcon({ className: '', html: '<div class="apv-pino' + c + '"></div>', iconSize: [26, 26], iconAnchor: [3, 23] }); };
+        var pts = [nova];
+        if (m.dataset.alat) {
+          var antes = [Number(m.dataset.alat), Number(m.dataset.alng)];
+          L.marker(antes, { icon: pino(' is-antes'), interactive: false }).addTo(map);
+          pts.push(antes);
+        }
+        L.marker(nova, { icon: pino(''), interactive: false }).addTo(map);
+        if (pts.length > 1 && (pts[0][0] !== pts[1][0] || pts[0][1] !== pts[1][1])) map.fitBounds(pts, { padding: [36, 36], maxZoom: 18 });
+        else map.setView(nova, 17);
+      });
+    });
+  }
+
   function load() {
     return fetch('/owner/pending_changes', { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
       .then(function (r) { return r.ok ? r.json() : []; })
@@ -151,6 +203,7 @@
       if (act === 'more') {
         var d = c.querySelector('.apv-diff'), open = d.hidden;
         d.hidden = !open; b.setAttribute('aria-expanded', open);
+        if (open) mapas(d);
         b.innerHTML = (open ? 'Ocultar o que muda' : 'Ver o que muda') + fi(open ? 'chevron-up' : 'chevron-down', 14);
       } else if (act === 'ask-approve' || act === 'ask-reject') {
         var ok = act === 'ask-approve', who = (pc && pc.attendant) || 'o atendente';

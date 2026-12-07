@@ -61,8 +61,8 @@ module Owner
           change.car_wash.update!(car_wash_params.except("operating_hours_attributes", "services_attributes"))
 
           if car_wash_params["operating_hours_attributes"].present?
-            car_wash_params["operating_hours_attributes"].each_value do |attrs|
-              if attrs["_destroy"] == "1"
+            (car_wash_params["operating_hours_attributes"].is_a?(Hash) ? car_wash_params["operating_hours_attributes"].values : car_wash_params["operating_hours_attributes"]).each do |attrs|
+              if PendingChange.destruir?(attrs)
                 change.car_wash.operating_hours.find_by(id: attrs["id"])&.destroy
               elsif attrs["id"].present?
                 # slice: pedido antigo sem "capacity" não zera a do dia.
@@ -78,14 +78,15 @@ module Owner
           end
 
           if car_wash_params["services_attributes"].present?
-            car_wash_params["services_attributes"].each_value do |attrs|
-              if attrs["_destroy"] == "1"
+            (car_wash_params["services_attributes"].is_a?(Hash) ? car_wash_params["services_attributes"].values : car_wash_params["services_attributes"]).each do |attrs|
+              if PendingChange.destruir?(attrs)
                 change.car_wash.services.find_by(id: attrs["id"])&.destroy
               elsif attrs["id"].present?
                 change.car_wash.services.find_by(id: attrs["id"])&.update(
                   title: attrs["title"], category: attrs["category"],
                   price: attrs["price"], duration: attrs["duration"],
-                  description: attrs["description"]
+                  description: attrs["description"],
+                  **(attrs.key?("last_minute_pct") ? { last_minute_pct: attrs["last_minute_pct"] } : {})
                   )
               else
                 change.car_wash.services.create(
