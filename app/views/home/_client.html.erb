@@ -230,6 +230,43 @@
   .ch-card:hover .ch-card-cta, .ch-card:focus-visible .ch-card-cta { opacity: 1; transform: none; }
   @media (hover: none) { .ch-card-cta { opacity: 1; transform: none; } }
 
+  /* ── Pôster (tablet/computador) ──────────────────────────────────────────
+     Cada lava-rápido vira um pôster, como capa de álbum (Spotify) ou cartaz
+     (Nike): fundo na cor da marca levada pro escuro, o logo gigante vazando
+     pelo canto, a distância em número grande no alto e, embaixo, o nome em
+     tipo grande e o "a partir de" numa pílula creme. Com foto de capa, a
+     foto é o fundo (escurecida pra o texto ler) e o logo fica menor. */
+  .ch-cards.is-poster { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 18px; }
+  .ch-poster { position: relative; display: block; height: 330px; border-radius: 24px; overflow: hidden; isolation: isolate; text-decoration: none; color: var(--cream) !important;
+    background: color-mix(in srgb, var(--brand, #575148) 32%, #1a1612); transition: transform .25s cubic-bezier(.2,.8,.2,1), box-shadow .25s ease; }
+  .ch-poster:hover { transform: translateY(-4px); box-shadow: 0 26px 50px -26px rgba(26,22,18,.6); }
+  .ch-poster:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  .ch-poster.tem-capa { background: #1a1612 var(--capa) center / cover no-repeat; }
+  .ch-poster.tem-capa::before { content: ""; position: absolute; inset: 0; z-index: -1; background: rgba(26,22,18,.5); }
+  .ch-p-logo { position: absolute; z-index: -1; right: -70px; bottom: -70px; width: 240px; height: 240px; opacity: .92; transition: transform .5s cubic-bezier(.2,1.2,.4,1); }
+  .ch-p-logo svg, .ch-p-logo img { width: 100%; height: 100%; display: block; }
+  .ch-poster:hover .ch-p-logo { transform: rotate(-8deg) scale(1.04); }
+  .ch-poster.tem-capa .ch-p-logo { right: 16px; bottom: 16px; width: 56px; height: 56px; z-index: 1; }
+  .ch-poster.is-closed { background: #2a251f; }
+  .ch-poster.is-closed .ch-p-logo { filter: grayscale(1); opacity: .45; }
+  .ch-p-top { position: absolute; left: 18px; right: 14px; top: 16px; display: flex; justify-content: space-between; align-items: flex-start; }
+  .ch-p-top b { display: block; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 34px; line-height: 1; letter-spacing: -1.2px; }
+  .ch-p-top small { display: block; margin-top: 6px; font-family: 'JetBrains Mono', monospace; font-size: 9.5px; letter-spacing: 1.6px; color: rgba(250,250,246,.72); }
+  .ch-p-btn { width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid rgba(250,250,246,.4); background: rgba(26,22,18,.22); color: var(--cream); display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background .15s; }
+  .ch-p-btn:hover { background: rgba(26,22,18,.4); }
+  .ch-p-btn[aria-pressed="true"] svg { fill: var(--cream); }
+  .ch-p-btn.pop svg { animation: ch-pop .35s ease; }
+  .ch-p-bot { position: absolute; left: 18px; right: 18px; bottom: 18px; }
+  .ch-p-status { display: flex; align-items: center; gap: 6px; font-size: 12px; color: rgba(250,250,246,.85); text-shadow: 0 1px 8px rgba(26,22,18,.6); }
+  .ch-p-status i { flex: 0 0 6px; height: 6px; border-radius: 50%; background: #5fd39a; }
+  .ch-poster.is-closed .ch-p-status i { background: rgba(250,250,246,.4); }
+  .ch-p-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 78%; margin-top: 6px; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 24px; line-height: 1.05; letter-spacing: -0.8px; text-shadow: 0 2px 14px rgba(26,22,18,.6), 0 0 2px rgba(26,22,18,.5); }
+  .ch-p-meta { margin-top: 5px; font-size: 12.5px; color: rgba(250,250,246,.8); text-shadow: 0 1px 8px rgba(26,22,18,.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 78%; }
+  .ch-p-tags { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
+  .ch-p-price { display: inline-flex; align-items: baseline; gap: 5px; height: 32px; padding: 0 12px; border-radius: 16px; background: var(--cream); color: var(--ink); font-size: 12px; line-height: 32px; white-space: nowrap; }
+  .ch-p-price b { font-family: 'Space Grotesk', sans-serif; font-size: 15px; }
+  .ch-p-off { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 10px; border-radius: 16px; background: rgba(250,250,246,.16); color: var(--cream); font-size: 12px; font-weight: 600; white-space: nowrap; }
+
   /* Destaque (bento): o aberto mais perto ocupa 2 colunas, com a lista de
      serviços e preços como "specs". */
   .ch-card.is-feature { grid-column: span 2; flex-direction: row; }
@@ -783,37 +820,30 @@
   var brandOf = LoovLogos.brandOf, logoOf = LoovLogos.logoOf;
 
 
+  // Pôster do "Perto de você" (e dos recentes da busca), no tablet e no
+  // computador. feature/eyebrow ficam na assinatura por compatibilidade:
+  // no pôster todos têm o mesmo tamanho.
   function shopCard(cw, feature, eyebrow, removable) {
     var open = isOpenNow(cw), reviews = Number(cw.reviews_count) || 0, rating = Number(cw.rating_avg) || 0;
     var dist = fmtDistance(cw.distance_km);
     var svcs = pricedServices(cw);
-    var meta = [cw.bairro ? esc(cw.bairro) : null, dist,
-      reviews ? '<span class="ch-star">' + icon('star', 13, { color: '#d6a419', fill: '#d6a419' }) + rating.toFixed(1).replace('.', ',') + ' <span style="color:var(--graphite);font-weight:400">(' + reviews + ')</span></span>' : null
-    ].filter(Boolean).join(' · ') +
-      (cw.hora_off ? ' <span class="ch-off-pill">' + icon('hora-off', 12) + 'Hora Off' + (cw.hora_off_oferta ? ' · ' + ofertaTxt(cw.hora_off_oferta) : '') + '</span>' : '');
-    var titles = (cw.services || []).map(function (x) { return x.title; }).filter(Boolean);
-    var body = feature
-      ? (svcs.length ? '<ul class="ch-specs">' + svcs.slice(0, 4).map(function (x) { return '<li><span>' + esc(x.title) + '</span><span>' + money(x.price) + '</span></li>'; }).join('') + '</ul>' +
-          (svcs.length > 4 ? '<div class="ch-specs-more">+ ' + (svcs.length - 4) + ' serviços</div>' : '') : '')
-      : (titles.length ? '<div class="ch-card-svcs">' + esc(titles.slice(0, 3).join(' · ')) + (titles.length > 3 ? ' · +' + (titles.length - 3) : '') + '</div>' : '');
-    return '<a class="ch-card' + (open ? '' : ' is-closed') + (feature ? ' is-feature' : '') + '" href="' + lojaHref(cw.id) + '" data-open-shop="' + cw.id + '">' +
-      '<div class="ch-card-vis" style="--brand:' + brandOf(cw).color.bg + '">' +
-        '<span class="ch-card-logo">' + logoOf(cw) + '</span>' +
-        '<span class="ch-card-status"><i></i>' + esc(hoursStatus(cw)) + '</span>' +
-        (removable
-          ? '<button type="button" class="ch-card-x" data-remove-recent="' + cw.id + '" aria-label="Remover dos recentes">' + icon('x', 16) + '</button>'
-          : '<button type="button" class="ch-card-fav" data-fav="' + cw.id + '" aria-pressed="' + !!cw.favorited + '" aria-label="' + (cw.favorited ? 'Remover dos favoritos' : 'Adicionar aos favoritos') + '">' + icon('heart', 18) + '</button>') +
-      '</div>' +
-      '<div class="ch-card-body">' +
-        (eyebrow ? '<div class="ch-card-eyebrow">' + eyebrow + '</div>' : '') +
-        '<div class="ch-card-name">' + esc(cw.name) + '</div>' +
-        '<div class="ch-card-meta">' + meta + '</div>' +
-        body +
-        '<div class="ch-card-foot">' +
-          (svcs.length ? '<span class="ch-card-price">a partir de <b>' + money(svcs[0].price) + '</b></span>' : '<span></span>') +
-          '<span class="ch-card-cta">Ver horários ' + icon('arrow-right', 14) + '</span>' +
-        '</div>' +
-      '</div></a>';
+    var meta = [cw.bairro, reviews ? '★ ' + rating.toFixed(1).replace('.', ',') : null].filter(Boolean).join(' · ');
+    var capa = cw.capa_url ? ' tem-capa" style="--brand:' + brandOf(cw).color.bg + ';--capa:url(\'' + esc(cw.capa_url) + '\')' : '" style="--brand:' + brandOf(cw).color.bg;
+    var botao = removable
+      ? '<button type="button" class="ch-p-btn" data-remove-recent="' + cw.id + '" aria-label="Remover dos recentes">' + icon('x', 16) + '</button>'
+      : '<button type="button" class="ch-p-btn" data-fav="' + cw.id + '" aria-pressed="' + !!cw.favorited + '" aria-label="' + (cw.favorited ? 'Remover dos favoritos' : 'Adicionar aos favoritos') + '">' + icon('heart', 17) + '</button>';
+    return '<a class="ch-card ch-poster' + (open ? '' : ' is-closed') + capa + '" href="' + lojaHref(cw.id) + '" data-open-shop="' + cw.id + '">' +
+      '<span class="ch-p-logo" aria-hidden="true">' + logoOf(cw) + '</span>' +
+      '<span class="ch-p-top">' + (dist ? '<span><b>' + esc(dist) + '</b><small>DE VOCÊ</small></span>' : '<span></span>') + botao + '</span>' +
+      '<span class="ch-p-bot">' +
+        '<span class="ch-p-status"><i></i>' + esc(hoursStatus(cw)) + '</span>' +
+        '<span class="ch-p-name">' + esc(cw.name) + '</span>' +
+        (meta ? '<span class="ch-p-meta">' + esc(meta) + '</span>' : '') +
+        '<span class="ch-p-tags">' +
+          (svcs.length ? '<span class="ch-p-price">a partir de <b>' + money(svcs[0].price) + '</b></span>' : '') +
+          (cw.hora_off ? '<span class="ch-p-off" title="Hora Off">' + icon('hora-off', 12) + 'Hora Off</span>' : '') +
+        '</span>' +
+      '</span></a>';
   }
   var wideMQ = window.matchMedia('(min-width: 640px)');
   function pageSize() { return wideMQ.matches ? 12 : 9; }
@@ -898,7 +928,7 @@
       el.innerHTML = '<div class="ch-grid">' + shown.map(shopRow).join('') + '</div>' + more;
       return;
     }
-    el.innerHTML = '<div class="ch-cards">' + shown.map(function (cw, i) { return shopCard(cw, i === 0 && !!eyebrow, i === 0 ? eyebrow : null); }).join('') + '</div>' +
+    el.innerHTML = '<div class="ch-cards is-poster">' + shown.map(function (cw, i) { return shopCard(cw, i === 0 && !!eyebrow, i === 0 ? eyebrow : null); }).join('') + '</div>' +
       more;
   }
 
@@ -944,7 +974,7 @@
   // navegador; o card usa o dado completo da loja quando ele já carregou.
   function resultsBlock(list, removable) {
     if (!wideMQ.matches) return '<div class="ch-grid ch-grid--results">' + list.map(function (s) { return resultRow(s, removable); }).join('') + '</div>';
-    return '<div class="ch-cards" style="padding-bottom:40px">' + list.map(function (s) {
+    return '<div class="ch-cards is-poster" style="padding-bottom:40px">' + list.map(function (s) {
       var full = state.shops.find(function (x) { return String(x.id) === String(s.id); });
       return full ? shopCard(full, false, null, removable) : resultRow(s, removable);
     }).join('') + '</div>';
