@@ -161,7 +161,15 @@
   .ch-closed-tag { flex-shrink: 0; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: .5px; color: var(--ash); }
   .ch-meta { margin-top: 2px; font-size: 13px; color: var(--graphite); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ch-row.is-closed .ch-meta { color: var(--ash); }
-  .ch-right { height: 56px; display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; margin-left: 4px; }
+  .ch-right { flex-shrink: 0; display: flex; align-items: center; gap: 10px; margin-left: 4px; }
+  .ch-preco { text-align: right; }
+  .ch-preco small { display: block; font-size: 10.5px; color: var(--graphite); }
+  .ch-preco b { display: block; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 16px; color: var(--ink); white-space: nowrap; }
+  .ch-row.is-closed .ch-preco b { color: var(--graphite); }
+  .ch-row .ch-fav { width: 40px; height: 40px; margin-right: 0; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid var(--stone); }
+  .ch-status { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 12px; color: var(--graphite); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ch-status i { flex: 0 0 6px; height: 6px; border-radius: 50%; background: var(--mint-500, #1a9e5c); }
+  .ch-row.is-closed .ch-status i { background: var(--ash); }
   .ch-fav { border: 0; background: transparent; padding: 4px; margin-right: -4px; color: var(--ash); border-radius: 50%; }
   .ch-fav:hover { background: var(--sand); }
   .ch-fav[aria-pressed="true"] { color: var(--coral-500); }
@@ -830,19 +838,23 @@
     list.sort(function (a, b) { return (isOpenNow(a) ? 0 : 1) - (isOpenNow(b) ? 0 : 1); });
     return list;
   }
+  // Celular: linha da lista. Bairro · distância e a nota (só quando há
+  // avaliação: o "☆ —" de quem ainda não tem era ruído em todo card), se
+  // está aberto, e à direita o "a partir de" e o coração.
   function shopRow(cw) {
     var open = isOpenNow(cw), reviews = Number(cw.reviews_count) || 0, rating = Number(cw.rating_avg) || 0;
-    var meta = [cw.bairro, fmtDistance(cw.distance_km)].filter(Boolean).join(' · ');
+    var meta = [cw.bairro, fmtDistance(cw.distance_km), reviews ? '★ ' + rating.toFixed(1).replace('.', ',') : null].filter(Boolean).join(' · ');
+    var svcs = pricedServices(cw);
     return '<a class="ch-row' + (open ? '' : ' is-closed') + '" href="' + lojaHref(cw.id) + '" data-open-shop="' + cw.id + '">' +
       '<div class="ch-thumb has-logo">' + logoOf(cw) + '</div>' +
       '<div class="ch-body"><div class="ch-name-line"><span class="ch-name">' + esc(cw.name) + '</span>' +
-        (cw.hora_off ? '<span class="ch-off" role="img" aria-label="Hora Off" title="Hora Off">' + icon('hora-off', 12) + '</span>' : '') +
-        (open ? '' : '<span class="ch-closed-tag">· FECHADO</span>') + '</div>' +
+        (cw.hora_off ? '<span class="ch-off" role="img" aria-label="Hora Off" title="Hora Off">' + icon('hora-off', 12) + '</span>' : '') + '</div>' +
         (meta ? '<div class="ch-meta">' + esc(meta) + '</div>' : '') +
+        '<div class="ch-status"><i></i>' + esc(hoursStatus(cw)) + '</div>' +
         (cw.hora_off && cw.hora_off_oferta ? '<div class="ch-meta-off">Hora Off · ' + ofertaTxt(cw.hora_off_oferta) + '</div>' : '') + '</div>' +
       '<div class="ch-right">' +
-        '<button type="button" class="ch-fav" data-fav="' + cw.id + '" aria-pressed="' + !!cw.favorited + '" aria-label="' + (cw.favorited ? 'Remover dos favoritos' : 'Adicionar aos favoritos') + '">' + icon('heart', 20) + '</button>' +
-        '<span class="ch-rate' + (reviews ? '' : ' is-empty') + '">' + icon('star', 12, { color: reviews && open ? '#d6a419' : 'var(--ash)' }) + (reviews ? rating.toFixed(1).replace('.', ',') : '—') + '</span>' +
+        (svcs.length ? '<span class="ch-preco"><small>a partir de</small><b>' + money(svcs[0].price) + '</b></span>' : '') +
+        '<button type="button" class="ch-fav" data-fav="' + cw.id + '" aria-pressed="' + !!cw.favorited + '" aria-label="' + (cw.favorited ? 'Remover dos favoritos' : 'Adicionar aos favoritos') + '">' + icon('heart', 18) + '</button>' +
       '</div></a>';
   }
   function renderError() {
