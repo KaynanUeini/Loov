@@ -167,8 +167,10 @@
   .ch-preco b { display: block; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 16px; color: var(--ink); white-space: nowrap; }
   .ch-row.is-closed .ch-preco b { color: var(--graphite); }
   .ch-row .ch-fav { width: 40px; height: 40px; margin-right: 0; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid var(--stone); }
-  .ch-status { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 12px; color: var(--graphite); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ch-status i { flex: 0 0 6px; height: 6px; border-radius: 50%; background: var(--mint-500, #1a9e5c); }
+  /* Quebra em duas linhas se precisar: cortado com "…", o "Abre amanhã às
+     08:00" do fechado sumia ao lado do preço. */
+  .ch-status { display: flex; align-items: flex-start; gap: 6px; margin-top: 3px; font-size: 12px; line-height: 16px; color: var(--graphite); }
+  .ch-status i { flex: 0 0 6px; height: 6px; margin-top: 5px; border-radius: 50%; background: var(--mint-500, #1a9e5c); }
   .ch-row.is-closed .ch-status i { background: var(--ash); }
   .ch-fav { border: 0; background: transparent; padding: 4px; margin-right: -4px; color: var(--ash); border-radius: 50%; }
   .ch-fav:hover { background: var(--sand); }
@@ -786,13 +788,13 @@
     var day = function (d) { return oh.find(function (o) { return Number(o.day_of_week) === d && o.opens_at && o.closes_at; }); };
     if (isOpenNow(cw)) {
       var t = day(dow);
-      return t ? 'Aberto · fecha às ' + t.closes_at : 'Aberto agora';
+      return t ? 'Aberto · Fecha às ' + t.closes_at : 'Aberto agora';
     }
     var today = day(dow);
-    if (today && mins(today.opens_at) > cur) return 'Fechado · abre às ' + today.opens_at;
+    if (today && mins(today.opens_at) > cur) return 'Fechado · Abre às ' + today.opens_at;
     for (var i = 1; i <= 7; i++) {
       var d = (dow + i) % 7, h = day(d);
-      if (h) return 'Fechado · abre ' + (i === 1 ? 'amanhã' : WEEK[d]) + ' às ' + h.opens_at;
+      if (h) return 'Fechado · Abre ' + (i === 1 ? 'amanhã' : WEEK[d]) + ' às ' + h.opens_at;
     }
     return 'Fechado';
   }
