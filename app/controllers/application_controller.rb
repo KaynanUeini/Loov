@@ -37,7 +37,9 @@ class ApplicationController < ActionController::Base
       "font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net",
       "img-src 'self' data: https:",
       # fonts.googleapis.com: o Stripe busca daqui a fonte dos campos do cartão.
-      "connect-src 'self' https://api.stripe.com https://fonts.googleapis.com",
+      # tiles.openfreemap.org e worker blob:: o mapa 3D da rota no Agendado.
+      "connect-src 'self' https://api.stripe.com https://fonts.googleapis.com https://tiles.openfreemap.org",
+      "worker-src 'self' blob:",
       "frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com",
       "frame-ancestors 'none'",
       "object-src 'none'",

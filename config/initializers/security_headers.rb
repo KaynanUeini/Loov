@@ -35,7 +35,10 @@ Rails.application.config.action_dispatch.default_headers = {
     # viacep.com.br: busca de endereço pelo CEP no cadastro do lava-rápido.
     # Sem ele o navegador bloqueava a consulta e todo CEP dava "não encontrado".
     # *.r2.cloudflarestorage.com: o dono envia o logo direto pro R2 (LogoStorage).
-    "connect-src 'self' https://api.stripe.com https://api.anthropic.com https://viacep.com.br https://*.r2.cloudflarestorage.com",
+    # tiles.openfreemap.org: o mapa 3D da rota (MapLibre) baixa daqui o
+    # estilo, os mapas e as letras; ele desenha num worker criado em blob:.
+    "connect-src 'self' https://api.stripe.com https://api.anthropic.com https://viacep.com.br https://*.r2.cloudflarestorage.com https://tiles.openfreemap.org",
+    "worker-src 'self' blob:",
     # hooks.stripe.com: janela de confirmação do banco (3DS) do Last Minute.
     "frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com",
     "object-src 'none'",
