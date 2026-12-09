@@ -465,7 +465,7 @@
     var grid = $('ct-grid'); grid.innerHTML = ''; vivas.clear();
     DADOS.cartas.forEach(function (c, i) {
       var item = document.createElement('div');
-      item.className = 'ct-item'; item.dataset.r = c.raridade;
+      item.className = 'ct-item'; item.dataset.r = c.raridade; if (c.tem) item.dataset.tem = '1';
       var el;
       if (c.tem) {
         el = carta(c, (c.chave === DADOS.carta_rota ? '<span class="cc-selo">' + icon('navigation', 12) + 'na rota</span>' : '') +
@@ -491,7 +491,11 @@
   function filtra(f) {
     filtroAtual = f;
     document.querySelectorAll('.ct-filtro').forEach(function (b) { b.classList.toggle('is-on', b.dataset.f === f); });
-    document.querySelectorAll('.ct-item').forEach(function (it) { it.hidden = f !== 'todas' && it.dataset.r !== f; });
+    // "Todas" mostra só as que ele tem; os filtros de raridade mostram a série
+    // inteira (as que faltam aparecem trancadas, pra ele saber o que falta)
+    document.querySelectorAll('.ct-item').forEach(function (it) {
+      it.hidden = f === 'todas' ? !it.dataset.tem : it.dataset.r !== f;
+    });
   }
   $('ct-filtros').addEventListener('click', function (e) { var b = e.target.closest('.ct-filtro'); if (b) filtra(b.dataset.f); });
 
