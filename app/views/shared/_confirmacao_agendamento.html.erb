@@ -375,17 +375,111 @@
           var chega = function () {
             setTimeout(function () { map.flyTo({ center: [c[1], c[0]], zoom: 16.3, pitch: 62, bearing: -28, duration: 2600, essential: false }); }, 500);
           };
-          var t0 = null, dur = 1400;
-          var passo = function (agora) {
-            if (t0 == null) t0 = agora;
-            var f = Math.min(1, (agora - t0) / dur), e = f < .5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2;
-            poe(Math.max(2, Math.ceil(e * coords.length)));
-            if (f < 1) requestAnimationFrame(passo); else chega();
-          };
-          setTimeout(function () { requestAnimationFrame(passo); }, 700);
+          // Com o carrinho 3D: ele faz o trajeto em 15 s (qualquer distância)
+          // e a linha coral vai ficando pra trás dele. Sem o carrinho (não
+          // carregou), a linha se desenha sozinha, como antes.
+          carrinho3D(map, function (car) {
+            if (car) {
+              car.percorre(coords, 15000, function (n, pos) {
+                src.setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: coords.slice(0, n).concat([pos]) } });
+              }, chega);
+              return;
+            }
+            var t0 = null, dur = 1400;
+            var passo = function (agora) {
+              if (t0 == null) t0 = agora;
+              var f = Math.min(1, (agora - t0) / dur), e = f < .5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2;
+              poe(Math.max(2, Math.ceil(e * coords.length)));
+              if (f < 1) requestAnimationFrame(passo); else chega();
+            };
+            setTimeout(function () { requestAnimationFrame(passo); }, 700);
+          });
         }
       });
     });
+  }
+  // ── Carrinho 3D na rota (teste) ──────────────────────────────────────────
+  // three.js desenha o modelo (public/modelos/hatch.glb, feito no Blender)
+  // dentro do próprio mapa, numa camada personalizada do MapLibre. O carro
+  // tem o tamanho de ~46 px na tela em qualquer zoom (no tamanho real, numa
+  // rota inteira, ele sumiria) e aponta pra onde está indo.
+  var TRES = '/vendor/three-r128/';
+  function carregaJS(src) {
+    return new Promise(function (ok, erro) { var sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = erro; document.head.appendChild(sc); });
+  }
+  function carrinho3D(map, ok) {
+    var pronto = window.THREE && THREE.GLTFLoader ? Promise.resolve() : carregaJS(TRES + 'three.min.js').then(function () { return carregaJS(TRES + 'GLTFLoader.js'); });
+    var desistiu = false, espera = setTimeout(function () { desistiu = true; ok(null); }, 9000);
+    pronto.then(function () {
+      new THREE.GLTFLoader().load('/modelos/hatch.glb', function (g) {
+        if (desistiu) return;
+        clearTimeout(espera);
+        ok(montaCarro(map, g.scene));
+      }, undefined, function () { if (!desistiu) { clearTimeout(espera); ok(null); } });
+    }).catch(function () { if (!desistiu) { clearTimeout(espera); ok(null); } });
+  }
+  function montaCarro(map, modelo) {
+    var PX = 46, COMPR = 4.16;               // tamanho na tela e comprimento real (m)
+    var pos = null, rumo = 0, renderer, cena, cam;
+    var camada = {
+      id: 'carrinho', type: 'custom', renderingMode: '3d',
+      onAdd: function (m, gl) {
+        cam = new THREE.Camera(); cena = new THREE.Scene();
+        cena.add(new THREE.HemisphereLight(0xfffaf0, 0x8a8272, 1.0));
+        var sol = new THREE.DirectionalLight(0xffffff, 0.8); sol.position.set(30, 80, 40); cena.add(sol);   // espaço do modelo: Y pra cima
+        cena.add(modelo);
+        renderer = new THREE.WebGLRenderer({ canvas: m.getCanvas(), context: gl, antialias: true });
+        renderer.autoClear = false;
+      },
+      render: function (gl, args) {
+        if (!pos) return;
+        var mc = maplibregl.MercatorCoordinate.fromLngLat(pos, 0);
+        var lat = pos[1] * Math.PI / 180;
+        var mpp = 40075016.686 * Math.cos(lat) / (512 * Math.pow(2, map.getZoom()));
+        var esc = mc.meterInMercatorCoordinateUnits() * Math.max(1, PX * mpp / COMPR);
+        var mat = new THREE.Matrix4().makeTranslation(mc.x, mc.y, mc.z)
+          .scale(new THREE.Vector3(esc, -esc, esc))
+          .multiply(new THREE.Matrix4().makeRotationZ(rumo))
+          .multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2));
+        cam.projectionMatrix = new THREE.Matrix4().fromArray(args.defaultProjectionData.mainMatrix).multiply(mat);
+        renderer.resetState();
+        renderer.render(cena, cam);
+      }
+    };
+    map.addLayer(camada);
+    return {
+      // Percorre a rota em `dur` ms: posição pela distância (não pelos pontos),
+      // rumo olhando um pouco à frente, começo e fim suaves.
+      percorre: function (coords, dur, aoAndar, fim) {
+        var d = [0];
+        for (var i = 1; i < coords.length; i++) {
+          var a = coords[i - 1], b = coords[i], k = Math.cos(a[1] * Math.PI / 180);
+          d.push(d[i - 1] + Math.hypot((b[0] - a[0]) * k, b[1] - a[1]));
+        }
+        var tot = d[d.length - 1] || 1;
+        var ponto = function (alvo) {
+          var i = 1; while (i < d.length - 1 && d[i] < alvo) i++;
+          var f = (alvo - d[i - 1]) / ((d[i] - d[i - 1]) || 1);
+          f = Math.max(0, Math.min(1, f));
+          return { i: i, p: [coords[i - 1][0] + (coords[i][0] - coords[i - 1][0]) * f, coords[i - 1][1] + (coords[i][1] - coords[i - 1][1]) * f] };
+        };
+        var t0 = null;
+        var passo = function (agora) {
+          if (t0 == null) t0 = agora;
+          var f = Math.min(1, (agora - t0) / dur);
+          var e = f < .5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2;
+          e = 0.15 * e + 0.85 * f;                 // quase constante, com saída e chegada suaves
+          var aqui = ponto(e * tot), frente = ponto(Math.min(tot, e * tot + tot * 0.012));
+          var de = maplibregl.MercatorCoordinate.fromLngLat(aqui.p), pra = maplibregl.MercatorCoordinate.fromLngLat(frente.p);
+          if (frente.p[0] !== aqui.p[0] || frente.p[1] !== aqui.p[1]) rumo = -Math.atan2(pra.y - de.y, pra.x - de.x);
+          pos = aqui.p;
+          aoAndar(aqui.i, aqui.p);
+          map.triggerRepaint();
+          if (f < 1) requestAnimationFrame(passo); else fim();
+        };
+        setTimeout(function () { requestAnimationFrame(passo); }, 700);
+      }
+    };
   }
   // O Leaflet de sempre, com o mesmo jeito de usar (a reserva do 3D).
   function mapaChapado(el, c, celular) {
