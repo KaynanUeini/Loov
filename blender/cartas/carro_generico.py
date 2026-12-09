@@ -83,7 +83,20 @@ CARROS = {
         rodas=dict(y=(-1.233, 1.030), meia=0.745, R=0.300, L=0.235, aro=15, raios=8, largura=1.6),
         emblemas=[],
     ),
+    'r8': dict(
+        ref='/tmp/claude-0/s/106387107296/scratchpad/refbez/referencia.blend',
+        # a área da placa no meio da grade vira grade escura (sem placa)
+        mapa={'sem': lambda c: 'grade' if c[1] < -2.05 and abs(c[0]) < 0.30 and 0.36 < c[2] < 0.52 else 'pintura',
+              '_Black_': lambda c: 'grade' if c[1] < -1.95 and abs(c[0]) < 0.36 and c[2] < 0.6 else 'pintura',
+              'Matte_ 7F2F2F2F1': 'vidro', 'Matte_ 7F1B1B1B1': 'vidro', '[_0010_Snow_]': 'lente',
+              '[Color_B11]': 'lente_vermelha', 'Acero': 'cromo', '_Snow_1': 'interno', '[Color_009]': 'refletor',
+              '_Burnt Umber_1': None},
+        rodas=dict(y=(-1.220, 1.422), meia=0.855, R=0.345, L=0.255, aro=19, raios=10, largura=1.2),
+        emblemas=[(-0.13, 0.11, -2.20, -2.05, 0.58, 0.70),    # argolas do capô
+                  (-0.10, 0.18, 2.00, 2.15, 0.80, 0.95)],     # argolas da traseira
+    ),
 }
+
 LUZES = ('lente', 'lente_vermelha', 'refletor', 'lanterna_interna', 'ambar', 'lanterna', 'drl')
 ORDEM = ['pintura', 'vidro', 'cromo', 'plastico', 'interno', 'lente_vermelha', 'lanterna', 'lanterna_interna',
          'lente', 'drl', 'refletor', 'bloqueio', 'grade', 'ambar', 'espelho']
