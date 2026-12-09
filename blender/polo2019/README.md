@@ -37,3 +37,10 @@ Com o Blender instalado: `blender -b --python construir.py -- saida`.
 | `estudio.py` | Infinity cove, ring light, softbox de topo, rim lights |
 | `auditoria.py` | Câmeras ortográficas e 3/4 com 85 mm |
 | `mapa_uv.py` | Depuração: desenha as bordas dos painéis no mapa (u, v) |
+
+## Versão colecionável (Cartas Loov)
+
+- `referencia/`: leitura do `.skp` (formato TLV do SketchUp 2021+) e reconstrução da malha de referência; usada só para medir, sem ir para o app.
+- `ajuste.py`: ajusta a casca guia à referência por mínimos quadrados (gera `cage_ajustado.npy`).
+- `carro_loov.py`: projeta a casca na referência, alisa as chapas, aplica as diferenças (grade em colmeia, sem emblemas, rodas e retrovisores próprios, assinatura de LED) e salva `carro_loov.blend`.
+- `render_loov.py`: renders da carta, herói, traseira e ícone da rota (fundo transparente).

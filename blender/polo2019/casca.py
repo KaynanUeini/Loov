@@ -48,9 +48,18 @@ def superelipse(phi, n):
     c, s = math.cos(phi), math.sin(phi)
     return (abs(c) ** (2.0 / n)) * (1 if c >= 0 else -1), abs(s) ** (2.0 / n)
 
+import os
+NR_CORPO = int(os.environ.get('NR_CORPO', '24'))   # anéis do corpo (entre bico e traseira)
+AJUSTADO = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cage_ajustado.npy')
+
 def aneis():
-    """Lista de anéis (cada um com NP pontos 3D): bico, corpo e traseira."""
-    ys = np.linspace(YK[0], YK[-1], 24)
+    """Lista de anéis (cada um com NP pontos 3D): bico, corpo e traseira.
+    Se existir o cage ajustado à referência (ajuste.py), ele é usado no lugar das tabelas."""
+    if os.path.exists(AJUSTADO) and not os.environ.get('SEM_AJUSTE'):
+        C = np.load(AJUSTADO)
+        if C.shape == (NR_CORPO + 8, NP, 3):
+            return [[tuple(p) for p in r] for r in C]
+    ys = np.linspace(YK[0], YK[-1], NR_CORPO)
     corpo = [[(x, y, z) for x, z in secao(y)] for y in ys]
     # bico: a primeira seção se fecha em superelipse até a linha central (x=0)
     y0, sec0 = ys[0], secao(ys[0])
