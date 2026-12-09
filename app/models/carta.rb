@@ -10,11 +10,15 @@
 #   <cor>_giro.webp — folha com os 49 ângulos (giro de -24° a +24°, de 1 em 1),
 #                     em COLUNAS por linha; a carta mostra um quadro inteiro por vez
 #                     (sem fundir dois, então não fica fantasma)
-# Renders: blender/polo2019/render_pop.py (GIROS=...) e blender/folha_giro.py.
+#   showroom/<cor>_000.webp … _355.webp — giro de 360° (de 5 em 5°) no estúdio, pro
+#                     Showroom da página Cartas (só no computador)
+# Renders: blender/polo2019/render_pop.py (GIROS=...) e blender/folha_giro.py;
+# o do Showroom, blender/cartas/render_showroom.py.
 class Carta
   LAVAGENS_POR_CARTA = 10
   GIROS = (-24..24).to_a.freeze
   COLUNAS = 7
+  SHOWROOM_PASSO = 5   # graus entre um quadro e outro do giro de 360°
 
   # Por modelo: a raridade é do carro (não da cor) e a proporção
   # (largura/altura) de cada quadro do giro. Raridades provisórias.
@@ -125,7 +129,8 @@ class Carta
     c.merge(chave: chave.to_s, raridade: rar, raridade_rotulo: r[:rotulo], tema: r[:tema],
             imagem: "#{base}_p00.webp", giro: "#{base}_giro.webp", giro_n: GIROS.size, giro_colunas: COLUNAS,
             giro_min: GIROS.first, proporcao: MODELOS.dig(c[:modelo], :proporcao),
-            modelo_3d: c[:modelo_3d] || "hatch", total_raridade: total_por_raridade(rar))
+            modelo_3d: c[:modelo_3d] || "hatch", total_raridade: total_por_raridade(rar),
+            showroom: "/cartas/#{c[:modelo]}/showroom/#{c[:cor]}_", showroom_passo: SHOWROOM_PASSO)
   end
 
   # Quantas cartas da série tem essa raridade (o "existem" da carta)

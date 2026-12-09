@@ -18,6 +18,11 @@
   3D: a carta inclina pelo cursor (computador), pelo giroscópio (celular) ou
   balança sozinha; o carro mostra 1 de 49 renders (giro de -24° a +24°, de 1 em 1) pra
   girar junto. "Reduzir movimento" do sistema: carta parada, sem balanço.
+
+  Showroom (só no computador, fora do app): todos os carros da série, com ou
+  sem a carta, girando 360° num estúdio. São 72 renders por cor (de 5 em 5°,
+  blender/cartas/render_showroom.py); arrastar gira, soltar deixa embalado e,
+  parado, o carro gira devagar sozinho.
 %>
 <%
   qs = request.query_string.present? ? "?#{request.query_string}" : ""
@@ -201,8 +206,60 @@
 
   .ct-vazio { margin-top: 28px; padding: 28px; border-radius: 22px; border: 1.5px dashed var(--stone); color: var(--graphite); font-size: 15px; line-height: 22px; max-width: 520px; }
 
+  /* ── Coleção | Showroom (o Showroom só existe no computador) ────────── */
+  .ct-modos { display: none; }
+  .ct-sr { display: none; }
+  .ct-sr-palco { display: grid; grid-template-columns: minmax(0, 1fr) 330px; border-radius: 28px; overflow: hidden; background: var(--obsidian); color: var(--cream); margin-top: 18px; }
+  .ct-sr-cena { position: relative; min-height: 520px; background: #0d0d0e; cursor: grab; touch-action: none; user-select: none; }
+  .ct-sr-cena.is-arrastando { cursor: grabbing; }
+  .ct-sr-cena canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .ct-sr-num { position: absolute; left: 22px; top: 20px; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 1.2px; color: rgba(250,250,246,.55); }
+  .ct-sr-rar { position: absolute; right: 18px; top: 16px; height: 28px; padding: 0 12px; border-radius: 14px; display: inline-flex; align-items: center; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 600; letter-spacing: 1.4px; text-transform: uppercase; }
+  .ct-sr-rar[data-tema="creme"]     { background: var(--cream); color: var(--ink); }
+  .ct-sr-rar[data-tema="oceano"]    { background: #7cc0ea; color: #173a52; }
+  .ct-sr-rar[data-tema="obsidiana"] { background: linear-gradient(110deg, #c9a24a, #f3e2a0 35%, #b9a0e0 60%, #8fd6cc 80%, #c9a24a); color: var(--obsidian); }
+  .ct-sr-dica { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); height: 30px; padding: 0 14px; border-radius: 15px; background: rgba(0,0,0,.45); display: inline-flex; align-items: center; gap: 8px; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: 1.4px; color: rgba(250,250,246,.7); pointer-events: none; transition: opacity .4s; }
+  .ct-sr-carga { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--coral-500); transition: width .2s, opacity .4s; }
+  .ct-sr-info { background: #221d18; padding: 28px 26px; display: flex; flex-direction: column; gap: 18px; border-left: 1px solid #2f2822; }
+  .ct-sr-info h3 { margin: 0 !important; font-family: 'Space Grotesk', sans-serif !important; font-weight: 700; font-size: 46px; line-height: .95; letter-spacing: -0.04em; color: var(--cream) !important; }
+  .ct-sr-tipo { margin-top: 6px; font-size: 15px; color: #b8ad9e; }
+  .ct-sr-tipo em { font-family: 'Fraunces', Georgia, serif; font-style: italic; font-weight: 600; font-variation-settings: 'SOFT' 100, 'WONK' 1, 'opsz' 144; font-size: 19px; color: var(--coral-500); margin-right: 4px; }
+  .ct-sr-specs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .ct-sr-specs div { background: #2b241e; border-radius: 14px; padding: 10px 12px; }
+  .ct-sr-specs b { display: block; font-family: 'Space Grotesk', sans-serif; font-size: 22px; line-height: 1; letter-spacing: -0.04em; margin-top: 4px; }
+  .ct-sr-specs small, .ct-sr-rot { font-family: 'JetBrains Mono', monospace; font-size: 9.5px; letter-spacing: 1.2px; color: #8d8478; text-transform: uppercase; }
+  .ct-sr-cores { display: flex; gap: 10px; margin-top: 10px; }
+  .ct-sr-cor { width: 40px; height: 40px; border-radius: 50%; border: 2px solid #3a322a; padding: 0; position: relative; }
+  .ct-sr-cor.is-on { outline: 2px solid var(--coral-500); outline-offset: 3px; }
+  .ct-sr-cor.is-tem::after { content: ''; position: absolute; right: -3px; bottom: -3px; width: 12px; height: 12px; border-radius: 50%; background: #8fd18a; border: 2px solid #221d18; }
+  .ct-sr-corn { margin-top: 10px; font-size: 13.5px; color: #b8ad9e; }
+  .ct-sr-corn b { color: #9fd18a; font-weight: 600; }
+  .ct-sr-acoes { display: grid; gap: 8px; margin-top: auto; }
+  .ct-sr-acoes .ct-btn { width: 100%; }
+  .ct-sr-nota { font-size: 13.5px; line-height: 20px; color: #b8ad9e; background: #2b241e; border-radius: 14px; padding: 12px 14px; }
+  .ct-sr-fila-t { display: flex; align-items: baseline; justify-content: space-between; margin: 26px 0 12px; }
+  .ct-sr-fila-t h3 { margin: 0 !important; font-family: 'Space Grotesk', sans-serif !important; font-weight: 700; font-size: 20px; letter-spacing: -0.03em; color: var(--ink) !important; }
+  .ct-sr-fila-t small { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ash); }
+  .ct-sr-fila { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+  .ct-sr-mod { position: relative; text-align: left; background: var(--paper); border: 1px solid var(--stone); border-radius: 18px; padding: 12px 12px 12px; transition: border-color .15s, transform .15s; }
+  .ct-sr-mod:hover { transform: translateY(-2px); }
+  .ct-sr-mod.is-on { border-color: var(--ink); box-shadow: 0 0 0 1.5px var(--ink); }
+  .ct-sr-mod img { display: block; width: 100%; aspect-ratio: 2.7; object-fit: contain; }
+  .ct-sr-mod b { display: block; margin-top: 8px; font-family: 'Space Grotesk', sans-serif; font-size: 16px; letter-spacing: -0.02em; }
+  .ct-sr-mod small { font-size: 12px; color: var(--graphite); }
+  .ct-sr-mod small b { display: inline; margin: 0; font: inherit; color: #3f8a3a; }
+  .ct-sr-mod i { position: absolute; right: 11px; top: 11px; width: 8px; height: 8px; border-radius: 50%; }
+  .ct-sr-mod i[data-tema="creme"] { background: var(--stone); }
+  .ct-sr-mod i[data-tema="oceano"] { background: var(--pool-500); }
+  .ct-sr-mod i[data-tema="obsidiana"] { background: var(--amber-500); }
+
   @media (min-width: 960px) {
     .ct-wrap { padding: 0 40px 80px; }
+    .ct-modos { display: inline-flex; padding: 4px; border-radius: 22px; background: var(--sand); }
+    .ct-modo { height: 36px; padding: 0 18px; border-radius: 18px; border: 0; background: none; color: var(--graphite); font: 600 14px 'Inter', sans-serif; }
+    .ct-modo.is-on { background: var(--ink); color: var(--cream); }
+    .ct.is-showroom .ct-sr { display: block; }
+    .ct.is-showroom .ct-filtros, .ct.is-showroom .ct-grid, .ct.is-showroom .ct-vazio, .ct.is-showroom .ct-sec-sub { display: none; }
     .ct-head { padding-top: 28px; }
     .ct-grid { display: grid; grid-template-columns: repeat(3, 264px); justify-content: center; overflow: visible; gap: 64px 116px; margin: 0; padding: 48px 0 24px; }
     .ct-grid .cc { --w: 264px; }
@@ -250,8 +307,15 @@
     </div>
 
     <div class="ct-sec">
-      <h2>Coleção</h2>
-      <small>Série 01 · Primeira garagem</small>
+      <h2 id="ct-sec-tit">Coleção</h2>
+      <small class="ct-sec-sub">Série 01 · Primeira garagem</small>
+      <%# Showroom: só no computador e fora do app (o CSS esconde no celular) %>
+      <% unless @embed %>
+        <div class="ct-modos" role="tablist" aria-label="Ver como">
+          <button type="button" class="ct-modo is-on" data-modo="colecao" role="tab" aria-selected="true">Coleção</button>
+          <button type="button" class="ct-modo" data-modo="showroom" role="tab" aria-selected="false">Showroom</button>
+        </div>
+      <% end %>
     </div>
     <div class="ct-filtros" id="ct-filtros">
       <button type="button" class="ct-filtro is-on" data-f="todas">Todas</button>
@@ -260,6 +324,32 @@
       <button type="button" class="ct-filtro" data-f="lendaria">Lendárias</button>
     </div>
     <div class="ct-grid" id="ct-grid"></div>
+
+    <% unless @embed %>
+      <section class="ct-sr" id="ct-sr" aria-label="Showroom">
+        <div class="ct-sr-palco">
+          <div class="ct-sr-cena" id="ct-sr-cena">
+            <canvas id="ct-sr-tela" aria-label="Carro girando: arraste para girar" role="img"></canvas>
+            <span class="ct-sr-num" id="ct-sr-num"></span>
+            <span class="ct-sr-rar" id="ct-sr-rar"></span>
+            <span class="ct-sr-dica" id="ct-sr-dica">⟲ ARRASTE PARA GIRAR · 360° ⟳</span>
+            <span class="ct-sr-carga" id="ct-sr-carga"></span>
+          </div>
+          <div class="ct-sr-info">
+            <div><h3 id="ct-sr-nome"></h3><div class="ct-sr-tipo" id="ct-sr-tipo"></div></div>
+            <div class="ct-sr-specs" id="ct-sr-specs"></div>
+            <div>
+              <span class="ct-sr-rot">Pinturas</span>
+              <div class="ct-sr-cores" id="ct-sr-cores"></div>
+              <div class="ct-sr-corn" id="ct-sr-corn"></div>
+            </div>
+            <div class="ct-sr-acoes" id="ct-sr-acoes"></div>
+          </div>
+        </div>
+        <div class="ct-sr-fila-t"><h3>Todos os veículos</h3><small id="ct-sr-conta"></small></div>
+        <div class="ct-sr-fila" id="ct-sr-fila"></div>
+      </section>
+    <% end %>
 
     <% if r[:na_colecao].zero? && r[:para_abrir].zero? %>
       <p class="ct-vazio">Nenhuma carta ainda. Faltam <b><%= r[:faltam] %></b> <%= r[:faltam] == 1 ? "lavagem" : "lavagens" %> pra primeira. Toda lavagem concluída conta.</p>
@@ -538,7 +628,7 @@
       headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': CSRF },
       body: JSON.stringify({ carta: chave }) })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Erro'); return j; }); })
-      .then(function (j) { DADOS.carta_rota = j.carta_rota; desenhaColecao(); return j; });
+      .then(function (j) { DADOS.carta_rota = j.carta_rota; desenhaColecao(); if (window._ctAcoesSR) window._ctAcoesSR(); return j; });
   }
   $('ct-dt-rota').addEventListener('click', function () {
     if (!aberta || aberta.chave === DADOS.carta_rota) return;
@@ -630,6 +720,178 @@
   });
   // ?abrir=1 (vindo da tela Agendado) já abre a escolha
   if (DADOS.para_abrir > 0 && /[?&]abrir=1/.test(location.search)) abreAbrir();
+
+  // ── Showroom (computador) ────────────────────────────────────────────
+  // Todos os modelos da série, tenha ou não a carta. O carro gira 360°:
+  // 72 renders por cor no mesmo estúdio; arrastar gira (com embalo ao
+  // soltar) e, parado, ele gira devagar. Os quadros baixam só da cor aberta:
+  // o primeiro aparece logo e os outros vão chegando (a barra coral mostra).
+  var SR = $('ct-sr');
+  if (SR) (function () {
+    var modelos = [], porModelo = {};
+    DADOS.cartas.forEach(function (c) {
+      if (!porModelo[c.modelo]) { porModelo[c.modelo] = []; modelos.push(c.modelo); }
+      porModelo[c.modelo].push(c);
+    });
+    var atual = null, quadros = [], ang = 0, vel = 0, arrastando = false, x0 = 0, parado = 0;
+    var tela = $('ct-sr-tela'), ctx = tela.getContext('2d'), cena = $('ct-sr-cena');
+    var ligado = false, ultimo = -1, cache = {};
+
+    function frames(c) {
+      // quadros da cor (guardados: voltar pra uma cor já vista não baixa de novo)
+      if (cache[c.chave]) return cache[c.chave];
+      var n = Math.round(360 / c.showroom_passo), lista = [];
+      for (var i = 0; i < n; i++) {
+        var im = new Image(); im.decoding = 'async';
+        lista.push(im);
+      }
+      // o quadro de frente primeiro, depois os vizinhos, aos poucos pros dois lados
+      var ordem = [0];
+      for (var d = 1; d <= n / 2; d++) { ordem.push(d % n); if (n - d !== d) ordem.push(n - d); }
+      var prontos = 0;
+      ordem.forEach(function (i) {
+        var im = lista[i];
+        im.onload = im.onerror = function () { prontos++; if (atual === c) carga(prontos / n); };
+        im.src = c.showroom + String(i * c.showroom_passo).padStart(3, '0') + '.webp';
+      });
+      lista.prontos = function () { return prontos; };
+      return (cache[c.chave] = lista);
+    }
+    function carga(f) {
+      var b = $('ct-sr-carga');
+      b.style.width = (f * 100) + '%'; b.style.opacity = f >= 1 ? 0 : 1;
+    }
+    function quadro() {
+      var n = quadros.length; if (!n) return null;
+      var q = ((Math.round(ang / (360 / n)) % n) + n) % n;
+      // quadro ainda não chegou: o mais perto que já chegou
+      for (var d = 0; d < n / 2; d++) {
+        var a = quadros[(q + d) % n], b = quadros[(q - d + n) % n];
+        if (a.complete && a.naturalWidth) return a;
+        if (b.complete && b.naturalWidth) return b;
+      }
+      return null;
+    }
+    function desenhaSR() {
+      var w = tela.clientWidth, h = tela.clientHeight, d = window.devicePixelRatio || 1;
+      if (!w) return;
+      if (tela.width !== Math.round(w * d)) { tela.width = Math.round(w * d); tela.height = Math.round(h * d); ultimo = null; }
+      var im = quadro(); if (!im || im === ultimo) return;
+      ultimo = im;
+      var e = Math.max(tela.width / im.naturalWidth, tela.height / im.naturalHeight), iw = im.naturalWidth * e, ih = im.naturalHeight * e;
+      ctx.drawImage(im, (tela.width - iw) / 2, (tela.height - ih) / 2, iw, ih);
+    }
+    function laco() {
+      if (!ligado) return;
+      if (!arrastando) {
+        ang += vel; vel *= .93;
+        if (Math.abs(vel) < .05 && !REDUCED && Date.now() - parado > 1500) ang += .18;
+      }
+      desenhaSR();
+      requestAnimationFrame(laco);
+    }
+    cena.addEventListener('pointerdown', function (e) {
+      arrastando = true; x0 = e.clientX; vel = 0; cena.classList.add('is-arrastando');
+      cena.setPointerCapture(e.pointerId); $('ct-sr-dica').style.opacity = 0;
+    });
+    cena.addEventListener('pointermove', function (e) {
+      if (!arrastando) return;
+      // arrastar pra direita traz a lateral esquerda do carro pra frente
+      var d = -(e.clientX - x0) * .45; ang += d; vel = d; x0 = e.clientX;
+    });
+    function solta() { if (!arrastando) return; arrastando = false; parado = Date.now(); cena.classList.remove('is-arrastando'); }
+    cena.addEventListener('pointerup', solta);
+    cena.addEventListener('pointercancel', solta);
+    cena.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowLeft') { ang += 15; parado = Date.now(); }
+      if (e.key === 'ArrowRight') { ang -= 15; parado = Date.now(); }
+    });
+    cena.tabIndex = 0;
+
+    function abre(c) {
+      // trocou de carro/cor: cancela o que a anterior ainda estava baixando
+      // (senão os quadros novos ficam na fila atrás dos velhos)
+      if (atual && atual !== c && cache[atual.chave] && cache[atual.chave].prontos() < cache[atual.chave].length) {
+        cache[atual.chave].forEach(function (im) { if (!im.complete) { im.onload = im.onerror = null; im.src = ''; } });
+        delete cache[atual.chave];
+      }
+      atual = c; quadros = frames(c); ultimo = null;
+      carga(quadros.prontos() / quadros.length);
+      var cores = porModelo[c.modelo];
+      var ano = (String(c.descricao).match(/\d{4}/) || [''])[0];
+      var desc = String(c.descricao).replace(/\s*·\s*\d{4}$/, '');
+      $('ct-sr-num').textContent = 'Nº ' + cores[0].numero + '–' + cores[cores.length - 1].numero;
+      var rar = $('ct-sr-rar'); rar.textContent = c.raridade_rotulo; rar.dataset.tema = c.tema;
+      $('ct-sr-nome').textContent = c.nome;
+      $('ct-sr-tipo').innerHTML = '<em>' + esc(c.tipo) + '</em>' + esc(desc);
+      $('ct-sr-specs').innerHTML = '<div><small>Ano</small><b>' + esc(ano) + '</b></div><div><small>Aro</small><b>' + c.aro + '"</b></div><div><small>Portas</small><b>' + c.portas + '</b></div>';
+      $('ct-sr-cores').innerHTML = cores.map(function (o) {
+        return '<button type="button" class="ct-sr-cor' + (o === c ? ' is-on' : '') + (o.tem ? ' is-tem' : '') + '" data-chave="' + esc(o.chave) +
+          '" style="background:' + esc(o.pintura) + '" aria-label="' + esc(o.cor_nome || o.cor) + (o.tem ? ' (você tem)' : '') + '"></button>';
+      }).join('');
+      $('ct-sr-corn').innerHTML = esc(c.cor_nome || c.cor) + ' · ' + (c.tem ? '<b>✓ na sua garagem</b>' : 'carta Nº ' + esc(c.numero));
+      acoes();
+      document.querySelectorAll('.ct-sr-mod').forEach(function (b) { b.classList.toggle('is-on', b.dataset.modelo === c.modelo); });
+    }
+    function acoes() {
+      var c = atual, box = $('ct-sr-acoes');
+      if (c.tem) {
+        var naRota = c.chave === DADOS.carta_rota;
+        box.innerHTML = '<button type="button" class="ct-btn ' + (naRota ? 'is-linha-clara' : '') + '" id="ct-sr-rota"' + (naRota ? ' disabled' : '') + '>' +
+          (naRota ? icon('check', 16) + 'Na sua rota agora' : 'Pôr na rota') + '</button>' +
+          '<button type="button" class="ct-btn is-linha-clara" id="ct-sr-ver">Ver carta</button>';
+        $('ct-sr-rota').addEventListener('click', function () { salvaRota(c.chave).then(acoes).catch(function (e) { alert(e.message); }); });
+        $('ct-sr-ver').addEventListener('click', function () { abreDetalhe(c); });
+      } else {
+        box.innerHTML = '<div class="ct-sr-nota">Você ainda não tem esta carta. A cada ' + DADOS.por_carta + ' lavagens você abre uma carta virada' +
+          (DADOS.faltam ? ': faltam <b>' + DADOS.faltam + '</b> pra próxima.' : '.') + '</div>';
+      }
+    }
+    $('ct-sr-cores').addEventListener('click', function (e) {
+      var b = e.target.closest('.ct-sr-cor'); if (!b) return;
+      abre(DADOS.cartas.find(function (c) { return c.chave === b.dataset.chave; }));
+    });
+
+    // fila com todos os modelos: a foto é a da cor que ele tem (ou a primeira)
+    var temModelos = 0;
+    $('ct-sr-fila').innerHTML = modelos.map(function (m) {
+      var cs = porModelo[m], minhas = cs.filter(function (c) { return c.tem; }), c = minhas[0] || cs[0];
+      if (minhas.length) temModelos++;
+      var ano = (String(c.descricao).match(/\d{4}/) || [''])[0];
+      return '<button type="button" class="ct-sr-mod" data-modelo="' + esc(m) + '"><i data-tema="' + esc(c.tema) + '"></i>' +
+        '<img src="' + esc(c.imagem) + '" alt="" loading="lazy" decoding="async"><b>' + esc(c.nome) + '</b><small>' +
+        (minhas.length ? '<b>✓</b> ' + minhas.length + '/' + cs.length + ' cartas' : esc(c.raridade_rotulo + ' · ' + ano)) + '</small></button>';
+    }).join('');
+    $('ct-sr-conta').textContent = temModelos + '/' + modelos.length + ' modelos na garagem';
+    $('ct-sr-fila').addEventListener('click', function (e) {
+      var b = e.target.closest('.ct-sr-mod'); if (!b) return;
+      var cs = porModelo[b.dataset.modelo];
+      abre(cs.filter(function (c) { return c.tem; })[0] || cs[0]);
+    });
+
+    // Coleção | Showroom
+    function modo(m) {
+      var sr = m === 'showroom';
+      document.querySelector('.ct').classList.toggle('is-showroom', sr);
+      document.querySelectorAll('.ct-modo').forEach(function (b) { var on = b.dataset.modo === m; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', on); });
+      $('ct-sec-tit').textContent = sr ? 'Showroom' : 'Coleção';
+      if (sr && !atual) {
+        // abre no carro da rota, senão no primeiro que ele tem, senão no primeiro da série
+        abre(DADOS.cartas.find(function (c) { return c.chave === DADOS.carta_rota; }) ||
+             DADOS.cartas.find(function (c) { return c.tem; }) || DADOS.cartas[0]);
+      }
+      if (sr && !ligado) { ligado = true; ultimo = null; requestAnimationFrame(laco); }
+      if (!sr) ligado = false;
+      if (history.replaceState) history.replaceState(null, '', sr ? '#showroom' : location.pathname + location.search);
+    }
+    document.querySelectorAll('.ct-modo').forEach(function (b) { b.addEventListener('click', function () { modo(b.dataset.modo); }); });
+    // celular/tablet estreito: o Showroom não existe; volta pra Coleção se a tela encolher
+    var largo = window.matchMedia('(min-width: 960px)');
+    function confere() { if (!largo.matches && ligado) modo('colecao'); }
+    if (largo.addEventListener) largo.addEventListener('change', confere);
+    window._ctAcoesSR = function () { if (atual) acoes(); };
+    if (location.hash === '#showroom' && largo.matches) modo('showroom');
+  })();
 
   desenhaColecao();
   if (window.feather) feather.replace();
