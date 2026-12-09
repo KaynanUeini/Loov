@@ -7,12 +7,14 @@
 import sys, os
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(AQUI, '..', 'polo2019'))
-import bpy, bmesh, math, numpy as np
+import bpy, bmesh, math, re, numpy as np
 import materiais, rodas, estudio
 from carro_loov import mats_extra
 
 # ── configuração por carro ────────────────────────────────────────────────
 # mapa: material da referência -> material do carro (None = apaga; função = decide pela posição)
+# objetos: [(regex no nome do objeto, categoria)] vale antes do mapa (arquivo sem materiais,
+#          só com as peças nomeadas); padrao: categoria do que nenhum dos dois cobre
 # rodas: centro dos eixos (y), meia bitola, raio e largura do pneu, aro, raios do desenho próprio
 # emblemas: caixas (x0, x1, y0, y1, z0, z1) onde ilhas pequenas (logos, letras) saem
 def frente(c): return c[1] < -1.7
@@ -44,13 +46,52 @@ CARROS = {
         # a base do logo é da carroceria: fica, como um emblema liso na cor do carro
         manter_pintura=True,
     ),
+    'p208': dict(
+        ref='/tmp/claude-0/s/106387107296/scratchpad/refp208/referencia.blend',
+        mapa={'CarPaint_Flakes_DahliaYellow': 'pintura', 'Plastic_Simple_Shiny_Black': 'plastico',
+              'Chrome': 'cromo', 'Windows': 'vidro', 'MIRROIR': 'espelho', 'LED_8000k': 'drl',
+              'GLASS TYPE': lambda c: 'lente' if c[1] < 0 else 'lente_vermelha',
+              'Lamp__spec_trans_': lambda c: 'lente' if c[1] < 0 else 'lente_vermelha',
+              'BrakeLights': 'lanterna_interna', 'vehiclelights128__spec_FR_': 'refletor',
+              'Steel_Brushed_5cm': 'cromo', 'ExhaustPart1': 'cromo',
+              'TIRES': None, 'JANTES': None},
+        rodas=dict(y=(-1.170, 1.312), meia=0.714, R=0.305, L=0.215, aro=17, raios=7, largura=1.8),
+        emblemas=[(-0.075, 0.075, -2.00, -1.85, 0.56, 0.76),   # leão da grade e "208" do capô
+                  (-0.47, 0.47, 1.80, 1.95, 0.62, 1.00)],      # leão, letreiro, "208" e "GTi" da tampa
+    ),
+    'cobra': dict(
+        ref='/tmp/claude-0/s/106387107296/scratchpad/refcobra/referencia.blend',
+        # arquivo de jogo: quase tudo sem material, peças com nome
+        objetos=[(r'livery|bodybadge|plateus|bumperf_|glassfint|组件#181/组件#180$', None),  # faixas, emblemas, placa, para-choque (e o friso solto dele), vidro duplicado
+                 # a carroceria do arquivo desce até o chão na frente (saia sob o para-choque): sai
+                 (r'/body_a', lambda c: None if c[2] < 0.09 and c[1] < -1.3 else 'pintura'),
+                 (r'/hood_a|/door[lr]f_a|/doorjamb|/doorsill', 'pintura'),
+                 (r'bumperr_a|gascap|exhaust', 'cromo'),
+                 (r'glass[lr]tl', 'lente_vermelha'), (r'taillight', 'lanterna_interna'),
+                 (r'foglight|headlight', 'lente'),
+                 (r'组件#181/组件#165', 'lente'), (r'组件#181/组件#166', 'refletor'),
+                 (r'glass', 'vidro'), (r'wipers', 'plastico'),
+                 (r'seat|steering|floor|doorcard|pedals|console|gauge|needles|engine|undercarriage|controlarm', 'interno')],
+        mapa={'[Translucent Glass Gray]': 'vidro', '[Color M02]': 'interno',
+              '[Color_008]': None, 'tyre1': None, 'MT (15)9': None, 'MT (15)8': None, 'MT (15)7': None,
+              'MT (15)3': 'refletor', 'Color_5': None, 'chrome1': None, 'metal rough': None,
+              '2021 Lamborghini Essenza SCV12_CSR2_Calliper_Color': None,
+              '2021 Lamborghini Essenza SCV12_CSR2_Wheel1A_Rotor': None,
+              '[0043_SaddleBrown]': None},
+        # o resto sem nome: dentro do cockpit é interior, fora é carroceria
+        padrao=lambda c: 'interno' if abs(c[0]) < 0.72 and -0.6 < c[1] < 1.0 and c[2] > 0.08 else 'pintura',
+        rodas=dict(y=(-1.233, 1.030), meia=0.745, R=0.300, L=0.235, aro=15, raios=8, largura=1.6),
+        emblemas=[],
+    ),
 }
 LUZES = ('lente', 'lente_vermelha', 'refletor', 'lanterna_interna', 'ambar', 'lanterna', 'drl')
 ORDEM = ['pintura', 'vidro', 'cromo', 'plastico', 'interno', 'lente_vermelha', 'lanterna', 'lanterna_interna',
          'lente', 'drl', 'refletor', 'bloqueio', 'grade', 'ambar', 'espelho']
 
-def categoria(cfg, nome_mat, c):
-    m = cfg['mapa'].get(nome_mat, 'plastico')
+def categoria(cfg, nome_mat, c, obnome=''):
+    for rx, cat in cfg.get('objetos', ()):
+        if re.search(rx, obnome): return cat(c) if callable(cat) else cat
+    m = cfg['mapa'].get(nome_mat, cfg.get('padrao', 'plastico'))
     return m(c) if callable(m) else m
 
 def dentro(c, caixa):
@@ -108,12 +149,12 @@ def montar(nome, cor=(0.38, 0.012, 0.018)):
         apagar = set()
         for f in bm.faces:
             c = f.calc_center_median()
-            if categoria(cfg, nomes[min(f.material_index, len(nomes) - 1)], c) is None or na_roda(c, cfg): apagar.add(f)
+            if categoria(cfg, nomes[min(f.material_index, len(nomes) - 1)], c, ob.name) is None or na_roda(c, cfg): apagar.add(f)
         # logos e letreiros: ilhas pequenas dentro das regiões de emblema (luzes ficam)
         for ilha in ilhas(bm):
             V = np.array([v.co for g in ilha for v in g.verts]); lo, hi = V.min(0), V.max(0)
             if (hi - lo).max() > 0.30: continue
-            cats = {categoria(cfg, nomes[min(g.material_index, len(nomes) - 1)], g.calc_center_median()) for g in ilha}
+            cats = {categoria(cfg, nomes[min(g.material_index, len(nomes) - 1)], g.calc_center_median(), ob.name) for g in ilha}
             if cats & set(LUZES): continue
             if cfg.get('manter_pintura') and cats == {'pintura'}: continue
             if any(dentro(lo, cx) and dentro(hi, cx) for cx in cfg['emblemas']): apagar.update(ilha)
@@ -122,7 +163,7 @@ def montar(nome, cor=(0.38, 0.012, 0.018)):
         bm.to_mesh(me); bm.free()
         if not me.polygons: bpy.data.objects.remove(ob); continue
         bpy.context.scene.collection.objects.link(ob)
-        cats = [categoria(cfg, nomes[min(p.material_index, len(nomes) - 1)], p.center) or 'plastico' for p in me.polygons]
+        cats = [categoria(cfg, nomes[min(p.material_index, len(nomes) - 1)], p.center, ob.name) or 'plastico' for p in me.polygons]
         me.materials.clear()
         for k in ORDEM: me.materials.append(M[k])
         me.polygons.foreach_set('material_index', [ORDEM.index(k) for k in cats])
