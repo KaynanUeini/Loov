@@ -18,10 +18,19 @@ def cam(nome, loc, alvo, lente, w, h, rot=None, orto=None):
     c.rotation_euler = rot if rot else (Vector(alvo) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
     sc.camera = c; sc.render.resolution_x, sc.render.resolution_y = w, h
     return c
-for nome in os.environ.get('CORES', 'vermelho').split(','):
+for nome in ([] if os.environ.get('SEM_POP') else os.environ.get('CORES', 'vermelho').split(',')):
     cor(nome)
     cam('pop', (-3.0, -3.5, 0.36), (0.05, -0.30, 0.60), 24, 1500, 1500)
     sc.render.filepath = os.path.join(saida, f'pop_{nome}.png'); bpy.ops.render.render(write_still=True)
+# GIROS: ângulos (graus) da câmera em volta do carro, pra a carta trocar a imagem conforme inclina
+if os.environ.get('GIROS'):
+    lx, ly, lz = (-3.0, -3.5, 0.36); r = math.hypot(lx, ly); a0 = math.atan2(ly, lx)
+    for nome in os.environ.get('CORES', 'vermelho').split(','):
+        cor(nome)
+        for g in [int(x) for x in os.environ['GIROS'].split(',')]:
+            a = a0 + math.radians(g)
+            cam('giro', (r * math.cos(a), r * math.sin(a), lz), (0.05, -0.30, 0.60), 24, 1000, 1000)
+            sc.render.filepath = os.path.join(saida, 'giro', f'{nome}_{g:+03d}.png'); bpy.ops.render.render(write_still=True)
 if os.environ.get('MAPA'):
     cor('vermelho')
     cam('mapa', (0, 0, 10), None, 50, 700, 400, rot=(0, 0, -math.pi / 2), orto=4.4)
