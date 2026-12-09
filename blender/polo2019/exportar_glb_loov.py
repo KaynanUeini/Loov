@@ -51,13 +51,30 @@ MAPA = [('pintura', 'pintura'), ('vidro', 'vidro'), ('plastico', 'plastico'), ('
         ('lente', 'farol'), ('refletor', 'cromo'), ('led_vermelho', 'lanterna'), ('led', 'led'),
         ('cromo', 'cromo'), ('interno', 'plastico'), ('roda_escura', 'grafite'), ('roda', 'roda'),
         ('disco', 'grafite'), ('pinca', 'grafite'), ('pneu', 'pneu'), ('espelho', 'cromo'), ('drl', 'led'),
-        ('junta', 'plastico'), ('farol', 'farol'), ('bloqueio', 'plastico')]
+        ('junta', 'plastico'), ('farol', 'farol'), ('bloqueio', 'plastico'), ('ambar', 'farol')]
 def web(m):
     if m is None: return W['plastico']
     nome = m.name[5:] if m.name.startswith('orig_') else m.name
     for pre, alvo in MAPA:
         if nome.startswith(pre): return W[alvo]
     print('material sem mapa:', m.name); return W['plastico']
+
+# vidro misturado com carroceria no mesmo objeto: separa o vidro antes,
+# senão a decimação da carroceria rasga o para-brisa
+mistos = [ob for ob in bpy.data.objects if ob.type == 'MESH' and len(ob.material_slots) > 1
+          and any(sl.material and 'vidro' in sl.material.name for sl in ob.material_slots)]
+for ob in mistos:
+    iv = {i for i, sl in enumerate(ob.material_slots) if sl.material and 'vidro' in sl.material.name}
+    nv = sum(1 for f in ob.data.polygons if f.material_index in iv)
+    if nv == 0 or nv == len(ob.data.polygons): continue
+    if ob.data.users > 1: ob.data = ob.data.copy()
+    bpy.ops.object.select_all(action='DESELECT')
+    bpy.context.view_layer.objects.active = ob; ob.select_set(True)
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='DESELECT')
+    for i, sl in enumerate(ob.material_slots):
+        if sl.material and 'vidro' in sl.material.name:
+            ob.active_material_index = i; bpy.ops.object.material_slot_select()
+    bpy.ops.mesh.separate(type='SELECTED'); bpy.ops.object.mode_set(mode='OBJECT')
 
 for ob in bpy.data.objects:
     if ob.type != 'MESH': continue
@@ -72,8 +89,9 @@ for ob in bpy.data.objects:
     if 'pneu' in ob.name:
         d = ob.modifiers.new('decima', 'DECIMATE'); d.ratio = 0.12
     # carroceria: decima (rodas e grade já são leves)
-    # capô, tampa traseira e vidros quebram com a decimação: ficam inteiros
-    if not ob.name.startswith(('roda', 'grade_loov', 'retrovisor', 'bonnet', 'boot', 'cam')) and len(ob.data.polygons) > 300:
+    # capô, tampa traseira e vidros (qualquer objeto com vidro) quebram com a decimação: ficam inteiros
+    so_vidro = bool(ob.material_slots) and all(sl.material is W['vidro'] for sl in ob.material_slots)
+    if not so_vidro and not ob.name.startswith(('roda', 'grade_loov', 'retrovisor', 'bonnet', 'boot', 'cam')) and len(ob.data.polygons) > 300:
         d = ob.modifiers.new('decima', 'DECIMATE'); d.ratio = RAZAO; d.use_collapse_triangulate = True
         # a normal ponderada precisa vir depois da decimação
         for md in list(ob.modifiers):

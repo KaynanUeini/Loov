@@ -8,7 +8,7 @@ sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; s
 sc.cycles.samples = int(os.environ.get('AMOSTRAS', '40')); sc.render.film_transparent = True
 for o in bpy.data.objects:
     if o.name.startswith('infinity_cove'): o.hide_render = True
-CORES = {'amarelo': (0.80, 0.50, 0.0), 'prata': (0.50, 0.51, 0.53), 'vermelho': (0.38, 0.012, 0.018), 'azul': (0.010, 0.06, 0.30), 'branco': (0.80, 0.80, 0.78), 'preto': (0.012, 0.012, 0.014)}
+CORES = {'cinza': (0.10, 0.105, 0.11), 'amarelo': (0.80, 0.50, 0.0), 'prata': (0.50, 0.51, 0.53), 'vermelho': (0.38, 0.012, 0.018), 'azul': (0.010, 0.06, 0.30), 'branco': (0.80, 0.80, 0.78), 'preto': (0.012, 0.012, 0.014)}
 def cor(nome):
     bpy.data.materials['pintura'].node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*CORES[nome], 1)
 def cam(nome, loc, alvo, lente, w, h, rot=None, orto=None):
