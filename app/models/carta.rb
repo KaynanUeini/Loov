@@ -20,7 +20,7 @@ class Carta
   # (largura/altura) de cada quadro do giro. Raridades provisórias.
   MODELOS = {
     "pollux" => { raridade: "comum", proporcao: 2.616 },
-    "vesper" => { raridade: "rara",  proporcao: 2.616 }
+    "vesper" => { raridade: "rara",  proporcao: 3.01 }
   }.freeze
 
   # Raridade: peso no sorteio, rótulo e o tema da carta (cores da Loov)
