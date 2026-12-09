@@ -16,7 +16,7 @@
   círculo a partir do toque.
 
   3D: a carta inclina pelo cursor (computador), pelo giroscópio (celular) ou
-  balança sozinha; o carro funde 13 renders (giro de -24° a +24°, de 4 em 4) pra
+  balança sozinha; o carro mostra 1 de 49 renders (giro de -24° a +24°, de 1 em 1) pra
   girar junto. "Reduzir movimento" do sistema: carta parada, sem balanço.
 %>
 <%
@@ -102,8 +102,11 @@
   .cc-num { font-family: 'JetBrains Mono', monospace; font-weight: 500; font-size: 1.2em; letter-spacing: .08em; }
   .cc-pil { height: 2.4em; padding: 0 1em; border-radius: 1.2em; background: var(--cc-pil); color: var(--cc-pil-t); display: inline-flex; align-items: center; font-family: 'JetBrains Mono', monospace; font-size: 1em; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; box-shadow: 0 .6em 1.4em rgba(0,0,0,.25); }
   .cc-carro { position: absolute; left: -9.2em; top: 5.2em; width: 48.4em; height: 30em; transform: translateZ(9.5em); pointer-events: none; filter: drop-shadow(0 1.8em 1.4em rgba(10,6,3,.45)); }
-  .cc-carro img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; }
-  .cc-carro img.is-on { opacity: 1; }
+  .cc-carro img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  /* folha com os 49 ângulos: mostra um quadro inteiro por vez (sem fundir = sem fantasma) */
+  .cc-giro { position: absolute; left: 0; top: 50%; width: 100%; aspect-ratio: var(--asp, 2.6); transform: translateY(-50%); background-repeat: no-repeat; background-size: calc(var(--cols) * 100%) calc(var(--rows) * 100%); visibility: hidden; }
+  .cc-carro.is-giro img { visibility: hidden; }
+  .cc-carro.is-giro .cc-giro { visibility: visible; }
   .cc-base { position: absolute; left: 2em; right: 2em; bottom: 2em; display: flex; flex-direction: column; gap: 1.2em; transform: translateZ(6em); color: var(--cc-tinta); }
   .cc-tipo { display: flex; align-items: baseline; gap: .8em; white-space: nowrap; }
   .cc-tipo em { font-family: 'Fraunces', Georgia, serif; font-style: italic; font-weight: 600; font-variation-settings: 'SOFT' 100, 'WONK' 1, 'opsz' 144; font-size: 2.4em; letter-spacing: -0.02em; color: var(--cc-dest); }
@@ -243,7 +246,7 @@
 
     <div class="ct-sec">
       <h2>Coleção</h2>
-      <small>Série 01 · Hatches</small>
+      <small>Série 01 · Primeira garagem</small>
     </div>
     <div class="ct-filtros" id="ct-filtros">
       <button type="button" class="ct-filtro is-on" data-f="todas">Todas</button>
@@ -305,7 +308,7 @@
   var CSRF = (document.querySelector('meta[name="csrf-token"]') || {}).content;
   var REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var MOUSE = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-  var GIROS = [-24, -20, -16, -12, -8, -4, 0, 4, 8, 12, 16, 20, 24], PASSO = 4;
+  var GIRO_MAX = 24;               // a carta inclina ±22° e o carro gira ±24°
   var $ = function (id) { return document.getElementById(id); };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function icon(n, size) { return window.feather && feather.icons[n] ? feather.icons[n].toSvg({ width: size, height: size }) : ''; }
@@ -316,12 +319,15 @@
 
   // ── HTML de uma carta ────────────────────────────────────────────────
   function frente(c) {
-    var imgs = GIROS.map(function (g) { return '<img src="' + esc(c.quadros[g]) + '" alt="' + (g === 0 ? esc(c.nome + ' ' + c.cor) : '') + '" data-g="' + g + '"' + (g === 0 ? ' class="is-on"' : '') + ' decoding="async">'; }).join('');
+    var linhas = Math.ceil(c.giro_n / c.giro_colunas);
+    var carro = '<div class="cc-carro" style="--asp:' + (+c.proporcao || 2.6) + ';--cols:' + c.giro_colunas + ';--rows:' + linhas + '">' +
+      '<img src="' + esc(c.imagem) + '" alt="' + esc(c.nome + ' ' + c.cor) + '" decoding="async">' +
+      '<div class="cc-giro" data-src="' + esc(c.giro) + '" data-n="' + c.giro_n + '" data-cols="' + c.giro_colunas + '" data-min="' + c.giro_min + '"></div></div>';
     return '<div class="cc-face"><div class="cc-curvas"></div><div class="cc-orb"></div>' + (c.raridade === 'lendaria' ? '<div class="cc-holo"></div>' : '') + '</div>' +
       '<div class="cc-nome-w"><div class="cc-nome">' + esc(c.nome.toUpperCase()) + '</div></div>' +
       '<div class="cc-chao"></div>' +
       '<div class="cc-top"><span class="cc-num">Nº ' + esc(c.numero) + '</span><span class="cc-pil">' + esc(c.raridade_rotulo) + '</span></div>' +
-      '<div class="cc-carro">' + imgs + '</div>' +
+      carro +
       '<div class="cc-base"><div class="cc-tipo"><em>' + esc(c.tipo) + '</em><span>' + esc(c.descricao) + ' · ' + esc(c.cor) + '</span></div>' +
         '<div class="cc-stats"><div><b>' + c.aro + '"</b><small>ARO</small></div><div><b>' + c.portas + '</b><small>PORTAS</small></div><div><b>' + esc(c.serie) + '</b><small>SÉRIE</small></div></div></div>' +
       '<div class="cc-brilho"></div>';
@@ -353,21 +359,34 @@
     t.style.setProperty('--cc-mx', (50 + ry * 2.2).toFixed(1) + '%');
     t.style.setProperty('--cc-my', (50 - rx * 3).toFixed(1) + '%');
     t.style.setProperty('--cc-ba', (.18 + .12 * at).toFixed(3));
-    // a carta inclina pra um lado = vemos o carro pelo outro. Entre dois
-    // renders vizinhos, o de baixo fica inteiro e o de cima entra aos poucos.
-    var g = Math.max(GIROS[0], Math.min(GIROS[GIROS.length - 1], -ry * 24 / 22));
-    var pos = (g - GIROS[0]) / PASSO, i = Math.min(Math.floor(pos), GIROS.length - 2), f = pos - i;
-    var imgs = el._imgs;
-    if (!imgs || !imgs.length || !imgs[0].isConnected) imgs = el._imgs = Array.prototype.slice.call(el.querySelectorAll('.cc-carro img'));
-    if (!imgs.length) return;
-    var chave = i + ':' + f.toFixed(2);
-    if (el._q === chave) return;
-    el._q = chave;
-    for (var k = 0; k < imgs.length; k++) {
-      var o = k === i ? 1 : (k === i + 1 ? f : 0);
-      if (imgs[k]._o !== o) { imgs[k]._o = o; imgs[k].style.opacity = o; }
-    }
+    // a carta inclina pra um lado = vemos o carro pelo outro: um quadro por grau
+    var gi = el._giro;
+    if (!gi || !gi.isConnected) gi = el._giro = el.querySelector('.cc-giro');
+    if (!gi) return;
+    var n = +gi.dataset.n, cols = +gi.dataset.cols, linhas = Math.ceil(n / cols);
+    var g = Math.max(-GIRO_MAX, Math.min(GIRO_MAX, -ry * GIRO_MAX / 22));
+    var q = Math.max(0, Math.min(n - 1, Math.round(g - (+gi.dataset.min))));
+    if (el._q === q) return;
+    el._q = q;
+    var col = q % cols, lin = Math.floor(q / cols);
+    gi.style.backgroundPosition = (cols > 1 ? col / (cols - 1) * 100 : 0) + '% ' + (linhas > 1 ? lin / (linhas - 1) * 100 : 0) + '%';
   }
+  // folha do giro: baixa quando a carta aparece na tela; até lá fica a imagem parada
+  var folhas = {};
+  function carregaGiro(el) {
+    var gi = el.querySelector('.cc-giro'); if (!gi || gi._pedido) return;
+    gi._pedido = true;
+    var url = gi.dataset.src;
+    folhas[url] = folhas[url] || new Promise(function (ok, erro) { var im = new Image(); im.onload = ok; im.onerror = erro; im.src = url; });
+    folhas[url].then(function () {
+      gi.style.backgroundImage = 'url("' + url + '")';
+      el._q = null; desenha(el);
+      gi.parentNode.classList.add('is-giro');
+    }).catch(function () {});
+  }
+  var vigia = 'IntersectionObserver' in window ? new IntersectionObserver(function (es) {
+    es.forEach(function (e) { if (e.isIntersecting) { carregaGiro(e.target); vigia.unobserve(e.target); } });
+  }, { rootMargin: '200px' }) : null;
   // aplica = define o alvo; quem move de verdade é o laço
   function aplica(el, rx, ry, ativo) {
     el._arx = rx; el._ary = ry; el._aat = ativo ? 1 : 0;
@@ -391,7 +410,8 @@
         el._dedo = Date.now(); aplica(el, (0.5 - y) * 30, (x - 0.5) * 44, true);
       }, { passive: true });
     }
-    el._rx = null; el._q = null; el._imgs = null; el._tilt = null;
+    el._rx = null; el._q = null; el._giro = null; el._tilt = null;
+    if (el.querySelector('.cc-giro')) { if (vigia) vigia.observe(el); else carregaGiro(el); }
     aplica(el, 0, 0, false);
     vivas.add(el);
   }
@@ -483,7 +503,7 @@
     $('ct-dt-blocos').innerHTML = '<div><b>' + c.aro + '"</b><small>Aro</small></div><div><b>' + c.portas + '</b><small>Portas</small></div><div><b>×' + c.qtd + '</b><small>Você tem</small></div>';
     $('ct-dt-lins').innerHTML =
       '<div class="ct-dt-lin"><span>Raridade</span><b>' + esc(c.raridade_rotulo) + '</b></div>' +
-      '<div class="ct-dt-lin"><span>Série</span><b>' + esc(c.serie) + ' · Hatches</b></div>' +
+      '<div class="ct-dt-lin"><span>Série</span><b>' + esc(c.serie) + ' · ' + esc(c.tipo) + '</b></div>' +
       (c.desde ? '<div class="ct-dt-lin"><span>Primeira vez</span><b>' + esc(c.desde) + '</b></div>' : '');
     botaoRota();
     var dt = $('ct-dt'); dt.classList.add('is-on');

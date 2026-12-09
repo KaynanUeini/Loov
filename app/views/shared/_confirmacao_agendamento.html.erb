@@ -28,7 +28,7 @@
   <script>
     window.LoovCartas = <%= raw({ faltam: current_user.lavagens_pra_proxima_carta(_lav), por: Carta::LAVAGENS_POR_CARTA,
                                   abrir: current_user.cartas_para_abrir(_lav),
-                                  rota: current_user.carta_da_rota&.slice(:nome, :pintura) }.to_json) %>;
+                                  rota: current_user.carta_da_rota&.slice(:nome, :pintura, :modelo_3d) }.to_json) %>;
   </script>
 <% end %>
 <style>
@@ -428,7 +428,7 @@
     });
   }
   // ── Carrinho 3D na rota (teste) ──────────────────────────────────────────
-  // three.js desenha o modelo (public/modelos/hatch.glb, feito no Blender)
+  // three.js desenha o modelo (public/modelos/hatch.glb ou esportivo.glb, feitos no Blender)
   // dentro do próprio mapa, numa camada personalizada do MapLibre. O carro
   // tem o tamanho de ~46 px na tela em qualquer zoom (no tamanho real, numa
   // rota inteira, ele sumiria) e aponta pra onde está indo.
@@ -440,7 +440,9 @@
     var pronto = window.THREE && THREE.GLTFLoader ? Promise.resolve() : carregaJS(TRES + 'three.min.js').then(function () { return carregaJS(TRES + 'GLTFLoader.js'); });
     var desistiu = false, espera = setTimeout(function () { desistiu = true; ok(null); }, 9000);
     pronto.then(function () {
-      new THREE.GLTFLoader().load('/modelos/hatch.glb', function (g) {
+      // a carta escolhida decide o modelo (hatch ou esportivo); sem carta, o hatch de sempre
+      var modelo = (window.LoovCartas && LoovCartas.rota && /^[a-z0-9]+$/.test(LoovCartas.rota.modelo_3d || '')) ? LoovCartas.rota.modelo_3d : 'hatch';
+      new THREE.GLTFLoader().load('/modelos/' + modelo + '.glb', function (g) {
         if (desistiu) return;
         clearTimeout(espera);
         pintaCarro(g.scene);

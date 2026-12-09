@@ -51,7 +51,7 @@ MAPA = [('pintura', 'pintura'), ('vidro', 'vidro'), ('plastico', 'plastico'), ('
         ('lente', 'farol'), ('refletor', 'cromo'), ('led_vermelho', 'lanterna'), ('led', 'led'),
         ('cromo', 'cromo'), ('interno', 'plastico'), ('roda_escura', 'grafite'), ('roda', 'roda'),
         ('disco', 'grafite'), ('pinca', 'grafite'), ('pneu', 'pneu'), ('espelho', 'cromo'), ('drl', 'led'),
-        ('junta', 'plastico'), ('farol', 'farol')]
+        ('junta', 'plastico'), ('farol', 'farol'), ('bloqueio', 'plastico')]
 def web(m):
     if m is None: return W['plastico']
     nome = m.name[5:] if m.name.startswith('orig_') else m.name
