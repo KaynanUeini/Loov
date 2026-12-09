@@ -14,10 +14,13 @@ bpy.ops.wm.open_mainfile(filepath=origem)
 # tira estúdio, luzes, câmeras e o interior (o vidro é opaco no mapa, não aparece)
 FORA = ('infinity_cove', 'softbox', 'int1', 'int2', 'int3', 'interior')
 for ob in list(bpy.data.objects):
-    sem_carro = ob.type == 'MESH' and any(sl.material and sl.material.name.startswith('ring_light') for sl in ob.material_slots)
+    sem_carro = ob.type == 'MESH' and any(sl.material and sl.material.name.startswith(('ring_light', 'orig_ring_light')) for sl in ob.material_slots)
     if ob.type in ('LIGHT', 'CAMERA') or ob.name.startswith(FORA) or sem_carro:
         bpy.data.objects.remove(ob)
 
+# os materiais antigos saem do caminho, pra os novos ficarem com o nome exato ("pintura", não "pintura.001")
+for m in list(bpy.data.materials):
+    m.name = 'orig_' + m.name
 # materiais simples (sem nós procedurais), mesma paleta do hatch.glb antigo
 def mat(nome, cor, metal, rug):
     m = bpy.data.materials.new('web_' + nome); m.use_nodes = True
@@ -51,8 +54,9 @@ MAPA = [('pintura', 'pintura'), ('vidro', 'vidro'), ('plastico', 'plastico'), ('
         ('junta', 'plastico'), ('farol', 'farol')]
 def web(m):
     if m is None: return W['plastico']
+    nome = m.name[5:] if m.name.startswith('orig_') else m.name
     for pre, alvo in MAPA:
-        if m.name.startswith(pre): return W[alvo]
+        if nome.startswith(pre): return W[alvo]
     print('material sem mapa:', m.name); return W['plastico']
 
 for ob in bpy.data.objects:
