@@ -20,7 +20,9 @@ class Carta
   # (largura/altura) de cada quadro do giro. Raridades provisórias.
   MODELOS = {
     "pollux" => { raridade: "comum", proporcao: 2.616 },
-    "vesper" => { raridade: "rara",  proporcao: 3.01 }
+    "vesper" => { raridade: "rara",  proporcao: 3.01 },
+    "sirius" => { raridade: "comum", proporcao: 2.731 },
+    "altair" => { raridade: "comum", proporcao: 2.661 }
   }.freeze
 
   # Raridade: peso no sorteio, rótulo e o tema da carta (cores da Loov)
@@ -50,7 +52,25 @@ class Carta
                            aro: 19, portas: 2, pintura: "#b9bcc0", modelo_3d: "esportivo" },
     "vesper-preto"    => { modelo: "vesper", nome: "Vesper", tipo: "Esportivo", descricao: "coupé · 2012",
                            cor: "preto",    cor_nome: "Preto",    serie: "01", numero: "006",
-                           aro: 19, portas: 2, pintura: "#141416", modelo_3d: "esportivo" }
+                           aro: 19, portas: 2, pintura: "#141416", modelo_3d: "esportivo" },
+    "sirius-branco" => { modelo: "sirius", nome: "Sirius", tipo: "Sedã", descricao: "médio · 2016",
+                           cor: "branco", cor_nome: "Branco", serie: "01", numero: "007",
+                           aro: 18, portas: 4, pintura: "#e9e8e2", modelo_3d: "sirius" },
+    "sirius-azul" => { modelo: "sirius", nome: "Sirius", tipo: "Sedã", descricao: "médio · 2016",
+                           cor: "azul", cor_nome: "Azul", serie: "01", numero: "008",
+                           aro: 18, portas: 4, pintura: "#173a8c", modelo_3d: "sirius" },
+    "sirius-prata" => { modelo: "sirius", nome: "Sirius", tipo: "Sedã", descricao: "médio · 2016",
+                           cor: "prata", cor_nome: "Prata", serie: "01", numero: "009",
+                           aro: 18, portas: 4, pintura: "#b9bcc0", modelo_3d: "sirius" },
+    "altair-vermelho" => { modelo: "altair", nome: "Altair", tipo: "Hatch", descricao: "esportivo · 2015",
+                           cor: "vermelho", cor_nome: "Vermelho", serie: "01", numero: "010",
+                           aro: 18, portas: 3, pintura: "#a3151b", modelo_3d: "altair" },
+    "altair-cinza" => { modelo: "altair", nome: "Altair", tipo: "Hatch", descricao: "esportivo · 2015",
+                           cor: "cinza", cor_nome: "Cinza", serie: "01", numero: "011",
+                           aro: 18, portas: 3, pintura: "#595b5c", modelo_3d: "altair" },
+    "altair-preto" => { modelo: "altair", nome: "Altair", tipo: "Hatch", descricao: "esportivo · 2015",
+                           cor: "preto", cor_nome: "Preto", serie: "01", numero: "012",
+                           aro: 18, portas: 3, pintura: "#141416", modelo_3d: "altair" }
   }.freeze
 
   def self.raridade(c) = MODELOS.dig(c[:modelo], :raridade) || "comum"
