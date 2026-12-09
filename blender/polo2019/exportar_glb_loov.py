@@ -1,0 +1,93 @@
+# Exporta o carro final (carro_loov.blend, feito por carro_ref.py) como GLB leve para o app:
+# mesma convenção do hatch.glb antigo — frente em +X, chão em z=0, centro na origem, Y pra cima no glTF.
+# Uso: python exportar_glb_loov.py -- <carro_loov.blend> <saida.glb>
+# Env: RAZAO (decimação da carroceria, padrão 0.35)
+import sys, os, math
+import bpy
+
+args = sys.argv[sys.argv.index('--') + 1:]
+origem, destino = args[0], args[1]
+RAZAO = float(os.environ.get('RAZAO', '0.35'))
+
+bpy.ops.wm.open_mainfile(filepath=origem)
+
+# tira estúdio, luzes, câmeras e o interior (o vidro é opaco no mapa, não aparece)
+FORA = ('infinity_cove', 'softbox', 'int1', 'int2', 'int3', 'interior')
+for ob in list(bpy.data.objects):
+    sem_carro = ob.type == 'MESH' and any(sl.material and sl.material.name.startswith('ring_light') for sl in ob.material_slots)
+    if ob.type in ('LIGHT', 'CAMERA') or ob.name.startswith(FORA) or sem_carro:
+        bpy.data.objects.remove(ob)
+
+# materiais simples (sem nós procedurais), mesma paleta do hatch.glb antigo
+def mat(nome, cor, metal, rug):
+    m = bpy.data.materials.new('web_' + nome); m.use_nodes = True
+    b = m.node_tree.nodes['Principled BSDF']
+    b.inputs['Base Color'].default_value = (*cor, 1.0)
+    b.inputs['Metallic'].default_value = metal
+    b.inputs['Roughness'].default_value = rug
+    m.name = nome
+    return m
+
+W = {
+    'pintura':   mat('pintura',   (0.342, 0.011, 0.014), 0.35, 0.32),
+    'vidro':     mat('vidro',     (0.007, 0.009, 0.011), 0.0, 0.14),
+    'plastico':  mat('plastico',  (0.011, 0.011, 0.012), 0.0, 0.6),
+    'grade':     mat('grade',     (0.020, 0.020, 0.022), 0.2, 0.5),
+    'farol':     mat('farol',     (0.624, 0.672, 0.716), 0.2, 0.05),
+    'lanterna':  mat('lanterna',  (0.631, 0.005, 0.012), 0.0, 0.1),
+    'lant_int':  mat('lant_int',  (0.180, 0.004, 0.008), 0.3, 0.2),
+    'cromo':     mat('cromo',     (0.694, 0.694, 0.672), 0.5, 0.12),
+    'led':       mat('led',       (0.922, 0.939, 1.0), 0.0, 0.2),
+    'roda':      mat('roda',      (0.55, 0.56, 0.57), 0.5, 0.25),
+    'grafite':   mat('grafite',   (0.042, 0.045, 0.05), 0.8, 0.3),
+    'pneu':      mat('pneu',      (0.008, 0.008, 0.008), 0.0, 0.88),
+}
+# material antigo -> material web (pelo prefixo do nome)
+MAPA = [('pintura', 'pintura'), ('vidro', 'vidro'), ('plastico', 'plastico'), ('grade', 'grade'),
+        ('lente_vermelha', 'lanterna'), ('lanterna_interna', 'lant_int'), ('lanterna', 'lanterna'),
+        ('lente', 'farol'), ('refletor', 'cromo'), ('led_vermelho', 'lanterna'), ('led', 'led'),
+        ('cromo', 'cromo'), ('interno', 'plastico'), ('roda_escura', 'grafite'), ('roda', 'roda'),
+        ('disco', 'grafite'), ('pinca', 'grafite'), ('pneu', 'pneu'), ('espelho', 'cromo'), ('drl', 'led'),
+        ('junta', 'plastico'), ('farol', 'farol')]
+def web(m):
+    if m is None: return W['plastico']
+    for pre, alvo in MAPA:
+        if m.name.startswith(pre): return W[alvo]
+    print('material sem mapa:', m.name); return W['plastico']
+
+for ob in bpy.data.objects:
+    if ob.type != 'MESH': continue
+    for s in ob.material_slots:
+        if s.material not in W.values():
+            s.material = web(s.material)
+    # subdivisão leve nas rodas/pneus
+    for md in ob.modifiers:
+        if md.type == 'SUBSURF':
+            md.levels = md.render_levels = 0
+    # pneu: malha original muito densa pra 54 px de carro na tela
+    if 'pneu' in ob.name:
+        d = ob.modifiers.new('decima', 'DECIMATE'); d.ratio = 0.12
+    # carroceria: decima (rodas e grade já são leves)
+    # capô, tampa traseira e vidros quebram com a decimação: ficam inteiros
+    if not ob.name.startswith(('roda', 'grade_loov', 'retrovisor', 'bonnet', 'boot', 'cam')) and len(ob.data.polygons) > 300:
+        d = ob.modifiers.new('decima', 'DECIMATE'); d.ratio = RAZAO; d.use_collapse_triangulate = True
+        # a normal ponderada precisa vir depois da decimação
+        for md in list(ob.modifiers):
+            if md.type == 'WEIGHTED_NORMAL':
+                n = ob.modifiers.new('WN2', 'WEIGHTED_NORMAL'); n.keep_sharp = True
+                ob.modifiers.remove(md)
+
+# frente (-Y) -> +X, tudo sob uma raiz
+raiz = bpy.data.objects.new('loov_hatch', None); bpy.context.scene.collection.objects.link(raiz)
+raiz.rotation_euler = (0, 0, math.pi / 2)
+for ob in bpy.data.objects:
+    if ob is not raiz and ob.parent is None: ob.parent = raiz
+
+bpy.ops.export_scene.gltf(filepath=destino, export_format='GLB', export_apply=True, export_yup=True,
+                          export_texcoords=False, export_normals=True, export_cameras=False, export_lights=False)
+dg = bpy.context.evaluated_depsgraph_get()
+tris = sum(len(o.evaluated_get(dg).data.loop_triangles) for o in bpy.data.objects if o.type == 'MESH')
+if os.environ.get('LISTA'):
+    for o in sorted((o for o in bpy.data.objects if o.type == 'MESH'), key=lambda o: -len(o.evaluated_get(dg).data.loop_triangles))[:12]:
+        print(' ', o.name, len(o.evaluated_get(dg).data.loop_triangles))
+print('GLB', destino, os.path.getsize(destino) // 1024, 'KB', tris, 'triângulos')

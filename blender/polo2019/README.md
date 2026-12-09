@@ -20,6 +20,17 @@ python folha.py saida saida/auditoria.jpg
 python exportar_glb.py -- ../../public/modelos/polo2019.glb
 ```
 
+### Carro da rota no app (`public/modelos/hatch.glb`)
+
+O carro que anda na rota da tela "Agendado" sai do modelo final (`carro_ref.py` →
+`carro_loov.blend`). Mesma convenção do arquivo antigo: frente em +X, chão em z=0,
+centro na origem, Y pra cima no glTF, ~4,1 m de comprimento. Sem interior, pneus e
+carroceria decimados (capô, tampa traseira e vidros ficam inteiros), materiais simples.
+
+```sh
+RAZAO=0.35 python exportar_glb_loov.py -- carro_loov.blend ../../public/modelos/hatch.glb
+```
+
 Com o Blender instalado: `blender -b --python construir.py -- saida`.
 
 ## Arquivos
