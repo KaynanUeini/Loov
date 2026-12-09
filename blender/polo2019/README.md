@@ -44,3 +44,4 @@ Com o Blender instalado: `blender -b --python construir.py -- saida`.
 - `ajuste.py`: ajusta a casca guia à referência por mínimos quadrados (gera `cage_ajustado.npy`).
 - `carro_loov.py`: projeta a casca na referência, alisa as chapas, aplica as diferenças (grade em colmeia, sem emblemas, rodas e retrovisores próprios, assinatura de LED) e salva `carro_loov.blend`.
 - `render_loov.py`: renders da carta, herói, traseira e ícone da rota (fundo transparente).
+- `carro_ref.py`: versão final das cartas, montada direto sobre a malha de referência (superfícies limpas). Remove emblemas, letreiro e antena, troca grade, rodas e retrovisores, e reclassifica materiais (pintura, vidro, faróis, lanternas).
