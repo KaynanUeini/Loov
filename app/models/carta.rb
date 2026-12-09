@@ -6,11 +6,11 @@
 # UserCard. Qualquer carta que ele tenha pode virar o carro da rota.
 #
 # Imagens: public/cartas/<modelo>/<cor>_<giro>.webp — o carro renderizado em
-# 7 ângulos (giro de -24° a +24°, de 8 em 8), pra carta trocar o quadro
-# conforme inclina (blender/polo2019/render_pop.py, GIROS=...).
+# 13 ângulos (giro de -24° a +24°, de 4 em 4); a carta funde um quadro no
+# outro conforme inclina (blender/polo2019/render_pop.py, GIROS=...).
 class Carta
   LAVAGENS_POR_CARTA = 10
-  GIROS = [-24, -16, -8, 0, 8, 16, 24].freeze
+  GIROS = (-24..24).step(4).to_a.freeze
 
   # Raridade: peso no sorteio, rótulo e o tema da carta (cores da Loov)
   RARIDADES = {

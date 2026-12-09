@@ -16,7 +16,7 @@
   círculo a partir do toque.
 
   3D: a carta inclina pelo cursor (computador), pelo giroscópio (celular) ou
-  balança sozinha; o carro troca entre 7 renders (giro de -24° a +24°) pra
+  balança sozinha; o carro funde 13 renders (giro de -24° a +24°, de 4 em 4) pra
   girar junto. "Reduzir movimento" do sistema: carta parada, sem balanço.
 %>
 <%
@@ -85,7 +85,7 @@
 
   /* ── A carta (tudo em em: 1em = 1/30 da largura) ───────────────────── */
   .cc { --w: 260px; font-size: calc(var(--w) / 30); width: 30em; height: 44em; perspective: 90em; position: relative; -webkit-tap-highlight-color: transparent; }
-  .cc-tilt { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .12s linear; will-change: transform; }
+  .cc-tilt { position: absolute; inset: 0; transform-style: preserve-3d; will-change: transform; }
   .cc-face { position: absolute; inset: 0; border-radius: 2.2em; overflow: hidden; background: var(--cc-bg);
     box-shadow: var(--cc-sx, 0) var(--cc-sy, 3em) 6em -2.2em rgba(20,14,9,.6), 0 .2em .4em rgba(20,14,9,.18), inset 0 .1em 0 rgba(255,255,255,.14); }
   .cc-face::before { content: ''; position: absolute; inset: 0; opacity: .22; mix-blend-mode: overlay; pointer-events: none;
@@ -101,8 +101,8 @@
   .cc-top { position: absolute; left: 2em; right: 2em; top: 2em; display: flex; justify-content: space-between; align-items: center; transform: translateZ(4.6em); color: var(--cc-tinta); }
   .cc-num { font-family: 'JetBrains Mono', monospace; font-weight: 500; font-size: 1.2em; letter-spacing: .08em; }
   .cc-pil { height: 2.4em; padding: 0 1em; border-radius: 1.2em; background: var(--cc-pil); color: var(--cc-pil-t); display: inline-flex; align-items: center; font-family: 'JetBrains Mono', monospace; font-size: 1em; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; box-shadow: 0 .6em 1.4em rgba(0,0,0,.25); }
-  .cc-carro { position: absolute; left: -9.2em; top: 5.2em; width: 48.4em; height: 30em; transform: translateZ(9.5em); pointer-events: none; }
-  .cc-carro img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; filter: drop-shadow(0 1.8em 1.4em rgba(10,6,3,.45)); }
+  .cc-carro { position: absolute; left: -9.2em; top: 5.2em; width: 48.4em; height: 30em; transform: translateZ(9.5em); pointer-events: none; filter: drop-shadow(0 1.8em 1.4em rgba(10,6,3,.45)); }
+  .cc-carro img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; }
   .cc-carro img.is-on { opacity: 1; }
   .cc-base { position: absolute; left: 2em; right: 2em; bottom: 2em; display: flex; flex-direction: column; gap: 1.2em; transform: translateZ(6em); color: var(--cc-tinta); }
   .cc-tipo { display: flex; align-items: baseline; gap: .8em; white-space: nowrap; }
@@ -305,7 +305,7 @@
   var CSRF = (document.querySelector('meta[name="csrf-token"]') || {}).content;
   var REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var MOUSE = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-  var GIROS = [-24, -16, -8, 0, 8, 16, 24];
+  var GIROS = [-24, -20, -16, -12, -8, -4, 0, 4, 8, 12, 16, 20, 24], PASSO = 4;
   var $ = function (id) { return document.getElementById(id); };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function icon(n, size) { return window.feather && feather.icons[n] ? feather.icons[n].toSvg({ width: size, height: size }) : ''; }
@@ -338,23 +338,40 @@
   }
 
   // ── 3D: inclinação, brilho, sombra e o quadro do carro ───────────────
+  // Cada carta tem um alvo (cursor, dedo, giroscópio ou balanço) e uma posição
+  // atual que persegue o alvo com amortecimento, a 60 fps. Assim o movimento
+  // nunca pula, mesmo quando o sensor manda leituras tremidas ou espaçadas.
   var vivas = new Set();          // cartas na tela que balançam / seguem o giroscópio
-  function aplica(el, rx, ry, ativo) {
-    var t = el.querySelector('.cc-tilt'); if (!t) return;
-    t.style.transform = 'rotateX(' + rx.toFixed(2) + 'deg) rotateY(' + ry.toFixed(2) + 'deg)' + (ativo ? ' scale(1.05)' : '');
+  function desenha(el) {
+    var t = el._tilt || (el._tilt = el.querySelector('.cc-tilt')); if (!t || !t.isConnected) { t = el._tilt = el.querySelector('.cc-tilt'); if (!t) return; }
+    var rx = el._rx, ry = el._ry, at = el._at;
+    t.style.transform = 'rotateX(' + rx.toFixed(2) + 'deg) rotateY(' + ry.toFixed(2) + 'deg) scale(' + (1 + .05 * at).toFixed(3) + ')';
     t.style.setProperty('--cc-sx', (-ry * .14).toFixed(2) + 'em');
     t.style.setProperty('--cc-sy', (3 + rx * .15).toFixed(2) + 'em');
     t.style.setProperty('--cc-px', (ry * .05).toFixed(2) + 'em');
     t.style.setProperty('--cc-py', (-rx * .05).toFixed(2) + 'em');
-    t.style.setProperty('--cc-mx', (50 + ry * 2.2).toFixed(0) + '%');
-    t.style.setProperty('--cc-my', (50 - rx * 3).toFixed(0) + '%');
-    t.style.setProperty('--cc-ba', ativo ? .3 : .18);
-    // a carta inclina pra um lado = vemos o carro pelo outro
-    var alvo = -ry * 24 / 22, g = GIROS.reduce(function (a, b) { return Math.abs(b - alvo) < Math.abs(a - alvo) ? b : a; });
-    if (el._g !== g) {
-      el._g = g;
-      el.querySelectorAll('.cc-carro img').forEach(function (im) { im.classList.toggle('is-on', +im.dataset.g === g); });
+    t.style.setProperty('--cc-mx', (50 + ry * 2.2).toFixed(1) + '%');
+    t.style.setProperty('--cc-my', (50 - rx * 3).toFixed(1) + '%');
+    t.style.setProperty('--cc-ba', (.18 + .12 * at).toFixed(3));
+    // a carta inclina pra um lado = vemos o carro pelo outro. Entre dois
+    // renders vizinhos, o de baixo fica inteiro e o de cima entra aos poucos.
+    var g = Math.max(GIROS[0], Math.min(GIROS[GIROS.length - 1], -ry * 24 / 22));
+    var pos = (g - GIROS[0]) / PASSO, i = Math.min(Math.floor(pos), GIROS.length - 2), f = pos - i;
+    var imgs = el._imgs;
+    if (!imgs || !imgs.length || !imgs[0].isConnected) imgs = el._imgs = Array.prototype.slice.call(el.querySelectorAll('.cc-carro img'));
+    if (!imgs.length) return;
+    var chave = i + ':' + f.toFixed(2);
+    if (el._q === chave) return;
+    el._q = chave;
+    for (var k = 0; k < imgs.length; k++) {
+      var o = k === i ? 1 : (k === i + 1 ? f : 0);
+      if (imgs[k]._o !== o) { imgs[k]._o = o; imgs[k].style.opacity = o; }
     }
+  }
+  // aplica = define o alvo; quem move de verdade é o laço
+  function aplica(el, rx, ry, ativo) {
+    el._arx = rx; el._ary = ry; el._aat = ativo ? 1 : 0;
+    if (el._rx == null) { el._rx = rx; el._ry = ry; el._at = el._aat; desenha(el); }
   }
   function vive(el, i) {
     el._fase = i * 1.7;
@@ -374,6 +391,8 @@
         el._dedo = Date.now(); aplica(el, (0.5 - y) * 30, (x - 0.5) * 44, true);
       }, { passive: true });
     }
+    el._rx = null; el._q = null; el._imgs = null; el._tilt = null;
+    aplica(el, 0, 0, false);
     vivas.add(el);
   }
   // giroscópio (celular): inclinar o aparelho inclina as cartas
@@ -395,14 +414,24 @@
       document.addEventListener('touchend', function pede() { document.removeEventListener('touchend', pede); pedeGiro(); }, { once: true });
     } else ouveGiro();
   }
-  // um laço só pra todas: balanço automático quando ninguém está mexendo
+  // um laço só pra todas: escolhe o alvo (balanço quando ninguém mexe) e
+  // aproxima a posição atual dele com amortecimento independente do fps
+  var antes = 0;
   function laco(ts) {
-    var t = ts / 1000;
+    var t = ts / 1000, dt = antes ? Math.min(.05, t - antes) : .016; antes = t;
     vivas.forEach(function (el) {
       if (!el.isConnected) { vivas.delete(el); return; }
-      if (el._mao || (el._dedo && Date.now() - el._dedo < 900)) return;
-      if (giro) aplica(el, giro.rx, giro.ry, false);
-      else aplica(el, 6 * Math.sin(t * .7 + el._fase * .5), 16 * Math.sin(t * .9 + el._fase), false);
+      var mexendo = el._mao || (el._dedo && Date.now() - el._dedo < 900);
+      if (!mexendo) {
+        if (giro) aplica(el, giro.rx, giro.ry, false);
+        else aplica(el, 6 * Math.sin(t * .7 + el._fase * .5), 16 * Math.sin(t * .9 + el._fase), false);
+      }
+      // mão/dedo respondem rápido; giroscópio é filtrado mais (ele treme)
+      var k = 1 - Math.exp(-dt * (mexendo ? 14 : (giro ? 7 : 20)));
+      el._rx += (el._arx - el._rx) * k;
+      el._ry += (el._ary - el._ry) * k;
+      el._at += (el._aat - el._at) * (1 - Math.exp(-dt * 10));
+      desenha(el);
     });
     requestAnimationFrame(laco);
   }
