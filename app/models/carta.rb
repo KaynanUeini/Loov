@@ -22,7 +22,9 @@ class Carta
     "pollux" => { raridade: "comum", proporcao: 2.616 },
     "vesper" => { raridade: "rara",  proporcao: 3.01 },
     "sirius" => { raridade: "comum", proporcao: 2.731 },
-    "altair" => { raridade: "comum", proporcao: 2.661 }
+    "altair" => { raridade: "comum", proporcao: 2.661 },
+    "antares" => { raridade: "lendaria", proporcao: 3.229 },
+    "mira"    => { raridade: "comum",    proporcao: 2.51 }
   }.freeze
 
   # Raridade: peso no sorteio, rótulo e o tema da carta (cores da Loov)
@@ -70,7 +72,25 @@ class Carta
                            aro: 18, portas: 3, pintura: "#595b5c", modelo_3d: "altair" },
     "altair-preto" => { modelo: "altair", nome: "Altair", tipo: "Hatch", descricao: "esportivo · 2015",
                            cor: "preto", cor_nome: "Preto", serie: "01", numero: "012",
-                           aro: 18, portas: 3, pintura: "#141416", modelo_3d: "altair" }
+                           aro: 18, portas: 3, pintura: "#141416", modelo_3d: "altair" },
+    "antares-azul" => { modelo: "antares", nome: "Antares", tipo: "Roadster", descricao: "clássico · 1965",
+                           cor: "azul", cor_nome: "Azul", serie: "01", numero: "013",
+                           aro: 15, portas: 2, pintura: "#173a8c", modelo_3d: "antares" },
+    "antares-vermelho" => { modelo: "antares", nome: "Antares", tipo: "Roadster", descricao: "clássico · 1965",
+                           cor: "vermelho", cor_nome: "Vermelho", serie: "01", numero: "014",
+                           aro: 15, portas: 2, pintura: "#a3151b", modelo_3d: "antares" },
+    "antares-preto" => { modelo: "antares", nome: "Antares", tipo: "Roadster", descricao: "clássico · 1965",
+                           cor: "preto", cor_nome: "Preto", serie: "01", numero: "015",
+                           aro: 15, portas: 2, pintura: "#141416", modelo_3d: "antares" },
+    "mira-amarelo" => { modelo: "mira", nome: "Mira", tipo: "Hatch", descricao: "compacto · 2020",
+                           cor: "amarelo", cor_nome: "Amarelo", serie: "01", numero: "016",
+                           aro: 17, portas: 5, pintura: "#e0a400", modelo_3d: "mira" },
+    "mira-branco" => { modelo: "mira", nome: "Mira", tipo: "Hatch", descricao: "compacto · 2020",
+                           cor: "branco", cor_nome: "Branco", serie: "01", numero: "017",
+                           aro: 17, portas: 5, pintura: "#e9e8e2", modelo_3d: "mira" },
+    "mira-azul" => { modelo: "mira", nome: "Mira", tipo: "Hatch", descricao: "compacto · 2020",
+                           cor: "azul", cor_nome: "Azul", serie: "01", numero: "018",
+                           aro: 17, portas: 5, pintura: "#173a8c", modelo_3d: "mira" }
   }.freeze
 
   def self.raridade(c) = MODELOS.dig(c[:modelo], :raridade) || "comum"
