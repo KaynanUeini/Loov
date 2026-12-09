@@ -5,11 +5,16 @@ module Client
   #   GET   /client/cartas       coleção (HTML) ou resumo (JSON)
   #   POST  /client/cartas       abre uma carta (o servidor sorteia)
   #   PATCH /client/cartas/rota  carta do carro da rota (vazio = padrão)
+  #
+  # O app abre esta mesma página numa WebView (?app=1, sem a barra e o rodapé
+  # do site), mandando o token do app só na primeira requisição.
   class CartasController < ApplicationController
+    prepend_before_action :sessao_do_app, only: :index
     before_action :authenticate_user!
     before_action :ensure_client
 
     def index
+      @embed  = params[:app] == "1"
       @resumo = resumo
       respond_to do |format|
         format.html
@@ -64,8 +69,32 @@ module Client
         faltam: current_user.lavagens_pra_proxima_carta(lavagens),
         por_carta: Carta::LAVAGENS_POR_CARTA,
         lavagens: lavagens,
-        carta_rota: current_user.carta_da_rota&.dig(:chave)
+        carta_rota: current_user.carta_da_rota&.dig(:chave),
+        # o que o mapa do Agendado precisa pra desenhar o carro (app e site)
+        rota: current_user.carta_da_rota&.slice(:nome, :pintura, :modelo_3d)
       }
+    end
+
+    # Dentro do app: o token (Bearer) da primeira requisição vira sessão no
+    # cookie da WebView. Assim os fetch da página (abrir carta, escolher a da
+    # rota) e o recarregar funcionam sem o token. Se a WebView guardou a
+    # sessão de outra conta (trocou de login no app), vale a do token.
+    def sessao_do_app
+      return unless params[:app] == "1"
+      token = request.authorization.to_s[/\ABearer (.+)\z/, 1]
+      return if token.blank?
+
+      usuario = begin
+        Warden::JWTAuth::UserDecoder.new.call(token, :user, nil)
+      rescue StandardError
+        nil
+      end
+      return unless usuario
+
+      atual = warden.user(:user)
+      return if atual == usuario
+      sign_out(:user) if atual
+      bypass_sign_in(usuario, scope: :user)
     end
 
     def ensure_client

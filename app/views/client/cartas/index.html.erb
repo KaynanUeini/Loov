@@ -38,6 +38,7 @@
   .ct-head { padding: 8px 0; }
   .ct-back { width: 40px; height: 40px; border-radius: 50%; background: var(--sand); color: var(--ink) !important; display: inline-flex; align-items: center; justify-content: center; transition: background .15s; }
   .ct-back:hover { background: var(--stone); }
+  .ct-back[hidden] { display: none; }
   .ct-title { margin: 18px 0 0 !important; font-family: 'Space Grotesk', sans-serif !important; font-weight: 700; font-size: clamp(36px, 6vw, 72px); line-height: .98; letter-spacing: -0.04em; color: var(--ink) !important; }
   .ct-lead { margin: 14px 0 0 !important; max-width: 46ch; font-size: 15px !important; line-height: 22px !important; color: var(--graphite) !important; }
 
@@ -225,7 +226,8 @@
 <div class="ct">
   <div class="ct-wrap">
     <div class="ct-head">
-      <a class="ct-back" id="ct-back" href="/users/edit<%= qs %>" aria-label="Voltar"><i data-feather="chevron-left" style="width:18px;height:18px"></i></a>
+      <%# No app o voltar é o da própria tela do app %>
+      <a class="ct-back" id="ct-back" href="/users/edit<%= qs %>" aria-label="Voltar"<%= " hidden" if @embed %>><i data-feather="chevron-left" style="width:18px;height:18px"></i></a>
       <h1 class="ct-title">Cartas.</h1>
       <p class="ct-lead">A cada <%= r[:por_carta] %> lavagens você abre uma carta virada. O carro que sair vai pra coleção e pode andar na sua rota.</p>
     </div>
@@ -263,7 +265,7 @@
       <p class="ct-vazio">Nenhuma carta ainda. Faltam <b><%= r[:faltam] %></b> <%= r[:faltam] == 1 ? "lavagem" : "lavagens" %> pra primeira. Toda lavagem concluída conta.</p>
     <% end %>
   </div>
-  <%= render "shared/site_footer", audience: :client %>
+  <%= render "shared/site_footer", audience: :client unless @embed %>
 </div>
 
 <%# Detalhe de uma carta %>
