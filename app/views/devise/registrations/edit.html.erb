@@ -63,6 +63,12 @@
             <span class="ac-item-t"><b>Fidelidade</b><small id="ac-loy-sub">Nenhum cartão ainda</small></span>
             <i data-feather="chevron-right" class="ac-chev" style="width:16px;height:16px"></i>
           </a>
+          <a class="ac-item" href="/client/cartas<%= request.query_string.present? ? "?#{request.query_string}" : '' %>">
+            <span class="ac-item-ic"><i data-feather="layers" style="width:18px;height:18px"></i></span>
+            <span class="ac-item-t"><b>Cartas</b><small id="ac-cartas-sub">Carros colecionáveis</small></span>
+            <span class="ac-badge is-off" id="ac-cartas-badge"></span>
+            <i data-feather="chevron-right" class="ac-chev" style="width:16px;height:16px"></i>
+          </a>
           <a class="ac-item" href="/client/notifications">
             <span class="ac-item-ic"><i data-feather="bell" style="width:18px;height:18px"></i></span>
             <span class="ac-item-t"><b>Notificações</b><small id="ac-notif-sub">Tudo em dia</small></span>
@@ -254,6 +260,16 @@
         var perto = cards.filter(function (c) { return !c.milestone && c.visits_required - c.filled === 1; }).length;
         $('ac-loy-sub').textContent = cards.length + (cards.length === 1 ? ' cartão' : ' cartões') +
           (perto ? ' · ' + perto + ' perto da recompensa' : '');
+      });
+    // Cartas Loov: quantas na coleção, se tem carta pra abrir e quanto falta pra próxima.
+    fetch('/client/cartas', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
+      .then(function (c) {
+        if (!c) return;
+        $('ac-cartas-sub').textContent = c.para_abrir > 0 ? (c.para_abrir === 1 ? '1 carta pra abrir' : c.para_abrir + ' cartas pra abrir')
+          : (c.na_colecao ? c.na_colecao + ' de ' + c.total + ' · ' : '') + 'Próxima em ' + c.faltam + (c.faltam === 1 ? ' lavagem' : ' lavagens');
+        var bd = $('ac-cartas-badge');
+        if (c.para_abrir > 0) { bd.textContent = c.para_abrir; bd.classList.remove('is-off'); }
       });
     fetch('/client/notifications', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
       .then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; })

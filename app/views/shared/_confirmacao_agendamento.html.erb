@@ -21,6 +21,16 @@
     de onde o cliente veio) ou a localização já liberada no navegador,
     desenha a rota de carro até o lava-rápido e diz o tempo (GET /rota).
 %>
+<%# Cartas Loov: quanto falta pra próxima carta e a cor do carro da rota
+    (a carta que o cliente escolheu; sem escolha, o carro padrão). %>
+<% if current_user&.client? %>
+  <% _lav = current_user.lavagens_concluidas %>
+  <script>
+    window.LoovCartas = <%= raw({ faltam: current_user.lavagens_pra_proxima_carta(_lav), por: Carta::LAVAGENS_POR_CARTA,
+                                  abrir: current_user.cartas_para_abrir(_lav),
+                                  rota: current_user.carta_da_rota&.slice(:nome, :pintura) }.to_json) %>;
+  </script>
+<% end %>
 <style>
   /* Tudo tem que caber na tela sem rolar, botões inclusive. */
   .ok { max-width: 480px; margin: 0 auto; padding: 20px 20px 24px; }
@@ -65,6 +75,14 @@
   .ok-lm { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 100px; background: var(--coral-500); color: var(--cream); font-size: 11px; font-weight: 600; }
   .ok-lm svg { display: block; }
   .ok-aviso { margin: 8px 0 0; font-size: 12px; line-height: 16px; color: var(--graphite); }
+  /* Cartas Loov: uma linha no fim do cartão, sem cor nova (o coral é do check). */
+  .ok-carta { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--stone); color: var(--ink) !important; text-decoration: none; }
+  .ok-carta-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+  .ok-carta-l { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--graphite); }
+  .ok-carta-l b { color: var(--ink); font-weight: 600; }
+  .ok-carta-bar { height: 5px; border-radius: 3px; background: var(--sand); overflow: hidden; }
+  .ok-carta-bar i { display: block; height: 100%; border-radius: 3px; background: var(--ink); }
+  @media (max-height: 680px) { .ok-carta { display: none; } }
   /* Tela baixa: o check vai pro lado do título em vez de ficar em cima. */
   @media (max-height: 740px) {
     .ok { padding-top: 14px; }
@@ -202,10 +220,21 @@
         '<div class="ok-div"></div>' + pagamento +
         (o.valeTxt ? '<p class="ok-vale">' + esc(o.valeTxt) + '</p>' : '') +
         (o.aviso ? '<p class="ok-aviso">' + esc(o.aviso) + '</p>' : '') +
+        cartaHtml() +
       '</div>' +
       '<div class="ok-actions"><a class="ok-primary" href="/appointments">Ver meus agendamentos</a><a class="ok-ghost" href="' + esc(o.homeUrl || '/') + '">Voltar pra home</a></div>' +
       ladoHtml(o, mapa) +
     '</div>';
+  }
+  // Cartas Loov: quanto falta pra próxima (ou que já tem uma pra abrir).
+  function cartaHtml() {
+    var c = window.LoovCartas;
+    if (!c) return '';
+    var feitas = c.por - c.faltam;
+    var txt = c.abrir > 0 ? '<span>Você tem <b>' + c.abrir + (c.abrir === 1 ? ' carta' : ' cartas') + '</b> pra abrir</span><span>Abrir →</span>'
+                          : '<span>Próxima carta</span><span><b>' + feitas + '</b> de ' + c.por + ' lavagens</span>';
+    return '<a class="ok-carta" href="/client/cartas' + (c.abrir > 0 ? '?abrir=1' : '') + '"><span class="ok-carta-t"><span class="ok-carta-l">' + txt + '</span>' +
+      '<span class="ok-carta-bar"><i style="width:' + (c.abrir > 0 ? 100 : Math.round(feitas / c.por * 100)) + '%"></i></span></span></a>';
   }
   function coords(cw) {
     var lat = cw.lat != null ? cw.lat : cw.latitude, lng = cw.lng != null ? cw.lng : cw.longitude;
@@ -414,9 +443,20 @@
       new THREE.GLTFLoader().load('/modelos/hatch.glb', function (g) {
         if (desistiu) return;
         clearTimeout(espera);
+        pintaCarro(g.scene);
         ok(montaCarro(map, g.scene));
       }, undefined, function () { if (!desistiu) { clearTimeout(espera); ok(null); } });
     }).catch(function () { if (!desistiu) { clearTimeout(espera); ok(null); } });
+  }
+  // Carro da rota na cor da carta que o cliente escolheu (Cartas Loov).
+  // Só a carroceria (material "pintura"); sem carta, fica como veio.
+  function pintaCarro(cena) {
+    var cor = window.LoovCartas && LoovCartas.rota && LoovCartas.rota.pintura;
+    if (!cor) return;
+    cena.traverse(function (o) {
+      var ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+      ms.forEach(function (m) { if (/^pintura(\.\d+)?$/.test(m.name)) m.color.set(cor).convertSRGBToLinear(); });
+    });
   }
   function montaCarro(map, modelo) {
     var PX = 54, COMPR = 4.16;               // tamanho na tela e comprimento real (m)

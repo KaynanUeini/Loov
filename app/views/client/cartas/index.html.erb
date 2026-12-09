@@ -1,0 +1,579 @@
+<%#
+  Cartas Loov — a coleção do cliente (aberta pela Conta, pelo rodapé e pela
+  linha "Próxima carta" da tela Agendado).
+
+  A cada 10 lavagens concluídas o cliente abre uma carta virada: escolhe uma
+  de três, sem saber qual é, e o servidor sorteia pela raridade
+  (POST /client/cartas). Qualquer carta que ele tenha pode virar o carro da
+  rota (PATCH /client/cartas/rota).
+
+  Desenho: o do site e do cartão de Fidelidade — título grande e respiro
+  (Wiemer), números em blocos com rótulo mono, cada raridade com cor própria
+  como capa (Spotify), carta como objeto físico com grão e brilho (Apple
+  Wallet), tipo enorme e botão em tinta cheia (Nike). Da Maverare e do Lando:
+  carta em camadas com profundidade (fundo, nome gigante, carro, números), o
+  carro saindo da moldura, curvas de nível no fundo e o verso que abre num
+  círculo a partir do toque.
+
+  3D: a carta inclina pelo cursor (computador), pelo giroscópio (celular) ou
+  balança sozinha; o carro troca entre 7 renders (giro de -24° a +24°) pra
+  girar junto. "Reduzir movimento" do sistema: carta parada, sem balanço.
+%>
+<%
+  qs = request.query_string.present? ? "?#{request.query_string}" : ""
+  r  = @resumo
+%>
+<script src="/vendor/feather-4.29.2.min.js"></script>
+
+<style>
+  .loov-nav { background: var(--cream) !important; }
+  html, body { overflow-x: clip !important; }
+  .ct { background: var(--cream); color: var(--ink); min-height: 100vh; padding-top: 60px; }
+  .ct *, .ct *::before, .ct *::after { box-sizing: border-box; }
+  .ct button { font-family: inherit; line-height: normal; cursor: pointer; }
+  .ct a { text-decoration: none; }
+  .ct-wrap { width: 100%; max-width: 1120px; margin: 0 auto; padding: 0 20px 64px; }
+
+  /* ── Cabeçalho (o mesmo de Fidelidade) ─────────────────────────────── */
+  .ct-head { padding: 8px 0; }
+  .ct-back { width: 40px; height: 40px; border-radius: 50%; background: var(--sand); color: var(--ink) !important; display: inline-flex; align-items: center; justify-content: center; transition: background .15s; }
+  .ct-back:hover { background: var(--stone); }
+  .ct-title { margin: 18px 0 0 !important; font-family: 'Space Grotesk', sans-serif !important; font-weight: 700; font-size: clamp(36px, 6vw, 72px); line-height: .98; letter-spacing: -0.04em; color: var(--ink) !important; }
+  .ct-lead { margin: 14px 0 0 !important; max-width: 46ch; font-size: 15px !important; line-height: 22px !important; color: var(--graphite) !important; }
+
+  /* ── Números (blocos da Wiemer) ────────────────────────────────────── */
+  .ct-nums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 24px; max-width: 520px; }
+  .ct-num { background: var(--paper); border: 1px solid var(--stone); border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+  .ct-num b { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 40px; line-height: 1; letter-spacing: -0.05em; }
+  .ct-num b span { color: var(--ash); }
+  .ct-num small { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ash); }
+  .ct-bar { height: 5px; border-radius: 3px; background: var(--sand); overflow: hidden; }
+  .ct-bar i { display: block; height: 100%; border-radius: 3px; background: var(--ink); }
+
+  /* ── Carta pra abrir: faixa obsidiana (o escuro do Spotify onde pesa) ─ */
+  .ct-abrir { position: relative; overflow: hidden; margin-top: 18px; max-width: 520px; border-radius: 22px; background: var(--obsidian); color: var(--cream); padding: 20px; display: flex; align-items: center; gap: 16px; }
+  .ct-abrir::before { content: ''; position: absolute; inset: 0; background: url(/cartas/curvas-escuro.svg) center / cover; opacity: .9; pointer-events: none; }
+  .ct-abrir > * { position: relative; }
+  .ct-abrir-t { flex: 1; min-width: 0; }
+  .ct-abrir-t small { display: block; font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 1.4px; color: var(--ash); }
+  .ct-abrir-t b { display: block; margin-top: 4px; font-family: 'Space Grotesk', sans-serif; font-size: 24px; line-height: 1.05; letter-spacing: -0.03em; }
+  .ct-btn { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 48px; padding: 0 22px; border-radius: 24px; border: 0; background: var(--cream); color: var(--ink) !important; font-size: 15px; font-weight: 600; transition: transform .15s; }
+  .ct-btn:hover { transform: translateY(-1px); }
+  .ct-btn.is-tinta { background: var(--ink); color: var(--cream) !important; }
+  .ct-btn[hidden], .ct-abrir[hidden], .ct-link[hidden] { display: none !important; }
+  .ct-btn.is-linha { background: transparent; border: 1.5px solid var(--ink); color: var(--ink) !important; }
+  .ct-btn.is-linha-clara { background: transparent; border: 1.5px solid rgba(250,250,246,.4); color: var(--cream) !important; }
+
+  /* ── Seção + filtros em pílula ─────────────────────────────────────── */
+  .ct-sec { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 40px 0 14px; }
+  .ct-sec h2 { margin: 0 !important; font-family: 'Space Grotesk', sans-serif !important; font-weight: 700; font-size: clamp(22px, 3vw, 30px); letter-spacing: -0.03em; color: var(--ink) !important; }
+  .ct-sec small { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ash); }
+  .ct-filtros { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+  .ct-filtros::-webkit-scrollbar { display: none; }
+  .ct-filtro { flex-shrink: 0; height: 32px; padding: 0 12px; border-radius: 16px; border: 0; background: var(--sand); color: var(--ink); font: 600 12.5px 'Inter', sans-serif; }
+  .ct-filtro.is-on { background: var(--ink); color: var(--cream); }
+
+  /* Coleção: carrossel no celular (o carro sai pelos lados, então tem
+     respiro entre as cartas), grade no computador. */
+  .ct-grid { display: flex; gap: 56px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 6px -20px 0; padding: 44px 60px 36px; scrollbar-width: none; }
+  .ct-grid::-webkit-scrollbar { display: none; }
+  .ct-item { flex: 0 0 auto; scroll-snap-align: center; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+  .ct-item[hidden] { display: none; }
+  .ct-item-t { text-align: center; }
+  .ct-item-t b { display: block; font-family: 'Space Grotesk', sans-serif; font-size: 18px; letter-spacing: -0.03em; }
+  .ct-item-t small { font-size: 13px; color: var(--graphite); }
+
+  /* ── A carta (tudo em em: 1em = 1/30 da largura) ───────────────────── */
+  .cc { --w: 260px; font-size: calc(var(--w) / 30); width: 30em; height: 44em; perspective: 90em; position: relative; -webkit-tap-highlight-color: transparent; }
+  .cc-tilt { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .12s linear; will-change: transform; }
+  .cc-face { position: absolute; inset: 0; border-radius: 2.2em; overflow: hidden; background: var(--cc-bg);
+    box-shadow: var(--cc-sx, 0) var(--cc-sy, 3em) 6em -2.2em rgba(20,14,9,.6), 0 .2em .4em rgba(20,14,9,.18), inset 0 .1em 0 rgba(255,255,255,.14); }
+  .cc-face::before { content: ''; position: absolute; inset: 0; opacity: .22; mix-blend-mode: overlay; pointer-events: none;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+  .cc-curvas { position: absolute; inset: -2em; background: var(--cc-curvas) center / 100% 100% no-repeat; transform: translate(var(--cc-px, 0), var(--cc-py, 0)); }
+  .cc-orb { position: absolute; width: 23em; height: 23em; right: -7em; top: -9em; border-radius: 50%; background: radial-gradient(circle, var(--cc-orb), transparent 65%); filter: blur(2.8em); opacity: .6; }
+  @keyframes cc-folha { 0% { background-position: 0% 50%; } 100% { background-position: 200% 50%; } }
+  .cc-holo { position: absolute; inset: 0; background: linear-gradient(115deg, transparent 20%, rgba(255,170,120,.28) 32%, rgba(150,200,255,.24) 42%, rgba(190,255,210,.22) 52%, transparent 64%); background-size: 200% 100%; mix-blend-mode: color-dodge; animation: cc-folha 5s linear infinite; }
+  .cc-nome-w { position: absolute; inset: 0; border-radius: 2.2em; overflow: hidden; transform: translateZ(2.8em); pointer-events: none; }
+  /* font-size 10.8em: as medidas daqui são no em do próprio nome (÷10,8) */
+  .cc-nome { position: absolute; left: -.11em; right: -.11em; top: .89em; text-align: center; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 10.8em; line-height: 1; letter-spacing: -0.06em; color: var(--cc-nome); white-space: nowrap; }
+  .cc-chao { position: absolute; left: 3em; right: 3em; top: 28.2em; height: 3.6em; border-radius: 50%; background: radial-gradient(ellipse, rgba(10,6,3,.55), transparent 70%); filter: blur(.6em); transform: translateZ(1.4em); }
+  .cc-top { position: absolute; left: 2em; right: 2em; top: 2em; display: flex; justify-content: space-between; align-items: center; transform: translateZ(4.6em); color: var(--cc-tinta); }
+  .cc-num { font-family: 'JetBrains Mono', monospace; font-weight: 500; font-size: 1.2em; letter-spacing: .08em; }
+  .cc-pil { height: 2.4em; padding: 0 1em; border-radius: 1.2em; background: var(--cc-pil); color: var(--cc-pil-t); display: inline-flex; align-items: center; font-family: 'JetBrains Mono', monospace; font-size: 1em; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; box-shadow: 0 .6em 1.4em rgba(0,0,0,.25); }
+  .cc-carro { position: absolute; left: -9.2em; top: 5.2em; width: 48.4em; height: 30em; transform: translateZ(9.5em); pointer-events: none; }
+  .cc-carro img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; filter: drop-shadow(0 1.8em 1.4em rgba(10,6,3,.45)); }
+  .cc-carro img.is-on { opacity: 1; }
+  .cc-base { position: absolute; left: 2em; right: 2em; bottom: 2em; display: flex; flex-direction: column; gap: 1.2em; transform: translateZ(6em); color: var(--cc-tinta); }
+  .cc-tipo { display: flex; align-items: baseline; gap: .8em; white-space: nowrap; }
+  .cc-tipo em { font-family: 'Fraunces', Georgia, serif; font-style: italic; font-weight: 600; font-variation-settings: 'SOFT' 100, 'WONK' 1, 'opsz' 144; font-size: 2.4em; letter-spacing: -0.02em; color: var(--cc-dest); }
+  .cc-tipo span { font-size: 1.3em; opacity: .72; overflow: hidden; text-overflow: ellipsis; }
+  .cc-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8em; border-top: 1px solid var(--cc-linha); padding-top: 1.2em; }
+  .cc-stats b { display: block; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 2.8em; line-height: 1; letter-spacing: -0.04em; }
+  .cc-stats small { font-family: 'JetBrains Mono', monospace; font-size: .9em; letter-spacing: .13em; opacity: .6; }
+  .cc-brilho { position: absolute; inset: 0; border-radius: 2.2em; transform: translateZ(.2em); pointer-events: none;
+    background: radial-gradient(42em circle at var(--cc-mx, 30%) var(--cc-my, 15%), rgba(255,255,255,var(--cc-ba, .16)), transparent 45%); }
+  .cc-selo { position: absolute; right: 1.6em; bottom: -1.2em; transform: translateZ(7em); height: 2.6em; padding: 0 1.1em; border-radius: 1.3em; background: var(--coral-500); color: var(--cream); font-size: 1.15em; font-weight: 600; display: inline-flex; align-items: center; gap: .4em; box-shadow: 0 .6em 1.4em rgba(0,0,0,.25); }
+  .cc-qtd { position: absolute; left: 1.6em; bottom: -1.2em; transform: translateZ(7em); height: 2.6em; min-width: 2.6em; padding: 0 .9em; border-radius: 1.3em; background: var(--ink); color: var(--cream); font-family: 'JetBrains Mono', monospace; font-size: 1.1em; display: inline-flex; align-items: center; justify-content: center; }
+
+  /* Temas por raridade (cores do cartão de Fidelidade) */
+  .cc[data-tema="creme"]     { --cc-bg: linear-gradient(140deg, #fefefd 0%, #f1eee6 60%, #e9e4d8 100%); --cc-curvas: url(/cartas/curvas-claro.svg); --cc-orb: #f5d3c3;
+    --cc-nome: rgba(40,35,28,.09); --cc-tinta: #28231c; --cc-dest: #dd7852; --cc-linha: rgba(40,35,28,.18); --cc-pil: #28231c; --cc-pil-t: #fafaf6; }
+  .cc[data-tema="oceano"]    { --cc-bg: linear-gradient(140deg, #2b6487 0%, #173a52 60%, #20506d 100%); --cc-curvas: url(/cartas/curvas-escuro.svg); --cc-orb: #7cc0ea;
+    --cc-nome: rgba(250,250,246,.18); --cc-tinta: #fafaf6; --cc-dest: #f5d3c3; --cc-linha: rgba(250,250,246,.24); --cc-pil: #7cc0ea; --cc-pil-t: #173a52; }
+  .cc[data-tema="obsidiana"] { --cc-bg: linear-gradient(140deg, #2f2820 0%, #1a1612 60%, #2f241b 100%); --cc-curvas: url(/cartas/curvas-escuro.svg); --cc-orb: #dd7852;
+    --cc-nome: rgba(250,250,246,.14); --cc-tinta: #fafaf6; --cc-dest: #dd7852; --cc-linha: rgba(250,250,246,.2); --cc-pil: #d6b14a; --cc-pil-t: #1a1612; }
+
+  /* Verso (carta que ainda não saiu, e as três da escolha) */
+  .cc-verso { position: absolute; inset: 0; border-radius: 2.2em; overflow: hidden; background: linear-gradient(140deg, #2f2820 0%, #1a1612 60%, #2f241b 100%); color: var(--cream);
+    display: flex; flex-direction: column; justify-content: space-between; padding: 2.2em; box-shadow: 0 3em 6em -2.6em rgba(20,14,9,.6), 0 .2em .4em rgba(20,14,9,.18); }
+  .cc-verso::before { content: ''; position: absolute; inset: 0; background: url(/cartas/curvas-escuro.svg) center / 100% 100% no-repeat; }
+  .cc-verso > * { position: relative; }
+  .cc-verso small { font-family: 'JetBrains Mono', monospace; font-size: 1.1em; letter-spacing: .13em; color: var(--ash); text-transform: uppercase; }
+  .cc-verso b { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 7.2em; line-height: .9; letter-spacing: -0.05em; }
+  .cc-verso .cc-loov { align-self: flex-start; height: 2.1em; padding: 0 .95em; border-radius: 1.05em; background: var(--cream); color: var(--ink); display: inline-flex; align-items: center; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 1.9em; letter-spacing: -0.03em; }
+  .cc.is-trancada .cc-verso { background: var(--sand); color: var(--ash); box-shadow: none; border: 1.5px dashed var(--stone); }
+  .cc.is-trancada .cc-verso::before { background-image: url(/cartas/curvas-claro.svg); opacity: .6; }
+  .cc.is-trancada .cc-verso b { color: var(--stone); font-size: 12em; align-self: center; }
+
+  /* ── Detalhe (folha que sobe) ──────────────────────────────────────── */
+  .ct-dt { position: fixed; inset: 0; z-index: 2000; display: none; }
+  .ct-dt.is-on { display: block; }
+  .ct-dt-fundo { position: absolute; inset: 0; background: rgba(26,22,18,.55); opacity: 0; transition: opacity .3s; }
+  .ct-dt.is-in .ct-dt-fundo { opacity: 1; }
+  .ct-dt-folha { position: absolute; left: 0; right: 0; bottom: 0; max-height: 94vh; overflow-y: auto; overflow-x: hidden; background: var(--cream); border-radius: 28px 28px 0 0; padding: 18px 20px 28px;
+    transform: translateY(100%); transition: transform .45s cubic-bezier(.2,.8,.2,1); }
+  .ct-dt.is-in .ct-dt-folha { transform: none; }
+  .ct-dt-x { width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--sand); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; }
+  .ct-dt-in { max-width: 920px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; gap: 20px; }
+  .ct-dt-carta { padding: 28px 0 16px; touch-action: none; }
+  .ct-dt-info { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 14px; }
+  .ct-dt-nome { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .ct-dt-nome h2 { margin: 0 !important; font-family: 'Space Grotesk', sans-serif !important; font-weight: 700; font-size: 40px; line-height: 1; letter-spacing: -0.04em; color: var(--ink) !important; }
+  .ct-dt-nome em { font-family: 'Fraunces', Georgia, serif; font-style: italic; font-weight: 600; font-variation-settings: 'SOFT' 100, 'WONK' 1, 'opsz' 144; font-size: 24px; color: var(--coral-500); }
+  .ct-dt-blocos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .ct-dt-blocos div { background: var(--sand); border-radius: 14px; padding: 10px 12px; }
+  .ct-dt-blocos b { display: block; font-family: 'Space Grotesk', sans-serif; font-size: 24px; line-height: 1; letter-spacing: -0.04em; }
+  .ct-dt-blocos small { font-family: 'JetBrains Mono', monospace; font-size: 9.5px; letter-spacing: 1.2px; color: var(--ash); text-transform: uppercase; }
+  .ct-dt-lin { display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--stone); font-size: 14px; }
+  .ct-dt-lin:last-child { border-bottom: 0; }
+  .ct-dt-lin span { color: var(--graphite); }
+  .ct-dt-lin b { font-weight: 600; }
+  .ct-dt-acoes { display: grid; gap: 8px; margin-top: 4px; }
+  .ct-dt-acoes .ct-btn { width: 100%; }
+  .ct-link { border: 0; background: none; color: var(--graphite); font-size: 13px; text-decoration: underline; padding: 6px; }
+
+  /* ── Abrir carta (tela cheia em obsidiana) ─────────────────────────── */
+  .ct-ab { position: fixed; inset: 0; z-index: 2100; background: var(--obsidian); color: var(--cream); display: none; overflow: hidden; }
+  .ct-ab.is-on { display: block; }
+  .ct-ab::before { content: ''; position: absolute; inset: 0; background: url(/cartas/curvas-tela.svg) center / cover; opacity: .9; }
+  .ct-ab-luz { position: absolute; left: 50%; top: 58%; width: 520px; height: 520px; margin: -260px 0 0 -260px; border-radius: 50%; background: radial-gradient(circle, var(--ct-luz, rgba(221,120,82,.35)), transparent 65%); filter: blur(40px); transition: background .6s; }
+  .ct-ab-in { position: relative; height: 100%; max-width: 980px; margin: 0 auto; padding: 28px 20px 24px; display: flex; flex-direction: column; }
+  .ct-ab-top { display: flex; justify-content: space-between; align-items: center; }
+  .ct-ab-top small { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: 1.4px; color: var(--ash); }
+  .ct-ab-x { width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(250,250,246,.1); color: var(--cream); display: inline-flex; align-items: center; justify-content: center; }
+  .ct-ab-tit { margin: 18px 0 0 !important; font-family: 'Space Grotesk', sans-serif !important; font-weight: 700; font-size: clamp(44px, 9vw, 84px); line-height: .95; letter-spacing: -0.05em; color: var(--cream) !important; overflow: hidden; padding-bottom: 8px; }
+  .ct-ab-tit em { font-family: 'Fraunces', Georgia, serif; font-style: italic; font-weight: 600; font-variation-settings: 'SOFT' 100, 'WONK' 1, 'opsz' 144; color: var(--coral-500); letter-spacing: -0.02em; }
+  @keyframes ct-entra { from { transform: translateY(100%); opacity: 0; } }
+  .ct-ab-tit .p { display: inline-block; animation: ct-entra .7s cubic-bezier(.2,.8,.2,1) both; }
+  .ct-ab-sub { margin: 10px 0 0 !important; font-size: 15px !important; color: var(--ash) !important; }
+  .ct-ab-mesa { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 4vw; }
+  .ct-ab-mesa .cc { --w: min(27vw, 210px); transition: transform .6s cubic-bezier(.2,.8,.2,1), opacity .4s; cursor: pointer; }
+  @keyframes ct-da { from { transform: translateY(60px) rotate(var(--r, 0deg)); opacity: 0; } }
+  .ct-ab-mesa .cc.is-dada { animation: ct-da .7s cubic-bezier(.2,.8,.2,1) both; }
+  .ct-ab-mesa .cc:hover .cc-tilt { transform: translateY(-10px); }
+  .ct-ab-mesa.is-escolheu .cc:not(.is-escolhida) { opacity: 0; transform: scale(.85); pointer-events: none; }
+  .ct-ab-mesa .cc.is-fora { display: none; }
+  .ct-ab-mesa.is-escolheu .cc { cursor: default; }
+  .ct-ab-acoes { display: none; gap: 8px; max-width: 420px; width: 100%; margin: 0 auto; }
+  .ct-ab-acoes.is-on { display: grid; }
+  .ct-ab-acoes .ct-btn { width: 100%; }
+  /* A revelação: a frente nasce num círculo a partir de onde tocou */
+  .cc-revela { position: absolute; inset: 0; clip-path: circle(0% at var(--rx, 50%) var(--ry, 50%)); transition: clip-path .7s cubic-bezier(.7,0,.2,1); transform-style: preserve-3d; }
+  .cc.is-revelada .cc-revela { clip-path: circle(150% at var(--rx, 50%) var(--ry, 50%)); }
+
+  .ct-vazio { margin-top: 28px; padding: 28px; border-radius: 22px; border: 1.5px dashed var(--stone); color: var(--graphite); font-size: 15px; line-height: 22px; max-width: 520px; }
+
+  @media (min-width: 960px) {
+    .ct-wrap { padding: 0 40px 80px; }
+    .ct-head { padding-top: 28px; }
+    .ct-grid { display: grid; grid-template-columns: repeat(3, 1fr); justify-items: center; overflow: visible; gap: 64px 40px; margin: 0; padding: 48px 40px 24px; }
+    .ct-grid .cc { --w: 264px; }
+    .ct-dt-folha { left: 50%; right: auto; bottom: 50%; width: min(920px, 92vw); border-radius: 28px; transform: translate(-50%, 60%) scale(.96); opacity: 0; transition: transform .45s cubic-bezier(.2,.8,.2,1), opacity .3s; }
+    .ct-dt.is-in .ct-dt-folha { transform: translate(-50%, 50%); opacity: 1; }
+    .ct-dt-in { flex-direction: row; align-items: center; justify-content: center; gap: 130px; padding: 10px 30px 20px 110px; }
+    .ct-dt-carta .cc { --w: 290px; }
+    .ct-dt-info { max-width: 360px; }
+    .ct-ab-in { padding: 40px 40px 36px; }
+  }
+  @media (max-width: 959px) {
+    .ct-grid .cc { --w: min(64vw, 260px); }
+    .ct-dt-carta .cc { --w: min(58vw, 260px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cc-tilt, .cc-revela, .ct-dt-folha { transition: none !important; }
+    .cc-holo, .ct-ab-tit .p, .ct-ab-mesa .cc.is-dada { animation: none !important; }
+  }
+</style>
+
+<div class="ct">
+  <div class="ct-wrap">
+    <div class="ct-head">
+      <a class="ct-back" id="ct-back" href="/users/edit<%= qs %>" aria-label="Voltar"><i data-feather="chevron-left" style="width:18px;height:18px"></i></a>
+      <h1 class="ct-title">Cartas.</h1>
+      <p class="ct-lead">A cada <%= r[:por_carta] %> lavagens você abre uma carta virada. O carro que sair vai pra coleção e pode andar na sua rota.</p>
+    </div>
+
+    <div class="ct-nums">
+      <div class="ct-num"><b><%= r[:na_colecao] %><span>/<%= r[:total] %></span></b><small>Na coleção</small></div>
+      <div class="ct-num">
+        <b><%= r[:por_carta] - r[:faltam] %><span>/<%= r[:por_carta] %></span></b>
+        <div class="ct-bar"><i style="width: <%= ((r[:por_carta] - r[:faltam]) * 100.0 / r[:por_carta]).round %>%"></i></div>
+        <small>Lavagens pra próxima</small>
+      </div>
+    </div>
+
+    <div class="ct-abrir" id="ct-abrir" <%= "hidden" unless r[:para_abrir].positive? %>>
+      <div class="ct-abrir-t">
+        <small id="ct-abrir-n"><%= r[:para_abrir] == 1 ? "1 CARTA" : "#{r[:para_abrir]} CARTAS" %> PRA ABRIR</small>
+        <b>Sua próxima carta chegou.</b>
+      </div>
+      <button type="button" class="ct-btn" id="ct-abrir-btn">Abrir</button>
+    </div>
+
+    <div class="ct-sec">
+      <h2>Coleção</h2>
+      <small>Série 01 · Hatches</small>
+    </div>
+    <div class="ct-filtros" id="ct-filtros">
+      <button type="button" class="ct-filtro is-on" data-f="todas">Todas</button>
+      <button type="button" class="ct-filtro" data-f="comum">Comuns</button>
+      <button type="button" class="ct-filtro" data-f="rara">Raras</button>
+      <button type="button" class="ct-filtro" data-f="lendaria">Lendárias</button>
+    </div>
+    <div class="ct-grid" id="ct-grid"></div>
+
+    <% if r[:na_colecao].zero? && r[:para_abrir].zero? %>
+      <p class="ct-vazio">Nenhuma carta ainda. Faltam <b><%= r[:faltam] %></b> <%= r[:faltam] == 1 ? "lavagem" : "lavagens" %> pra primeira. Toda lavagem concluída conta.</p>
+    <% end %>
+  </div>
+  <%= render "shared/site_footer", audience: :client %>
+</div>
+
+<%# Detalhe de uma carta %>
+<div class="ct-dt" id="ct-dt" role="dialog" aria-modal="true" aria-labelledby="ct-dt-nome">
+  <div class="ct-dt-fundo" data-fecha></div>
+  <div class="ct-dt-folha">
+    <button type="button" class="ct-dt-x" data-fecha aria-label="Fechar"><i data-feather="x" style="width:18px;height:18px"></i></button>
+    <div class="ct-dt-in">
+      <div class="ct-dt-carta" id="ct-dt-carta"></div>
+      <div class="ct-dt-info">
+        <div class="ct-dt-nome"><h2 id="ct-dt-nome"></h2><em id="ct-dt-cor"></em></div>
+        <div class="ct-dt-blocos" id="ct-dt-blocos"></div>
+        <div id="ct-dt-lins"></div>
+        <div class="ct-dt-acoes">
+          <button type="button" class="ct-btn is-tinta" id="ct-dt-rota">Usar como carro da rota</button>
+          <button type="button" class="ct-link" id="ct-dt-padrao" hidden>Voltar pro carro padrão</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<%# Abrir carta: escolhe uma das três viradas %>
+<div class="ct-ab" id="ct-ab" role="dialog" aria-modal="true" aria-labelledby="ct-ab-tit">
+  <div class="ct-ab-luz" id="ct-ab-luz"></div>
+  <div class="ct-ab-in">
+    <div class="ct-ab-top">
+      <small id="ct-ab-lab"><%= r[:lavagens] %> LAVAGENS</small>
+      <button type="button" class="ct-ab-x" id="ct-ab-x" aria-label="Fechar"><i data-feather="x" style="width:18px;height:18px"></i></button>
+    </div>
+    <h2 class="ct-ab-tit" id="ct-ab-tit"></h2>
+    <p class="ct-ab-sub" id="ct-ab-sub"></p>
+    <div class="ct-ab-mesa" id="ct-ab-mesa"></div>
+    <div class="ct-ab-acoes" id="ct-ab-acoes">
+      <button type="button" class="ct-btn" id="ct-ab-rota">Usar na minha rota</button>
+      <button type="button" class="ct-btn is-linha-clara" id="ct-ab-mais" hidden>Abrir outra</button>
+      <button type="button" class="ct-btn is-linha-clara" id="ct-ab-ver">Ver coleção</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var DADOS = <%= raw r.to_json %>;
+  var CSRF = (document.querySelector('meta[name="csrf-token"]') || {}).content;
+  var REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var MOUSE = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  var GIROS = [-24, -16, -8, 0, 8, 16, 24];
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function icon(n, size) { return window.feather && feather.icons[n] ? feather.icons[n].toSvg({ width: size, height: size }) : ''; }
+
+  $('ct-back').addEventListener('click', function (e) {
+    if (document.referrer && document.referrer.indexOf(location.origin) === 0 && history.length > 1) { e.preventDefault(); history.back(); }
+  });
+
+  // ── HTML de uma carta ────────────────────────────────────────────────
+  function frente(c) {
+    var imgs = GIROS.map(function (g) { return '<img src="' + esc(c.quadros[g]) + '" alt="' + (g === 0 ? esc(c.nome + ' ' + c.cor) : '') + '" data-g="' + g + '"' + (g === 0 ? ' class="is-on"' : '') + ' decoding="async">'; }).join('');
+    return '<div class="cc-face"><div class="cc-curvas"></div><div class="cc-orb"></div>' + (c.raridade === 'lendaria' ? '<div class="cc-holo"></div>' : '') + '</div>' +
+      '<div class="cc-nome-w"><div class="cc-nome">' + esc(c.nome.toUpperCase()) + '</div></div>' +
+      '<div class="cc-chao"></div>' +
+      '<div class="cc-top"><span class="cc-num">Nº ' + esc(c.numero) + '</span><span class="cc-pil">' + esc(c.raridade_rotulo) + '</span></div>' +
+      '<div class="cc-carro">' + imgs + '</div>' +
+      '<div class="cc-base"><div class="cc-tipo"><em>' + esc(c.tipo) + '</em><span>' + esc(c.descricao) + ' · ' + esc(c.cor) + '</span></div>' +
+        '<div class="cc-stats"><div><b>' + c.aro + '"</b><small>ARO</small></div><div><b>' + c.portas + '</b><small>PORTAS</small></div><div><b>' + esc(c.serie) + '</b><small>SÉRIE</small></div></div></div>' +
+      '<div class="cc-brilho"></div>';
+  }
+  function verso(titulo, rotulo) {
+    return '<div class="cc-verso"><small>' + esc(rotulo) + '</small><b>' + titulo + '</b><span class="cc-loov">loov</span></div>';
+  }
+  function carta(c, extra) {
+    var el = document.createElement('div');
+    el.className = 'cc';
+    el.dataset.tema = c.tema;
+    el.innerHTML = '<div class="cc-tilt">' + frente(c) + (extra || '') + '</div>';
+    return el;
+  }
+
+  // ── 3D: inclinação, brilho, sombra e o quadro do carro ───────────────
+  var vivas = new Set();          // cartas na tela que balançam / seguem o giroscópio
+  function aplica(el, rx, ry, ativo) {
+    var t = el.querySelector('.cc-tilt'); if (!t) return;
+    t.style.transform = 'rotateX(' + rx.toFixed(2) + 'deg) rotateY(' + ry.toFixed(2) + 'deg)' + (ativo ? ' scale(1.05)' : '');
+    t.style.setProperty('--cc-sx', (-ry * .14).toFixed(2) + 'em');
+    t.style.setProperty('--cc-sy', (3 + rx * .15).toFixed(2) + 'em');
+    t.style.setProperty('--cc-px', (ry * .05).toFixed(2) + 'em');
+    t.style.setProperty('--cc-py', (-rx * .05).toFixed(2) + 'em');
+    t.style.setProperty('--cc-mx', (50 + ry * 2.2).toFixed(0) + '%');
+    t.style.setProperty('--cc-my', (50 - rx * 3).toFixed(0) + '%');
+    t.style.setProperty('--cc-ba', ativo ? .3 : .18);
+    // a carta inclina pra um lado = vemos o carro pelo outro
+    var alvo = -ry * 24 / 22, g = GIROS.reduce(function (a, b) { return Math.abs(b - alvo) < Math.abs(a - alvo) ? b : a; });
+    if (el._g !== g) {
+      el._g = g;
+      el.querySelectorAll('.cc-carro img').forEach(function (im) { im.classList.toggle('is-on', +im.dataset.g === g); });
+    }
+  }
+  function vive(el, i) {
+    el._fase = i * 1.7;
+    if (MOUSE) {
+      el.addEventListener('pointermove', function (e) {
+        if (e.pointerType !== 'mouse') return;
+        var r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+        el._mao = true; aplica(el, (0.5 - y) * 30, (x - 0.5) * 44, true);
+      });
+      el.addEventListener('pointerleave', function () { el._mao = false; });
+    }
+    // no detalhe, arrastar o dedo também inclina
+    if (el.closest('.ct-dt-carta')) {
+      el.addEventListener('touchmove', function (e) {
+        var p = e.touches[0], r = el.getBoundingClientRect();
+        var x = Math.max(0, Math.min(1, (p.clientX - r.left) / r.width)), y = Math.max(0, Math.min(1, (p.clientY - r.top) / r.height));
+        el._dedo = Date.now(); aplica(el, (0.5 - y) * 30, (x - 0.5) * 44, true);
+      }, { passive: true });
+    }
+    vivas.add(el);
+  }
+  // giroscópio (celular): inclinar o aparelho inclina as cartas
+  var giro = null;
+  function ouveGiro() {
+    window.addEventListener('deviceorientation', function (e) {
+      if (e.gamma == null) return;
+      giro = { ry: Math.max(-22, Math.min(22, e.gamma * .9)), rx: Math.max(-14, Math.min(14, (45 - (e.beta || 45)) * .5)) };
+    });
+  }
+  function pedeGiro() {
+    if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      DeviceOrientationEvent.requestPermission().then(function (s) { if (s === 'granted') ouveGiro(); }).catch(function () {});
+    }
+  }
+  if (!MOUSE && !REDUCED) {
+    if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      // iPhone pede permissão no primeiro toque
+      document.addEventListener('touchend', function pede() { document.removeEventListener('touchend', pede); pedeGiro(); }, { once: true });
+    } else ouveGiro();
+  }
+  // um laço só pra todas: balanço automático quando ninguém está mexendo
+  function laco(ts) {
+    var t = ts / 1000;
+    vivas.forEach(function (el) {
+      if (!el.isConnected) { vivas.delete(el); return; }
+      if (el._mao || (el._dedo && Date.now() - el._dedo < 900)) return;
+      if (giro) aplica(el, giro.rx, giro.ry, false);
+      else aplica(el, 6 * Math.sin(t * .7 + el._fase * .5), 16 * Math.sin(t * .9 + el._fase), false);
+    });
+    requestAnimationFrame(laco);
+  }
+  if (!REDUCED) requestAnimationFrame(laco);
+
+  // ── Coleção ──────────────────────────────────────────────────────────
+  function desenhaColecao() {
+    var grid = $('ct-grid'); grid.innerHTML = ''; vivas.clear();
+    DADOS.cartas.forEach(function (c, i) {
+      var item = document.createElement('div');
+      item.className = 'ct-item'; item.dataset.r = c.raridade;
+      var el;
+      if (c.tem) {
+        el = carta(c, (c.chave === DADOS.carta_rota ? '<span class="cc-selo">' + icon('navigation', 12) + 'na rota</span>' : '') +
+                      (c.qtd > 1 ? '<span class="cc-qtd">×' + c.qtd + '</span>' : ''));
+        el.setAttribute('role', 'button'); el.tabIndex = 0;
+        el.setAttribute('aria-label', 'Ver ' + c.nome + ' ' + c.cor);
+        el.addEventListener('click', function () { abreDetalhe(c); });
+        el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abreDetalhe(c); } });
+        vive(el, i);
+      } else {
+        el = document.createElement('div');
+        el.className = 'cc is-trancada';
+        el.innerHTML = '<div class="cc-tilt">' + verso('?', 'Nº ' + c.numero + ' · ' + c.raridade_rotulo) + '</div>';
+      }
+      item.appendChild(el);
+      item.insertAdjacentHTML('beforeend', '<div class="ct-item-t"><b>' + (c.tem ? esc(c.nome) : 'Ainda não saiu') + '</b><small>' +
+        (c.tem ? esc(c.raridade_rotulo + ' · ' + c.cor) : esc(c.raridade_rotulo)) + '</small></div>');
+      grid.appendChild(item);
+    });
+    filtra(filtroAtual);
+  }
+  var filtroAtual = 'todas';
+  function filtra(f) {
+    filtroAtual = f;
+    document.querySelectorAll('.ct-filtro').forEach(function (b) { b.classList.toggle('is-on', b.dataset.f === f); });
+    document.querySelectorAll('.ct-item').forEach(function (it) { it.hidden = f !== 'todas' && it.dataset.r !== f; });
+  }
+  $('ct-filtros').addEventListener('click', function (e) { var b = e.target.closest('.ct-filtro'); if (b) filtra(b.dataset.f); });
+
+  // ── Detalhe ──────────────────────────────────────────────────────────
+  var aberta = null;
+  function abreDetalhe(c) {
+    aberta = c;
+    var box = $('ct-dt-carta'); box.innerHTML = '';
+    var el = carta(c); box.appendChild(el); vive(el, 0);
+    $('ct-dt-nome').textContent = c.nome;
+    $('ct-dt-cor').textContent = c.cor;
+    $('ct-dt-blocos').innerHTML = '<div><b>' + c.aro + '"</b><small>Aro</small></div><div><b>' + c.portas + '</b><small>Portas</small></div><div><b>×' + c.qtd + '</b><small>Você tem</small></div>';
+    $('ct-dt-lins').innerHTML =
+      '<div class="ct-dt-lin"><span>Raridade</span><b>' + esc(c.raridade_rotulo) + '</b></div>' +
+      '<div class="ct-dt-lin"><span>Série</span><b>' + esc(c.serie) + ' · Hatches</b></div>' +
+      (c.desde ? '<div class="ct-dt-lin"><span>Primeira vez</span><b>' + esc(c.desde) + '</b></div>' : '');
+    botaoRota();
+    var dt = $('ct-dt'); dt.classList.add('is-on');
+    requestAnimationFrame(function () { requestAnimationFrame(function () { dt.classList.add('is-in'); }); });
+    document.documentElement.style.overflow = 'hidden';
+  }
+  function fechaDetalhe() {
+    var dt = $('ct-dt'); dt.classList.remove('is-in');
+    setTimeout(function () { dt.classList.remove('is-on'); $('ct-dt-carta').innerHTML = ''; }, REDUCED ? 0 : 400);
+    document.documentElement.style.overflow = '';
+  }
+  document.querySelectorAll('#ct-dt [data-fecha]').forEach(function (b) { b.addEventListener('click', fechaDetalhe); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if ($('ct-ab').classList.contains('is-on')) fechaAbrir(); else if ($('ct-dt').classList.contains('is-on')) fechaDetalhe(); } });
+  function botaoRota() {
+    var naRota = aberta && aberta.chave === DADOS.carta_rota;
+    var b = $('ct-dt-rota');
+    b.className = 'ct-btn ' + (naRota ? 'is-linha' : 'is-tinta');
+    b.innerHTML = naRota ? icon('check', 16) + 'Na sua rota agora' : 'Usar como carro da rota';
+    $('ct-dt-padrao').hidden = !naRota;
+  }
+  function salvaRota(chave) {
+    return fetch('/client/cartas/rota', { method: 'PATCH', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': CSRF },
+      body: JSON.stringify({ carta: chave }) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Erro'); return j; }); })
+      .then(function (j) { DADOS.carta_rota = j.carta_rota; desenhaColecao(); return j; });
+  }
+  $('ct-dt-rota').addEventListener('click', function () {
+    if (!aberta || aberta.chave === DADOS.carta_rota) return;
+    salvaRota(aberta.chave).then(botaoRota).catch(function (e) { alert(e.message); });
+  });
+  $('ct-dt-padrao').addEventListener('click', function () { salvaRota(null).then(botaoRota).catch(function (e) { alert(e.message); }); });
+
+  // ── Abrir carta ──────────────────────────────────────────────────────
+  var LUZ = { creme: 'rgba(221,120,82,.35)', oceano: 'rgba(124,192,234,.5)', obsidiana: 'rgba(214,177,74,.45)' };
+  function titulo(html) {
+    // as palavras entram uma a uma (a abertura da home)
+    var i = 0;
+    $('ct-ab-tit').innerHTML = html.replace(/(<em>.*?<\/em>|[^\s<]+)/g, function (p) { return '<span class="p" style="animation-delay:' + (i++ * .1) + 's">' + p + '</span>'; });
+  }
+  var sorteada = null;
+  function abreAbrir() {
+    sorteada = null;
+    titulo('Escolha <em>uma.</em>');
+    $('ct-ab-sub').textContent = 'Você só descobre o carro depois de virar.';
+    $('ct-ab-luz').style.setProperty('--ct-luz', LUZ.creme);
+    $('ct-ab-acoes').classList.remove('is-on');
+    var mesa = $('ct-ab-mesa'); mesa.className = 'ct-ab-mesa'; mesa.innerHTML = '';
+    [-4, 0, 4].forEach(function (rot, i) {
+      var el = document.createElement('div');
+      el.className = 'cc is-dada'; el.style.setProperty('--r', rot + 'deg'); el.style.animationDelay = (i * .12) + 's';
+      el.setAttribute('role', 'button'); el.tabIndex = 0; el.setAttribute('aria-label', 'Carta ' + (i + 1));
+      el.innerHTML = '<div class="cc-tilt">' + verso('Qual<br>será?', 'Carta Loov · Série 01') + '</div>';
+      el.addEventListener('click', function (e) { escolhe(el, e); });
+      el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); escolhe(el, null); } });
+      mesa.appendChild(el);
+    });
+    $('ct-ab').classList.add('is-on');
+    document.documentElement.style.overflow = 'hidden';
+    if (window.feather) feather.replace();
+  }
+  function fechaAbrir() {
+    $('ct-ab').classList.remove('is-on');
+    document.documentElement.style.overflow = '';
+    if (sorteada) location.reload();
+  }
+  function escolhe(el, e) {
+    var mesa = $('ct-ab-mesa');
+    if (mesa.classList.contains('is-escolheu')) return;
+    mesa.classList.add('is-escolheu'); el.classList.add('is-escolhida'); el.classList.remove('is-dada');
+    var r = el.getBoundingClientRect();
+    var rx = e && e.clientX ? ((e.clientX - r.left) / r.width * 100) : 50, ry = e && e.clientY ? ((e.clientY - r.top) / r.height * 100) : 50;
+    fetch('/client/cartas', { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json', 'X-CSRF-Token': CSRF } })
+      .then(function (res) { return res.json().then(function (j) { if (!res.ok) throw new Error(j.error || 'Não deu pra abrir agora.'); return j; }); })
+      .then(function (j) {
+        sorteada = j;
+        var c = j.carta;
+        // a frente entra por cima do verso, num círculo a partir do toque
+        el.dataset.tema = c.tema;
+        el.style.setProperty('--rx', rx + '%'); el.style.setProperty('--ry', ry + '%');
+        el.querySelector('.cc-tilt').insertAdjacentHTML('beforeend', '<div class="cc-revela">' + frente(c) + '</div>');
+        // as outras saem do lugar e a escolhida cresce no centro, do tamanho
+        // que cabe entre o título e os botões
+        mesa.querySelectorAll('.cc:not(.is-escolhida)').forEach(function (o) { o.classList.add('is-fora'); });
+        requestAnimationFrame(function () { requestAnimationFrame(function () { el.classList.add('is-revelada'); }); });
+        // aberta, o recorte sai: com ele a carta ficaria chapada (sem camadas em 3D)
+        setTimeout(function () { var rv = el.querySelector('.cc-revela'); if (rv) rv.style.clipPath = 'none'; }, REDUCED ? 0 : 800);
+        vive(el, 0);
+        $('ct-ab-luz').style.setProperty('--ct-luz', LUZ[c.tema] || LUZ.creme);
+        titulo(j.repetida ? 'Repetida, <em>vale igual.</em>' : 'Nova carta <em>na garagem.</em>');
+        $('ct-ab-sub').textContent = c.nome + ' · ' + c.raridade_rotulo + ' · ' + c.cor;
+        // medido só depois do título novo (que pode ter 2 linhas) e do subtítulo,
+        // pra carta caber inteira entre eles e os botões
+        var livre = window.innerHeight - mesa.getBoundingClientRect().top - (window.innerWidth < 600 ? 230 : 200);
+        var w = Math.max(140, Math.min(300, livre * 30 / 44, window.innerWidth * .66));
+        el.style.setProperty('--w', Math.round(w) + 'px');
+        $('ct-ab-mais').hidden = !(j.para_abrir > 0);
+        $('ct-ab-mais').textContent = 'Abrir outra (' + j.para_abrir + ')';
+        $('ct-ab-rota').innerHTML = 'Usar na minha rota';
+        setTimeout(function () { $('ct-ab-acoes').classList.add('is-on'); }, REDUCED ? 0 : 700);
+      })
+      .catch(function (err) {
+        $('ct-ab-sub').textContent = err.message;
+        mesa.classList.remove('is-escolheu'); el.classList.remove('is-escolhida');
+      });
+  }
+  $('ct-abrir-btn').addEventListener('click', abreAbrir);
+  $('ct-ab-x').addEventListener('click', fechaAbrir);
+  $('ct-ab-ver').addEventListener('click', fechaAbrir);
+  $('ct-ab-mais').addEventListener('click', abreAbrir);
+  $('ct-ab-rota').addEventListener('click', function () {
+    if (!sorteada) return;
+    var b = this;
+    salvaRota(sorteada.carta.chave).then(function () { b.innerHTML = icon('check', 16) + 'Na sua rota agora'; }).catch(function (e) { alert(e.message); });
+  });
+  // ?abrir=1 (vindo da tela Agendado) já abre a escolha
+  if (DADOS.para_abrir > 0 && /[?&]abrir=1/.test(location.search)) abreAbrir();
+
+  desenhaColecao();
+  if (window.feather) feather.replace();
+})();
+</script>

@@ -89,6 +89,10 @@ Rails.application.routes.draw do
     get 'loyalty_cards',        to: 'loyalty_cards#index'
     get 'loyalty_cards/nearby', to: 'loyalty_cards#nearby'
     get 'rewards',              to: 'rewards#index'
+    # Cartas Loov (coleção, abrir carta, carro da rota)
+    get   'cartas',             to: 'cartas#index', as: :cartas
+    post  'cartas',             to: 'cartas#create'
+    patch 'cartas/rota',        to: 'cartas#rota',  as: :cartas_rota
     get 'rewards/preview',      to: 'rewards#preview'
     get  'tour',      to: 'tours#show'
     post 'tour/seen', to: 'tours#seen'

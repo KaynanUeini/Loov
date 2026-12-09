@@ -13,6 +13,7 @@ class User < ApplicationRecord
   has_many :favorite_shops,        through: :favorite_car_washes, source: :car_wash
   has_many :sent_invitations,      class_name: "AttendantInvitation", foreign_key: :inviter_id,   dependent: :destroy
   has_many :attendant_invitations, class_name: "AttendantInvitation", foreign_key: :attendant_id, dependent: :nullify
+  has_many :user_cards,            dependent: :delete_all
 
   validates :role, presence: true, inclusion: { in: %w(client owner attendant admin), message: "deve ser 'client', 'owner', 'attendant' ou 'admin'" }
   validates :full_name, presence: { message: "é obrigatório" }, if: :client?
@@ -52,6 +53,29 @@ class User < ApplicationRecord
   def owner?;     role == "owner";     end
   def attendant?; role == "attendant"; end
   def admin?;     role == "admin";     end
+
+  # ── Cartas Loov ──────────────────────────────────────────────────────
+  # Lavagens que contam pra carta: agendamentos concluídos (compareceu).
+  def lavagens_concluidas
+    appointments.attended.count
+  end
+
+  # Cartas que ainda pode abrir: uma a cada Carta::LAVAGENS_POR_CARTA
+  # lavagens, menos as que já abriu.
+  def cartas_para_abrir(lavagens = lavagens_concluidas)
+    [lavagens / Carta::LAVAGENS_POR_CARTA - user_cards.count, 0].max
+  end
+
+  # Quantas lavagens faltam pra próxima carta (1..10)
+  def lavagens_pra_proxima_carta(lavagens = lavagens_concluidas)
+    Carta::LAVAGENS_POR_CARTA - lavagens % Carta::LAVAGENS_POR_CARTA
+  end
+
+  # Carta que anda na rota: só vale se ele ainda tem a carta
+  def carta_da_rota
+    return nil if carta_rota.blank? || !Carta.existe?(carta_rota)
+    user_cards.exists?(carta: carta_rota) ? Carta.dados(carta_rota) : nil
+  end
 
   def display_name
     full_name.presence || email.split("@").first.capitalize

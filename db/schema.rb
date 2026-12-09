@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_05_120000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_09_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -462,6 +462,15 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_05_120000) do
     t.index ["user_id"], name: "index_support_tickets_on_user_id"
   end
 
+  create_table "user_cards", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "carta", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id", "carta"], name: "index_user_cards_on_user_id_and_carta"
+    t.index ["user_id"], name: "index_user_cards_on_user_id"
+  end
+
   create_table "users", force: :cascade do |t|
     t.string "email", default: "", null: false
     t.string "encrypted_password", default: "", null: false
@@ -484,6 +493,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_05_120000) do
     t.string "stripe_card_holder"
     t.integer "stripe_card_exp_month"
     t.integer "stripe_card_exp_year"
+    t.string "carta_rota"
     t.index ["blocked_at"], name: "index_users_on_blocked_at"
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
@@ -551,6 +561,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_05_120000) do
   add_foreign_key "support_ticket_messages", "users"
   add_foreign_key "support_tickets", "car_washes"
   add_foreign_key "support_tickets", "users"
+  add_foreign_key "user_cards", "users"
   add_foreign_key "vehicle_checks", "appointments"
   add_foreign_key "vehicle_checks", "car_washes"
   add_foreign_key "vehicle_checks", "users", column: "recorded_by_id"
