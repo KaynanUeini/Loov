@@ -24,7 +24,8 @@ class Carta
     "sirius" => { raridade: "comum", proporcao: 2.731 },
     "altair" => { raridade: "comum", proporcao: 2.661 },
     "antares" => { raridade: "lendaria", proporcao: 3.229 },
-    "mira"    => { raridade: "comum",    proporcao: 2.51 }
+    "mira"    => { raridade: "comum",    proporcao: 2.51 },
+    "vega"    => { raridade: "rara",     proporcao: 2.897 }
   }.freeze
 
   # Raridade: peso no sorteio, rótulo e o tema da carta (cores da Loov)
@@ -90,7 +91,16 @@ class Carta
                            aro: 17, portas: 5, pintura: "#e9e8e2", modelo_3d: "mira" },
     "mira-azul" => { modelo: "mira", nome: "Mira", tipo: "Hatch", descricao: "compacto · 2020",
                            cor: "azul", cor_nome: "Azul", serie: "01", numero: "018",
-                           aro: 17, portas: 5, pintura: "#173a8c", modelo_3d: "mira" }
+                           aro: 17, portas: 5, pintura: "#173a8c", modelo_3d: "mira" },
+    "vega-branco" => { modelo: "vega", nome: "Vega", tipo: "Esportivo", descricao: "coupé · 2008",
+                           cor: "branco", cor_nome: "Branco", serie: "01", numero: "019",
+                           aro: 19, portas: 2, pintura: "#e9e8e2", modelo_3d: "vega" },
+    "vega-cinza" => { modelo: "vega", nome: "Vega", tipo: "Esportivo", descricao: "coupé · 2008",
+                           cor: "cinza", cor_nome: "Cinza", serie: "01", numero: "020",
+                           aro: 19, portas: 2, pintura: "#595b5c", modelo_3d: "vega" },
+    "vega-vermelho" => { modelo: "vega", nome: "Vega", tipo: "Esportivo", descricao: "coupé · 2008",
+                           cor: "vermelho", cor_nome: "Vermelho", serie: "01", numero: "021",
+                           aro: 19, portas: 2, pintura: "#a3151b", modelo_3d: "vega" }
   }.freeze
 
   def self.raridade(c) = MODELOS.dig(c[:modelo], :raridade) || "comum"
