@@ -419,17 +419,17 @@
     }).catch(function () { if (!desistiu) { clearTimeout(espera); ok(null); } });
   }
   function montaCarro(map, modelo) {
-    var PX = 46, COMPR = 4.16;               // tamanho na tela e comprimento real (m)
+    var PX = 54, COMPR = 4.16;               // tamanho na tela e comprimento real (m)
     var pos = null, rumo = 0, renderer, cena, cam;
     var camada = {
       id: 'carrinho', type: 'custom', renderingMode: '3d',
       onAdd: function (m, gl) {
         cam = new THREE.Camera(); cena = new THREE.Scene();
-        cena.add(new THREE.HemisphereLight(0xfffaf0, 0x8a8272, 1.0));
+        cena.add(new THREE.HemisphereLight(0xfffaf0, 0x8a8272, 1.3));
         var sol = new THREE.DirectionalLight(0xffffff, 0.8); sol.position.set(30, 80, 40); cena.add(sol);   // espaço do modelo: Y pra cima
         cena.add(modelo);
         renderer = new THREE.WebGLRenderer({ canvas: m.getCanvas(), context: gl, antialias: true });
-        renderer.autoClear = false;
+        renderer.autoClear = false; renderer.outputEncoding = THREE.sRGBEncoding;
       },
       render: function (gl, args) {
         if (!pos) return;
@@ -448,36 +448,73 @@
     };
     map.addLayer(camada);
     return {
-      // Percorre a rota em `dur` ms: posição pela distância (não pelos pontos),
-      // rumo olhando um pouco à frente, começo e fim suaves.
+      // Percorre a rota em `dur` ms, com a câmera seguindo o carro de perto
+      // (zoom de rua). Rota longa: a câmera se afasta no meio do caminho e
+      // volta a chegar perto no fim, pra o carro andar sempre num ritmo
+      // confortável na tela (~200 px/s) e o mapa dar tempo de carregar.
+      // O cliente pode dar zoom ou arrastar: a câmera solta enquanto ele mexe
+      // e volta a seguir o carro logo depois, mantendo o zoom que ele escolheu.
       percorre: function (coords, dur, aoAndar, fim) {
         var d = [0];
         for (var i = 1; i < coords.length; i++) {
           var a = coords[i - 1], b = coords[i], k = Math.cos(a[1] * Math.PI / 180);
           d.push(d[i - 1] + Math.hypot((b[0] - a[0]) * k, b[1] - a[1]));
         }
-        var tot = d[d.length - 1] || 1;
+        var grau = d[d.length - 1] || 1e-9, metros = grau * 111320;
         var ponto = function (alvo) {
           var i = 1; while (i < d.length - 1 && d[i] < alvo) i++;
-          var f = (alvo - d[i - 1]) / ((d[i] - d[i - 1]) || 1);
-          f = Math.max(0, Math.min(1, f));
+          var f = Math.max(0, Math.min(1, (alvo - d[i - 1]) / ((d[i] - d[i - 1]) || 1)));
           return { i: i, p: [coords[i - 1][0] + (coords[i][0] - coords[i - 1][0]) * f, coords[i - 1][1] + (coords[i][1] - coords[i - 1][1]) * f] };
         };
+        var ss = function (a, b, x) { var t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+        var ZP = 17, ZMIN = 14, ALVO = 200, N = 400;
+        var m0 = 40075016.686 * Math.cos(coords[0][1] * Math.PI / 180) / 512;   // metros por pixel no zoom 0
+        var perfil = function (zm, f) { return ZP - (ZP - zm) * ss(0, 0.28, f) * ss(1, 0.72, f); };
+        // Avanço do carro ∝ metros-por-pixel do zoom do momento (ritmo igual na
+        // tela), com partida e chegada suaves. Devolve a tabela e o ritmo médio.
+        var plano = function (zm) {
+          var acc = [0], tot = 0;
+          for (var j = 1; j <= N; j++) {
+            var f = (j - 0.5) / N, w = Math.pow(2, -perfil(zm, f)) * (0.25 + 0.75 * ss(0, 0.07, f) * ss(1, 0.93, f));
+            tot += w; acc.push(tot);
+          }
+          var px = metros / (m0 * tot / N) / (dur / 1000);   // px/s médio no trecho
+          return { acc: acc.map(function (v) { return v / tot; }), px: px };
+        };
+        var zm = ZP, pl = plano(ZP);
+        while (pl.px > ALVO && zm > ZMIN) { zm = Math.max(ZMIN, zm - 0.1); pl = plano(zm); }
+        var avanco = function (f) { var x = f * N, j = Math.floor(x); if (j >= N) return 1; return pl.acc[j] + (pl.acc[j + 1] - pl.acc[j]) * (x - j); };
+
+        var mexendo = false, dz = 0, zPlan = ZP, volta = null;
+        var solta = function (e) { if (!e.originalEvent) return; mexendo = true; clearTimeout(volta); };
+        var retoma = function (e) {
+          if (!e.originalEvent && !mexendo) return;
+          clearTimeout(volta);
+          volta = setTimeout(function () { dz = map.getZoom() - zPlan; mexendo = false; }, 1200);
+        };
+        map.on('movestart', solta); map.on('zoomstart', solta); map.on('rotatestart', solta); map.on('pitchstart', solta);
+        map.on('moveend', retoma);
+
+        map.easeTo({ center: coords[0], zoom: ZP, pitch: 55, bearing: -18, duration: 1200 });
         var t0 = null;
         var passo = function (agora) {
           if (t0 == null) t0 = agora;
           var f = Math.min(1, (agora - t0) / dur);
-          var e = f < .5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2;
-          e = 0.15 * e + 0.85 * f;                 // quase constante, com saída e chegada suaves
-          var aqui = ponto(e * tot), frente = ponto(Math.min(tot, e * tot + tot * 0.012));
+          var e = avanco(f) * grau;
+          var aqui = ponto(e), frente = ponto(Math.min(grau, e + Math.max(grau * 0.006, 25 / 111320)));
           var de = maplibregl.MercatorCoordinate.fromLngLat(aqui.p), pra = maplibregl.MercatorCoordinate.fromLngLat(frente.p);
           if (frente.p[0] !== aqui.p[0] || frente.p[1] !== aqui.p[1]) rumo = -Math.atan2(pra.y - de.y, pra.x - de.x);
           pos = aqui.p;
+          zPlan = perfil(zm, f);
+          if (!mexendo) map.jumpTo({ center: pos, zoom: Math.max(ZMIN - 2, Math.min(19, zPlan + dz)) });
           aoAndar(aqui.i, aqui.p);
           map.triggerRepaint();
-          if (f < 1) requestAnimationFrame(passo); else fim();
+          if (f < 1) { requestAnimationFrame(passo); return; }
+          map.off('movestart', solta); map.off('zoomstart', solta); map.off('rotatestart', solta); map.off('pitchstart', solta); map.off('moveend', retoma);
+          clearTimeout(volta);
+          fim();
         };
-        setTimeout(function () { requestAnimationFrame(passo); }, 700);
+        setTimeout(function () { requestAnimationFrame(passo); }, 1300);
       }
     };
   }
