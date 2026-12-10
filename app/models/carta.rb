@@ -11,10 +11,14 @@
 #                     em COLUNAS por linha; a carta mostra um quadro inteiro por vez
 #                     (sem fundir dois, então não fica fantasma)
 #   showroom/<cor>_000.webp … _355.webp — giro de 360° (de 5 em 5°) no estúdio, pro
-#                     Showroom da página Cartas
+#                     Showroom da página Cartas (reserva pra quem não tem WebGL)
+#   showroom3d/carro.glb — o mesmo modelo detalhado, pro Showroom 3D em tempo real
+#                     (uma pintura por arquivo: o site troca a cor); showroom3d/sombra.png
+#                     — sombra de contato assada (vista de cima)
 #   story/<cor>.mp4   — vídeo do story do Instagram (a carta inclinando, 1080×1920, 6 s)
 # Renders: blender/polo2019/render_pop.py (GIROS=...) e blender/folha_giro.py;
-# o do Showroom, blender/cartas/render_showroom.py; o do story, blender/cartas/gravar_story.js.
+# o do Showroom, blender/cartas/render_showroom.py (giro) e exporta_showroom.py +
+# sombra_showroom.py (3D); o do story, blender/cartas/gravar_story.js.
 class Carta
   LAVAGENS_POR_CARTA = 10
   GIROS = (-24..24).to_a.freeze
@@ -132,6 +136,8 @@ class Carta
             giro_min: GIROS.first, proporcao: MODELOS.dig(c[:modelo], :proporcao),
             modelo_3d: c[:modelo_3d] || "hatch", total_raridade: total_por_raridade(rar),
             showroom: "/cartas/#{c[:modelo]}/showroom/#{c[:cor]}_", showroom_passo: SHOWROOM_PASSO,
+            showroom_3d: "/cartas/#{c[:modelo]}/showroom3d/carro.glb",
+            showroom_sombra: "/cartas/#{c[:modelo]}/showroom3d/sombra.png",
             story: "/cartas/#{c[:modelo]}/story/#{c[:cor]}.mp4")
   end
 

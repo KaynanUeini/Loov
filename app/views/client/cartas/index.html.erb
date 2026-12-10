@@ -217,6 +217,10 @@
   .ct-sr-cena { position: relative; min-height: 520px; background: #0d0d0e; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
   .ct-sr-cena.is-arrastando { cursor: grabbing; }
   .ct-sr-cena canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  /* Showroom 3D: o canvas WebGL aparece por cima do pôster quando o carro termina de carregar */
+  .ct-sr-cena .ct-sr-3d { opacity: 0; transition: opacity .45s; pointer-events: none; }
+  .ct-sr-cena.is-3d .ct-sr-3d { opacity: 1; }
+  .ct-sr-cena.is-3d { touch-action: none; }   /* no 3D o dedo gira e sobe a câmera (não rola a página) */
   .ct-sr-num { position: absolute; left: 22px; top: 20px; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 1.2px; color: rgba(250,250,246,.55); }
   .ct-sr-rar { position: absolute; right: 18px; top: 16px; height: 28px; padding: 0 12px; border-radius: 14px; display: inline-flex; align-items: center; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 600; letter-spacing: 1.4px; text-transform: uppercase; }
   .ct-sr-rar[data-tema="creme"]     { background: var(--cream); color: var(--ink); }
@@ -344,6 +348,7 @@
         <div class="ct-sr-palco">
           <div class="ct-sr-cena" id="ct-sr-cena">
             <canvas id="ct-sr-tela" aria-label="Carro girando: arraste para girar" role="img"></canvas>
+            <canvas id="ct-sr-3d" class="ct-sr-3d" aria-hidden="true"></canvas>
             <span class="ct-sr-num" id="ct-sr-num"></span>
             <span class="ct-sr-rar" id="ct-sr-rar"></span>
             <span class="ct-sr-dica" id="ct-sr-dica">⟲ ARRASTE PARA GIRAR · 360° ⟳</span>
@@ -778,10 +783,13 @@
   }
 
   // ── Showroom (site: computador e celular) ────────────────────────────────────────────
-  // Todos os modelos da série, tenha ou não a carta. O carro gira 360°:
-  // 72 renders por cor no mesmo estúdio; arrastar gira (com embalo ao
-  // soltar) e, parado, ele gira devagar. Os quadros baixam só da cor aberta:
-  // o primeiro aparece logo e os outros vão chegando (a barra coral mostra).
+  // Todos os modelos da série, tenha ou não a carta.
+  // Com WebGL: o carro detalhado em 3D em tempo real (public/cartas/showroom3d.js),
+  // liso, com câmera livre (gira na horizontal; na vertical sobe até a vista de
+  // cima, nunca por baixo). Enquanto o .glb baixa, o render de frente fica de pôster.
+  // Sem WebGL (reserva): 72 renders por cor no mesmo estúdio; arrastar gira (com
+  // embalo ao soltar) e, parado, ele gira devagar. Os quadros baixam só da cor
+  // aberta: o primeiro aparece logo e os outros vão chegando (a barra coral mostra).
   var SR = $('ct-sr');
   if (SR) (function () {
     var modelos = [], porModelo = {};
@@ -792,6 +800,56 @@
     var atual = null, quadros = [], ang = 0, vel = 0, arrastando = false, x0 = 0, parado = 0;
     var tela = $('ct-sr-tela'), ctx = tela.getContext('2d'), cena = $('ct-sr-cena');
     var ligado = false, ultimo = -1, cache = {};
+
+    // ── 3D em tempo real ──
+    // modo3d: 'carregando' (ainda baixando o three.js), 'sim' ou 'nao' (sem WebGL: usa o giro de renders)
+    var modo3d = 'carregando', tres = null;
+    function script(src) {
+      return new Promise(function (ok, erro) {
+        var el = document.createElement('script'); el.src = src; el.async = true;
+        el.onload = ok; el.onerror = erro; document.head.appendChild(el);
+      });
+    }
+    function inicia3d() {
+      if (tres || inicia3d.foi) return; inicia3d.foi = true;
+      script('/cartas/showroom3d.js').then(function () {
+        if (!window.Showroom3D || !Showroom3D.suporta()) throw new Error('sem WebGL');
+        return Showroom3D.carrega();
+      }).then(function () {
+        tres = Showroom3D.cria($('ct-sr-3d'), {
+          eventos: cena, reduzido: REDUCED,
+          progresso: function (f) { carga(f); },
+          mexeu: function () { $('ct-sr-dica').style.opacity = 0; }
+        });
+        modo3d = 'sim';
+        $('ct-sr-dica').textContent = '⟲ ARRASTE PARA GIRAR E VER DE CIMA ⟳';
+        if (ligado) tres.liga();
+        if (atual) abre3d(atual);
+      }).catch(function (e) {
+        // sem 3D: volta pro giro de renders da cor aberta
+        if (window.console) console.warn('Showroom 3D indisponível:', e && e.message);
+        modo3d = 'nao'; tres = null;
+        cena.classList.remove('is-3d');
+        if (atual) { delete cache[atual.chave]; quadros = frames(atual); ultimo = null; }
+      });
+    }
+    function abre3d(c) {
+      tres.abre(c.showroom_3d, c.showroom_sombra, c.cor).then(function (ok) {
+        if (ok && atual === c) cena.classList.add('is-3d');
+      }).catch(function () {
+        // esse carro não tem .glb (ou falhou): mostra o giro de renders dele
+        if (atual !== c) return;
+        cena.classList.remove('is-3d');
+        delete cache[c.chave]; quadros = frames(c); ultimo = null;
+      });
+    }
+    function poster(c) {
+      // só o quadro de frente (pôster enquanto o 3D carrega)
+      var im = new Image(); im.decoding = 'async';
+      im.src = c.showroom + '000.webp';
+      var l = [im]; l.prontos = function () { return im.complete ? 1 : 0; };
+      return l;
+    }
 
     function frames(c) {
       // quadros da cor (guardados: voltar pra uma cor já vista não baixa de novo)
@@ -871,8 +929,17 @@
         cache[atual.chave].forEach(function (im) { if (!im.complete) { im.onload = im.onerror = null; im.src = ''; } });
         delete cache[atual.chave];
       }
-      atual = c; quadros = frames(c); ultimo = null;
-      carga(quadros.prontos() / quadros.length);
+      var mesmoModelo = atual && atual.modelo === c.modelo;
+      atual = c; ultimo = null;
+      if (modo3d === 'nao') {
+        quadros = frames(c);
+        carga(quadros.prontos() / quadros.length);
+      } else {
+        // 3D: o pôster fica embaixo; trocar de modelo esconde o 3D até o novo chegar
+        quadros = poster(c);
+        if (!mesmoModelo) cena.classList.remove('is-3d');
+        if (modo3d === 'sim') abre3d(c);
+      }
       var cores = porModelo[c.modelo];
       var ano = (String(c.descricao).match(/\d{4}/) || [''])[0];
       var desc = String(c.descricao).replace(/\s*·\s*\d{4}$/, '');
@@ -942,8 +1009,9 @@
         abre(DADOS.cartas.find(function (c) { return c.chave === DADOS.carta_rota; }) ||
              DADOS.cartas.find(function (c) { return c.tem; }) || DADOS.cartas[0]);
       }
-      if (sr && !ligado) { ligado = true; ultimo = null; requestAnimationFrame(laco); }
-      if (!sr) ligado = false;
+      if (sr) inicia3d();
+      if (sr && !ligado) { ligado = true; ultimo = null; requestAnimationFrame(laco); if (tres) tres.liga(); }
+      if (!sr) { ligado = false; if (tres) tres.desliga(); }
       if (history.replaceState) history.replaceState(null, '', sr ? '#showroom' : location.pathname + location.search);
     }
     document.querySelectorAll('.ct-modo').forEach(function (b) { b.addEventListener('click', function () { modo(b.dataset.modo); }); });

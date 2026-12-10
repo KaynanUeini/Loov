@@ -28,7 +28,9 @@ Rails.application.config.action_dispatch.default_headers = {
   # Ajuste os domínios conforme necessário (CDNs, Stripe, etc.)
   "Content-Security-Policy" => [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' https://js.stripe.com https://cdn.jsdelivr.net",
+    # 'wasm-unsafe-eval': só WebAssembly (não libera eval de JS). O Showroom 3D das
+    # Cartas descompacta o carro (.glb com meshopt) com um decodificador em wasm.
+    "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://cdn.jsdelivr.net",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net",
     "font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net",
     "img-src 'self' data: https:",
