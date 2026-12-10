@@ -385,6 +385,7 @@
         <div id="ct-dt-lins"></div>
         <div class="ct-dt-acoes">
           <button type="button" class="ct-btn is-tinta" id="ct-dt-rota">Usar como carro da rota</button>
+          <button type="button" class="ct-btn is-linha" id="ct-dt-story"><i data-feather="instagram" style="width:16px;height:16px"></i>Compartilhar no story</button>
           <button type="button" class="ct-link" id="ct-dt-padrao" hidden>Voltar pro carro padrão</button>
         </div>
       </div>
@@ -648,6 +649,7 @@
     if (!aberta || aberta.chave === DADOS.carta_rota) return;
     salvaRota(aberta.chave).then(botaoRota).catch(function (e) { alert(e.message); });
   });
+  $('ct-dt-story').addEventListener('click', function () { if (aberta) compartilhaStory(aberta, this); });
   $('ct-dt-padrao').addEventListener('click', function () { salvaRota(null).then(botaoRota).catch(function (e) { alert(e.message); }); });
 
   // ── Abrir carta ──────────────────────────────────────────────────────
@@ -734,6 +736,109 @@
   });
   // ?abrir=1 (vindo da tela Agendado) já abre a escolha
   if (DADOS.para_abrir > 0 && /[?&]abrir=1/.test(location.search)) abreAbrir();
+
+
+  // ── Story do Instagram ───────────────────────────────────────────────
+  // Monta a imagem do story (1080×1920) no próprio navegador: fundo e cores
+  // da raridade, o nome gigante atrás, a foto do carro no estúdio (quadro de
+  // frente do Showroom), o nome e os números da carta. No celular abre o
+  // compartilhar do sistema com a imagem (a pessoa escolhe Instagram → Story);
+  // onde não dá pra compartilhar arquivo (computador), baixa a imagem.
+  var TEMAS_STORY = {
+    creme:     { bg: ['#fefefd', '#f1eee6', '#e4ddcd'], curvas: '/cartas/curvas-claro.svg', tinta: '#28231c', suave: 'rgba(40,35,28,.55)', nome: 'rgba(40,35,28,.08)', dest: '#dd7852', linha: 'rgba(40,35,28,.18)', pil: '#28231c', pilT: '#fafaf6', orb: 'rgba(245,211,195,.9)' },
+    oceano:    { bg: ['#2b6487', '#173a52', '#20506d'], curvas: '/cartas/curvas-escuro.svg', tinta: '#fafaf6', suave: 'rgba(250,250,246,.6)', nome: 'rgba(250,250,246,.12)', dest: '#f5d3c3', linha: 'rgba(250,250,246,.24)', pil: '#7cc0ea', pilT: '#173a52', orb: 'rgba(124,192,234,.55)' },
+    obsidiana: { bg: ['#2f2820', '#1a1612', '#2f241b'], curvas: '/cartas/curvas-escuro.svg', tinta: '#fafaf6', suave: 'rgba(250,250,246,.55)', nome: 'rgba(250,250,246,.1)', dest: '#dd7852', linha: 'rgba(250,250,246,.2)', pil: '#d6b14a', pilT: '#1a1612', orb: 'rgba(221,120,82,.5)' }
+  };
+  function imagem(src) {
+    return new Promise(function (ok, erro) { var im = new Image(); im.onload = function () { ok(im); }; im.onerror = erro; im.src = src; });
+  }
+  function caixa(x, l, t, w, h, r) {
+    x.beginPath(); x.moveTo(l + r, t); x.arcTo(l + w, t, l + w, t + h, r); x.arcTo(l + w, t + h, l, t + h, r);
+    x.arcTo(l, t + h, l, t, r); x.arcTo(l, t, l + w, t, r); x.closePath();
+  }
+  function storyCarta(c) {
+    var T = TEMAS_STORY[c.tema] || TEMAS_STORY.creme, W = 1080, H = 1920;
+    var fontes = ['700 100px "Space Grotesk"', '500 40px "JetBrains Mono"', '500 40px Inter', 'italic 600 60px Fraunces'];
+    var carro = imagem(c.showroom + '000.webp').catch(function () { return imagem(c.imagem); });
+    return Promise.all([carro, imagem(T.curvas).catch(function () { return null; }),
+                        document.fonts ? Promise.all(fontes.map(function (f) { return document.fonts.load(f).catch(function () {}); })) : null])
+      .then(function (r) {
+        var foto = r[0], curvas = r[1];
+        var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+        var x = cv.getContext('2d');
+        // fundo da raridade + brilho + curvas de nível
+        var g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, T.bg[0]); g.addColorStop(.6, T.bg[1]); g.addColorStop(1, T.bg[2]);
+        x.fillStyle = g; x.fillRect(0, 0, W, H);
+        var o = x.createRadialGradient(W * .85, 260, 0, W * .85, 260, 640); o.addColorStop(0, T.orb); o.addColorStop(1, 'rgba(0,0,0,0)');
+        x.fillStyle = o; x.fillRect(0, 0, W, H);
+        if (curvas) { x.globalAlpha = .9; x.drawImage(curvas, -60, -60, W + 120, H + 120); x.globalAlpha = 1; }
+        // topo: selo loov e o número da carta
+        x.font = '700 46px "Space Grotesk", sans-serif'; var lw = x.measureText('loov').width + 56;
+        x.fillStyle = T.tinta === '#28231c' ? '#28231c' : '#fafaf6'; caixa(x, 72, 96, lw, 84, 42); x.fill();
+        x.fillStyle = T.tinta === '#28231c' ? '#fafaf6' : '#28231c'; x.textBaseline = 'middle'; x.fillText('loov', 100, 140);
+        x.font = '500 30px "JetBrains Mono", monospace'; x.fillStyle = T.suave; x.textAlign = 'right';
+        x.fillText('CARTAS · SÉRIE ' + c.serie, W - 72, 128); x.fillText('Nº ' + c.numero + ' / ' + DADOS.total, W - 72, 168);
+        // nome gigante atrás da foto (como na carta)
+        x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = T.nome;
+        var tam = 380; x.font = '700 ' + tam + 'px "Space Grotesk", sans-serif';
+        while (x.measureText(c.nome.toUpperCase()).width > W * 1.02 && tam > 160) { tam -= 10; x.font = '700 ' + tam + 'px "Space Grotesk", sans-serif'; }
+        x.fillText(c.nome.toUpperCase(), W / 2, 560);
+        // foto do carro no estúdio, com sombra
+        var fx = 60, fy = 470, fw = 960, fh = 540;
+        x.save(); x.shadowColor = 'rgba(10,6,3,.5)'; x.shadowBlur = 70; x.shadowOffsetY = 34;
+        caixa(x, fx, fy, fw, fh, 44); x.fillStyle = '#0d0d0e'; x.fill(); x.restore();
+        x.save(); caixa(x, fx, fy, fw, fh, 44); x.clip();
+        // quadro do Showroom (16:9, já com o estúdio) ou, se ainda não existir, o carro da carta (fundo transparente)
+        if (Math.abs(foto.naturalWidth / foto.naturalHeight - 16 / 9) < .05) x.drawImage(foto, fx, fy, fw, fh);
+        else {
+          var luz = x.createRadialGradient(fx + fw / 2, fy + fh * .35, 0, fx + fw / 2, fy + fh * .35, fw * .6);
+          luz.addColorStop(0, '#3a3530'); luz.addColorStop(1, '#0d0d0e'); x.fillStyle = luz; x.fillRect(fx, fy, fw, fh);
+          var e = Math.min(fw * .9 / foto.naturalWidth, fh * .8 / foto.naturalHeight), iw = foto.naturalWidth * e, ih = foto.naturalHeight * e;
+          x.drawImage(foto, fx + (fw - iw) / 2, fy + (fh - ih) / 2 + fh * .04, iw, ih);
+        }
+        x.restore();
+        // raridade, nome, tipo
+        x.textAlign = 'left'; x.font = '600 28px "JetBrains Mono", monospace';
+        var rot = c.raridade_rotulo.toUpperCase(), pw = x.measureText(rot).width + 56;
+        if (c.tema === 'obsidiana') { var h = x.createLinearGradient(72, 0, 72 + pw, 0); h.addColorStop(0, '#c9a24a'); h.addColorStop(.4, '#f3e2a0'); h.addColorStop(.7, '#b9a0e0'); h.addColorStop(1, '#8fd6cc'); x.fillStyle = h; }
+        else x.fillStyle = T.pil;
+        caixa(x, 72, 1092, pw, 64, 32); x.fill();
+        x.fillStyle = T.pilT; x.textBaseline = 'middle'; x.fillText(rot, 100, 1125);
+        x.textBaseline = 'alphabetic'; x.fillStyle = T.tinta; x.font = '700 190px "Space Grotesk", sans-serif';
+        x.fillText(c.nome, 62, 1340);
+        x.font = 'italic 600 64px Fraunces, Georgia, serif'; x.fillStyle = T.dest; x.fillText(c.tipo, 72, 1440);
+        var tw = x.measureText(c.tipo).width;
+        x.font = '400 44px Inter, sans-serif'; x.fillStyle = T.suave; x.fillText('  ' + c.descricao + ' · ' + (c.cor_nome || c.cor), 72 + tw, 1440);
+        // números (como a base da carta)
+        x.fillStyle = T.linha; x.fillRect(72, 1510, W - 144, 2);
+        [[c.aro + '"', 'ARO'], [String(c.portas), 'PORTAS'], [c.serie, 'SÉRIE']].forEach(function (n, i) {
+          var cx = 72 + i * (W - 144) / 3;
+          x.fillStyle = T.tinta; x.font = '700 110px "Space Grotesk", sans-serif'; x.fillText(n[0], cx, 1650);
+          x.fillStyle = T.suave; x.font = '500 28px "JetBrains Mono", monospace'; x.fillText(n[1], cx + 4, 1705);
+        });
+        // rodapé: a coleção da pessoa e o site
+        x.fillStyle = T.linha; x.fillRect(72, 1770, W - 144, 2);
+        x.fillStyle = T.tinta; x.font = '600 36px Inter, sans-serif'; x.fillText('Minha garagem Loov · ' + DADOS.na_colecao + '/' + DADOS.total + ' cartas', 72, 1840);
+        x.textAlign = 'right'; x.fillStyle = T.suave; x.font = '500 30px "JetBrains Mono", monospace'; x.fillText('loov.app', W - 72, 1840);
+        return new Promise(function (ok) { cv.toBlob(ok, 'image/png'); });
+      });
+  }
+  function compartilhaStory(c, botao) {
+    var antes = botao.innerHTML; botao.disabled = true; botao.textContent = 'Preparando a imagem…';
+    var volta = function () { botao.disabled = false; botao.innerHTML = antes; };
+    storyCarta(c).then(function (blob) {
+      var nome = 'loov-' + c.chave + '.png';
+      var arq = window.File ? new File([blob], nome, { type: 'image/png' }) : null;
+      // celular: compartilhar do sistema com o arquivo (Instagram → Story)
+      if (arq && navigator.canShare && navigator.canShare({ files: [arq] })) {
+        return navigator.share({ files: [arq], title: c.nome + ' · Cartas Loov' }).catch(function () {});
+      }
+      // computador (ou navegador sem compartilhar arquivo): baixa a imagem
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+    }).catch(function () { alert('Não deu pra montar a imagem agora. Tente de novo.'); }).then(volta);
+  }
 
   // ── Showroom (site: computador e celular) ────────────────────────────────────────────
   // Todos os modelos da série, tenha ou não a carta. O carro gira 360°:
@@ -853,9 +958,11 @@
         var naRota = c.chave === DADOS.carta_rota;
         box.innerHTML = '<button type="button" class="ct-btn ' + (naRota ? 'is-linha-clara' : '') + '" id="ct-sr-rota"' + (naRota ? ' disabled' : '') + '>' +
           (naRota ? icon('check', 16) + 'Na sua rota agora' : 'Pôr na rota') + '</button>' +
-          '<button type="button" class="ct-btn is-linha-clara" id="ct-sr-ver">Ver carta</button>';
+          '<button type="button" class="ct-btn is-linha-clara" id="ct-sr-ver">Ver carta</button>' +
+          '<button type="button" class="ct-btn is-linha-clara" id="ct-sr-story">' + icon('instagram', 16) + 'Compartilhar no story</button>';
         $('ct-sr-rota').addEventListener('click', function () { salvaRota(c.chave).then(acoes).catch(function (e) { alert(e.message); }); });
         $('ct-sr-ver').addEventListener('click', function () { abreDetalhe(c); });
+        $('ct-sr-story').addEventListener('click', function () { compartilhaStory(c, this); });
       } else {
         box.innerHTML = '<div class="ct-sr-nota">Você ainda não tem esta carta. A cada ' + DADOS.por_carta + ' lavagens você abre uma carta virada' +
           (DADOS.faltam ? ': faltam <b>' + DADOS.faltam + '</b> pra próxima.' : '.') + '</div>';
