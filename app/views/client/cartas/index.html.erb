@@ -19,7 +19,7 @@
   balança sozinha; o carro mostra 1 de 49 renders (giro de -24° a +24°, de 1 em 1) pra
   girar junto. "Reduzir movimento" do sistema: carta parada, sem balanço.
 
-  Showroom (só no computador, fora do app): todos os carros da série, com ou
+  Showroom (site, no computador e no celular; fora do app): todos os carros da série, com ou
   sem a carta, girando 360° num estúdio. São 72 renders por cor (de 5 em 5°,
   blender/cartas/render_showroom.py); arrastar gira, soltar deixa embalado e,
   parado, o carro gira devagar sozinho.
@@ -206,11 +206,15 @@
 
   .ct-vazio { margin-top: 28px; padding: 28px; border-radius: 22px; border: 1.5px dashed var(--stone); color: var(--graphite); font-size: 15px; line-height: 22px; max-width: 520px; }
 
-  /* ── Coleção | Showroom (o Showroom só existe no computador) ────────── */
-  .ct-modos { display: none; }
+  /* ── Coleção | Showroom ──────────────────────────────────────────────── */
+  .ct-modos { display: inline-flex; padding: 4px; border-radius: 22px; background: var(--sand); }
+  .ct-modo { height: 36px; padding: 0 18px; border-radius: 18px; border: 0; background: none; color: var(--graphite); font: 600 14px 'Inter', sans-serif; }
+  .ct-modo.is-on { background: var(--ink); color: var(--cream); }
   .ct-sr { display: none; }
+  .ct.is-showroom .ct-sr { display: block; }
+  .ct.is-showroom .ct-filtros, .ct.is-showroom .ct-grid, .ct.is-showroom .ct-vazio, .ct.is-showroom .ct-sec-sub { display: none; }
   .ct-sr-palco { display: grid; grid-template-columns: minmax(0, 1fr) 330px; border-radius: 28px; overflow: hidden; background: var(--obsidian); color: var(--cream); margin-top: 18px; }
-  .ct-sr-cena { position: relative; min-height: 520px; background: #0d0d0e; cursor: grab; touch-action: none; user-select: none; }
+  .ct-sr-cena { position: relative; min-height: 520px; background: #0d0d0e; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
   .ct-sr-cena.is-arrastando { cursor: grabbing; }
   .ct-sr-cena canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .ct-sr-num { position: absolute; left: 22px; top: 20px; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 1.2px; color: rgba(250,250,246,.55); }
@@ -255,11 +259,6 @@
 
   @media (min-width: 960px) {
     .ct-wrap { padding: 0 40px 80px; }
-    .ct-modos { display: inline-flex; padding: 4px; border-radius: 22px; background: var(--sand); }
-    .ct-modo { height: 36px; padding: 0 18px; border-radius: 18px; border: 0; background: none; color: var(--graphite); font: 600 14px 'Inter', sans-serif; }
-    .ct-modo.is-on { background: var(--ink); color: var(--cream); }
-    .ct.is-showroom .ct-sr { display: block; }
-    .ct.is-showroom .ct-filtros, .ct.is-showroom .ct-grid, .ct.is-showroom .ct-vazio, .ct.is-showroom .ct-sec-sub { display: none; }
     .ct-head { padding-top: 28px; }
     .ct-grid { display: grid; grid-template-columns: repeat(3, 264px); justify-content: center; overflow: visible; gap: 64px 116px; margin: 0; padding: 48px 0 24px; }
     .ct-grid .cc { --w: 264px; }
@@ -272,6 +271,21 @@
   }
   @media (max-width: 959px) {
     .ct-grid .cc { --w: min(60vw, 250px); }
+    /* Showroom no celular: palco em cima, dados embaixo, modelos numa faixa que rola de lado */
+    .ct-sec { flex-wrap: wrap; align-items: center; }
+    .ct-sec .ct-modos { order: 3; width: 100%; }
+    .ct-sec .ct-modo { flex: 1; }
+    .ct-sr-palco { grid-template-columns: 1fr; border-radius: 22px; margin-top: 4px; }
+    .ct-sr-cena { min-height: 0; aspect-ratio: 16 / 9; }   /* o render inteiro, sem cortar o carro */
+    .ct-sr-num { left: 16px; top: 14px; }
+    .ct-sr-rar { right: 12px; top: 10px; }
+    .ct-sr-dica { bottom: 12px; font-size: 9.5px; white-space: nowrap; }
+    .ct-sr-info { border-left: 0; border-top: 1px solid #2f2822; padding: 22px 18px; gap: 16px; }
+    .ct-sr-info h3 { font-size: 38px; }
+    .ct-sr-fila-t { margin-top: 22px; }
+    .ct-sr-fila { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -20px; padding: 0 20px 4px; scrollbar-width: none; }
+    .ct-sr-fila::-webkit-scrollbar { display: none; }
+    .ct-sr-mod { flex: 0 0 140px; scroll-snap-align: start; }
     .ct-dt-carta .cc { --w: min(58vw, 260px); }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -309,7 +323,7 @@
     <div class="ct-sec">
       <h2 id="ct-sec-tit">Coleção</h2>
       <small class="ct-sec-sub">Série 01 · Primeira garagem</small>
-      <%# Showroom: só no computador e fora do app (o CSS esconde no celular) %>
+      <%# Showroom: no site (computador e celular); no app não aparece %>
       <% unless @embed %>
         <div class="ct-modos" role="tablist" aria-label="Ver como">
           <button type="button" class="ct-modo is-on" data-modo="colecao" role="tab" aria-selected="true">Coleção</button>
@@ -721,7 +735,7 @@
   // ?abrir=1 (vindo da tela Agendado) já abre a escolha
   if (DADOS.para_abrir > 0 && /[?&]abrir=1/.test(location.search)) abreAbrir();
 
-  // ── Showroom (computador) ────────────────────────────────────────────
+  // ── Showroom (site: computador e celular) ────────────────────────────────────────────
   // Todos os modelos da série, tenha ou não a carta. O carro gira 360°:
   // 72 renders por cor no mesmo estúdio; arrastar gira (com embalo ao
   // soltar) e, parado, ele gira devagar. Os quadros baixam só da cor aberta:
@@ -867,6 +881,9 @@
       var b = e.target.closest('.ct-sr-mod'); if (!b) return;
       var cs = porModelo[b.dataset.modelo];
       abre(cs.filter(function (c) { return c.tem; })[0] || cs[0]);
+      // no celular o palco fica lá em cima: rola até ele (descontando a barra do site)
+      var topo = document.querySelector('.ct-sr-palco').getBoundingClientRect().top;
+      if (topo < 60) window.scrollTo({ top: window.scrollY + topo - 76, behavior: REDUCED ? 'auto' : 'smooth' });
     });
 
     // Coleção | Showroom
@@ -885,12 +902,8 @@
       if (history.replaceState) history.replaceState(null, '', sr ? '#showroom' : location.pathname + location.search);
     }
     document.querySelectorAll('.ct-modo').forEach(function (b) { b.addEventListener('click', function () { modo(b.dataset.modo); }); });
-    // celular/tablet estreito: o Showroom não existe; volta pra Coleção se a tela encolher
-    var largo = window.matchMedia('(min-width: 960px)');
-    function confere() { if (!largo.matches && ligado) modo('colecao'); }
-    if (largo.addEventListener) largo.addEventListener('change', confere);
     window._ctAcoesSR = function () { if (atual) acoes(); };
-    if (location.hash === '#showroom' && largo.matches) modo('showroom');
+    if (location.hash === '#showroom') modo('showroom');
   })();
 
   desenhaColecao();
