@@ -11,9 +11,10 @@
 #                     em COLUNAS por linha; a carta mostra um quadro inteiro por vez
 #                     (sem fundir dois, então não fica fantasma)
 #   showroom/<cor>_000.webp … _355.webp — giro de 360° (de 5 em 5°) no estúdio, pro
-#                     Showroom da página Cartas (só no computador)
+#                     Showroom da página Cartas
+#   story/<cor>.mp4   — vídeo do story do Instagram (a carta inclinando, 1080×1920, 6 s)
 # Renders: blender/polo2019/render_pop.py (GIROS=...) e blender/folha_giro.py;
-# o do Showroom, blender/cartas/render_showroom.py.
+# o do Showroom, blender/cartas/render_showroom.py; o do story, blender/cartas/gravar_story.js.
 class Carta
   LAVAGENS_POR_CARTA = 10
   GIROS = (-24..24).to_a.freeze
@@ -130,7 +131,8 @@ class Carta
             imagem: "#{base}_p00.webp", giro: "#{base}_giro.webp", giro_n: GIROS.size, giro_colunas: COLUNAS,
             giro_min: GIROS.first, proporcao: MODELOS.dig(c[:modelo], :proporcao),
             modelo_3d: c[:modelo_3d] || "hatch", total_raridade: total_por_raridade(rar),
-            showroom: "/cartas/#{c[:modelo]}/showroom/#{c[:cor]}_", showroom_passo: SHOWROOM_PASSO)
+            showroom: "/cartas/#{c[:modelo]}/showroom/#{c[:cor]}_", showroom_passo: SHOWROOM_PASSO,
+            story: "/cartas/#{c[:modelo]}/story/#{c[:cor]}.mp4")
   end
 
   # Quantas cartas da série tem essa raridade (o "existem" da carta)
