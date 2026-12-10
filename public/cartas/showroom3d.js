@@ -105,18 +105,28 @@
     raiz.traverse(function (o) {
       if (!o.isMesh) return;
       var m = o.material, n = (m.name || '').replace(/\.\d+$/, '');
+      // os materiais trocados aqui herdam o "dois lados" do original: nos modelos vindos
+      // do SketchUp há faces viradas pra dentro, e só com os dois lados elas aparecem
+      var lado = m.side;
       if (n === 'pintura') {
-        pintura = new THREE.MeshPhysicalMaterial({ name: 'pintura', color: m.color.clone(), map: m.map || null, metalness: 0.5, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.25 });
+        pintura = new THREE.MeshPhysicalMaterial({ name: 'pintura', color: m.color.clone(), map: m.map || null, metalness: 0.5, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.25, side: lado });
         o.material = pintura;
       } else if (n === 'lente') {
-        o.material = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0, roughness: 0, clearcoat: 1, transparent: true, opacity: 0.16, depthWrite: false });
+        o.material = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0, roughness: 0, clearcoat: 1, transparent: true, opacity: 0.16, depthWrite: false, side: lado });
       } else if (n === 'lente_vermelha') {
-        o.material = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(0.75, 0.03, 0.025), roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.82, emissive: new THREE.Color(0.12, 0.0, 0.0) });
+        o.material = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(0.75, 0.03, 0.025), roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.82, emissive: new THREE.Color(0.12, 0.0, 0.0), side: lado });
       } else if (n === 'ambar') {
-        o.material = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(0.9, 0.35, 0.0), roughness: 0.1, clearcoat: 1, transparent: true, opacity: 0.8 });
+        o.material = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(0.9, 0.35, 0.0), roughness: 0.1, clearcoat: 1, transparent: true, opacity: 0.8, side: lado });
       } else if (n === 'grade') {
         // no Blender a grade é uma textura procedural (tijolinho) que não vem no .glb
-        o.material = new THREE.MeshStandardMaterial({ name: 'grade', color: new THREE.Color(0.02, 0.02, 0.022), metalness: 0.2, roughness: 0.45 });
+        o.material = new THREE.MeshStandardMaterial({ name: 'grade', color: new THREE.Color(0.02, 0.02, 0.022), metalness: 0.2, roughness: 0.45, side: lado });
+      } else if (n === 'vidro_escuro') {
+        // vidro fumê: reflexo um pouco desfocado e sem a segunda camada (clearcoat).
+        // As normais do vidro são refeitas da própria malha: nos modelos vindos do
+        // SketchUp elas vinham tortas e o reflexo da luz do estúdio virava zigue-zague
+        // e manchas (o normal do .glb é quantizado, então sai antes de recalcular)
+        o.material = new THREE.MeshPhysicalMaterial({ name: 'vidro_escuro', color: m.color.clone(), metalness: 0, roughness: 0.14, envMapIntensity: 0.75, side: lado });
+        o.geometry.deleteAttribute('normal'); o.geometry.computeVertexNormals();
       } else if (n === 'led') {
         m.emissive = new THREE.Color(0.92, 0.96, 1.0); m.emissiveIntensity = 2.5;
       } else if (n === 'lanterna' || n === 'lanterna_interna') {
