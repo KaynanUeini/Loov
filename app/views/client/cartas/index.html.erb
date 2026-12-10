@@ -182,6 +182,7 @@
   .ct-dt-lin:last-child { border-bottom: 0; }
   .ct-dt-lin span { color: var(--graphite); }
   .ct-dt-lin b { font-weight: 600; }
+  .ct-dt-credito { margin: 10px 0 0; font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: .4px; color: var(--ash); }
   .ct-dt-acoes { display: grid; gap: 8px; margin-top: 4px; }
   .ct-dt-acoes .ct-btn { width: 100%; }
   .ct-link { border: 0; background: none; color: var(--graphite); font-size: 13px; text-decoration: underline; padding: 6px; }
@@ -689,7 +690,9 @@
     $('ct-dt-lins').innerHTML =
       '<div class="ct-dt-lin"><span>Raridade</span><b>' + esc(c.raridade_rotulo) + '</b></div>' +
       '<div class="ct-dt-lin"><span>Série</span><b>' + esc(c.serie) + ' · ' + esc(c.tipo) + '</b></div>' +
-      (c.desde ? '<div class="ct-dt-lin"><span>Primeira vez</span><b>' + esc(c.desde) + '</b></div>' : '');
+      (c.desde ? '<div class="ct-dt-lin"><span>Primeira vez</span><b>' + esc(c.desde) + '</b></div>' : '') +
+      // atribuição exigida pela licença do modelo 3D de base (CC BY), quando houver
+      (c.credito ? '<p class="ct-dt-credito">' + esc(c.credito) + '</p>' : '');
     botaoRota();
     botaoMotor($('ct-dt-motor'), c);
     var dt = $('ct-dt'); dt.classList.add('is-on');
@@ -1013,7 +1016,8 @@
       var cores = porModelo[c.modelo];
       var ano = (String(c.descricao).match(/\d{4}/) || [''])[0];
       var desc = String(c.descricao).replace(/\s*·\s*\d{4}$/, '');
-      $('ct-sr-num').textContent = 'Nº ' + cores[0].numero + '–' + cores[cores.length - 1].numero;
+      // modelo de uma cor só (os F1): um número; vários: a faixa
+      $('ct-sr-num').textContent = 'Nº ' + cores[0].numero + (cores.length > 1 ? '–' + cores[cores.length - 1].numero : '');
       var rar = $('ct-sr-rar'); rar.textContent = c.raridade_rotulo; rar.dataset.tema = c.tema;
       $('ct-sr-nome').textContent = c.nome;
       $('ct-sr-tipo').innerHTML = '<em>' + esc(c.tipo) + '</em>' + esc(desc);

@@ -16,9 +16,10 @@
 #                     (uma pintura por arquivo: o site troca a cor); showroom3d/sombra.png
 #                     — sombra de contato assada (vista de cima)
 #   story/<cor>.mp4   — vídeo do story do Instagram (a carta inclinando, 1080×1920, 6 s)
-#   motor.mp3         — ronco do motor (só os modelos com som: true, hoje o F1). Gravação
-#                       real de F1 com licença CC0 (Freesound 41855), com tom mais grave,
-#                       equalização e assobio de turbo nossos (blender/cartas/som_motor.sh)
+#   motor.mp3         — ronco do motor (só os modelos com som: true, hoje os F1). Gravações
+#                       reais com licença CC0: Rigel (Freesound 41855, tom mais grave e assobio
+#                       de turbo nossos, blender/cartas/som_motor.sh) e Arcturus (Freesound
+#                       185152, V6 mais agudo e zumbido de híbrido, som_motor_arcturus.sh)
 # Renders: blender/polo2019/render_pop.py (GIROS=...) e blender/folha_giro.py;
 # o do Showroom, blender/cartas/render_showroom.py (giro) e exporta_showroom.py +
 # sombra_showroom.py (3D); o do story, blender/cartas/gravar_story.js.
@@ -29,7 +30,8 @@ class Carta
   SHOWROOM_PASSO = 5   # graus entre um quadro e outro do giro de 360°
 
   # Por modelo: a raridade é do carro (não da cor) e a proporção
-  # (largura/altura) de cada quadro do giro. som: tem motor.mp3.
+  # (largura/altura) de cada quadro do giro. som: tem motor.mp3. credito: autor do
+  # modelo 3D de base quando a licença pede atribuição (aparece no detalhe da carta).
   MODELOS = {
     "pollux" => { raridade: "comum", proporcao: 2.616 },
     "vesper" => { raridade: "rara",  proporcao: 3.01 },
@@ -38,7 +40,11 @@ class Carta
     "antares" => { raridade: "lendaria", proporcao: 3.229 },
     "mira"    => { raridade: "comum",    proporcao: 2.51 },
     "vega"    => { raridade: "rara",     proporcao: 2.897 },
-    "rigel"   => { raridade: "mitica",   proporcao: 4.106, som: true }
+    "rigel"   => { raridade: "mitica",   proporcao: 4.106, som: true },
+    # F1 de 2020: modelo de base de Kevin Love (Sketchfab, CC BY 4.0), com marcas
+    # inventadas, pintura própria e asa traseira alterada (blender/cartas/f1_arcturus.py)
+    "arcturus" => { raridade: "mitica",  proporcao: 4.336, som: true,
+                    credito: "Modelo 3D de base: Kevin Love (CC BY 4.0)" }
   }.freeze
 
   # Raridade: chance (%) de cada carta aberta ser dessa raridade, rótulo e o
@@ -126,7 +132,11 @@ class Carta
     # F1 (monoposto): uma cor só — a pintura vermelha e branca com os patrocínios inventados
     "rigel-vermelho" => { modelo: "rigel", nome: "Rigel", tipo: "Fórmula", descricao: "monoposto · 1988",
                            cor: "vermelho", cor_nome: "Vermelho e branco", serie: "01", numero: "022",
-                           aro: 13, portas: 0, pintura: "#a3151b", modelo_3d: "rigel" }
+                           aro: 13, portas: 0, pintura: "#a3151b", modelo_3d: "rigel" },
+    # F1 híbrido: preto com detalhes em lime, patrocínios inventados e o número 22
+    "arcturus-preto" => { modelo: "arcturus", nome: "Arcturus", tipo: "Fórmula", descricao: "monoposto · 2020",
+                           cor: "preto", cor_nome: "Preto e lime", serie: "01", numero: "023",
+                           aro: 13, portas: 0, pintura: "#1b1d20", modelo_3d: "arcturus" }
   }.freeze
 
   def self.raridade(c) = MODELOS.dig(c[:modelo], :raridade) || "comum"
@@ -159,7 +169,8 @@ class Carta
             showroom_3d: "/cartas/#{c[:modelo]}/showroom3d/carro.glb",
             showroom_sombra: "/cartas/#{c[:modelo]}/showroom3d/sombra.png",
             story: "/cartas/#{c[:modelo]}/story/#{c[:cor]}.mp4",
-            som: MODELOS.dig(c[:modelo], :som) ? "/cartas/#{c[:modelo]}/motor.mp3" : nil)
+            som: MODELOS.dig(c[:modelo], :som) ? "/cartas/#{c[:modelo]}/motor.mp3" : nil,
+            credito: MODELOS.dig(c[:modelo], :credito))
   end
 
   # Quantas cartas da série tem essa raridade (o "existem" da carta)

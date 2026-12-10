@@ -60,7 +60,9 @@ MAPA = [('pintura', 'pintura'), ('vidro', 'vidro'), ('plastico', 'plastico'), ('
         ('junta', 'plastico'), ('farol', 'farol'), ('bloqueio', 'plastico'), ('ambar', 'farol'),
         # materiais do F1 (blender/cartas/f1_rigel.py)
         ('branco', 'branco'), ('carbono', 'plastico'), ('mecanica', 'grafite'), ('metal_escuro', 'grafite'),
-        ('metal', 'cromo'), ('aro', 'grafite')]
+        ('metal', 'cromo'), ('aro', 'grafite'),
+        # materiais do F1 de 2020 (blender/cartas/f1_arcturus.py)
+        ('carenagem', 'pintura'), ('asa', 'pintura'), ('numero', 'branco'), ('halo', 'grafite'), ('camera', 'plastico')]
 def web(m):
     if m is None: return W['plastico']
     nome = m.name[5:] if m.name.startswith('orig_') else m.name
