@@ -121,6 +121,11 @@
         m.emissive = new THREE.Color(0.92, 0.96, 1.0); m.emissiveIntensity = 2.5;
       } else if (n === 'lanterna' || n === 'lanterna_interna') {
         m.emissive = new THREE.Color(0.9, 0.02, 0.02); m.emissiveIntensity = 0.5;
+      } else if (n.indexOf('adesivo') === 0) {
+        // adesivos (F1): ficam por cima da pintura sem piscar e sem riscar o fundo
+        m.transparent = true; m.depthWrite = false;
+        m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2;
+        o.renderOrder = 2;
       } else if (m.transmission) {
         m.transmission = 0; m.transparent = true; m.opacity = 0.3; m.depthWrite = false;
       }

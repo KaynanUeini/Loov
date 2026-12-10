@@ -4,6 +4,10 @@
 # A pintura sai com o nome "pintura", e o site troca a cor dela sem precisar de outro arquivo.
 # Uso: blender -b -P exporta_showroom.py -- <pasta com carro_loov.blend> <saida.glb>
 # Depois: gltfpack -i saida.glb -o final.glb -cc (compressão meshopt + quantização)
+# Carro com adesivos (texturas, ex.: o F1): use <saida.gltf>. Sai .gltf + .bin + PNGs
+# separados e o gltfpack roda com -tr (o .glb final aponta pros PNGs ao lado dele).
+# Assim o navegador baixa as imagens como arquivo normal: imagem embutida no .glb vira
+# blob:, que a política de segurança do site (connect-src/img-src) não libera.
 import sys, os, bpy
 from mathutils import Vector
 
@@ -50,7 +54,8 @@ for i in sorted(range(len(carro.data.materials)), reverse=True):
 
 carro.data.calc_loop_triangles()
 print('triângulos', len(carro.data.loop_triangles), 'materiais', [m.name for m in carro.data.materials if m])
-bpy.ops.export_scene.gltf(filepath=destino, export_format='GLB', use_selection=False,
+separado = destino.endswith('.gltf')
+bpy.ops.export_scene.gltf(filepath=destino, export_format='GLTF_SEPARATE' if separado else 'GLB', use_selection=False,
                           export_apply=True, export_yup=True, export_texcoords=True,
                           export_normals=True, export_materials='EXPORT', export_cameras=False,
                           export_lights=False, export_animations=False)

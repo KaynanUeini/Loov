@@ -34,7 +34,8 @@ class Carta
     "altair" => { raridade: "comum", proporcao: 2.661 },
     "antares" => { raridade: "lendaria", proporcao: 3.229 },
     "mira"    => { raridade: "comum",    proporcao: 2.51 },
-    "vega"    => { raridade: "rara",     proporcao: 2.897 }
+    "vega"    => { raridade: "rara",     proporcao: 2.897 },
+    "rigel"   => { raridade: "lendaria", proporcao: 4.106 }
   }.freeze
 
   # Raridade: peso no sorteio, rótulo e o tema da carta (cores da Loov)
@@ -109,7 +110,11 @@ class Carta
                            aro: 19, portas: 2, pintura: "#595b5c", modelo_3d: "vega" },
     "vega-vermelho" => { modelo: "vega", nome: "Vega", tipo: "Esportivo", descricao: "coupé · 2008",
                            cor: "vermelho", cor_nome: "Vermelho", serie: "01", numero: "021",
-                           aro: 19, portas: 2, pintura: "#a3151b", modelo_3d: "vega" }
+                           aro: 19, portas: 2, pintura: "#a3151b", modelo_3d: "vega" },
+    # F1 (monoposto): uma cor só — a pintura vermelha e branca com os patrocínios inventados
+    "rigel-vermelho" => { modelo: "rigel", nome: "Rigel", tipo: "Fórmula", descricao: "monoposto · 1988",
+                           cor: "vermelho", cor_nome: "Vermelho e branco", serie: "01", numero: "022",
+                           aro: 13, portas: 0, pintura: "#a3151b", modelo_3d: "rigel" }
   }.freeze
 
   def self.raridade(c) = MODELOS.dig(c[:modelo], :raridade) || "comum"

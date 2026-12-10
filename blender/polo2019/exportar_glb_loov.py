@@ -18,6 +18,11 @@ for ob in list(bpy.data.objects):
     if ob.type in ('LIGHT', 'CAMERA') or ob.name.startswith(FORA) or sem_carro:
         bpy.data.objects.remove(ob)
 
+# adesivos (F1) não aparecem no mapa: saem
+for ob in list(bpy.data.objects):
+    if ob.type == 'MESH' and any(sl.material and sl.material.name.startswith('adesivo') for sl in ob.material_slots):
+        bpy.data.objects.remove(ob)
+
 # os materiais antigos saem do caminho, pra os novos ficarem com o nome exato ("pintura", não "pintura.001")
 for m in list(bpy.data.materials):
     m.name = 'orig_' + m.name
@@ -44,6 +49,7 @@ W = {
     'roda':      mat('roda',      (0.55, 0.56, 0.57), 0.5, 0.25),
     'grafite':   mat('grafite',   (0.042, 0.045, 0.05), 0.8, 0.3),
     'pneu':      mat('pneu',      (0.008, 0.008, 0.008), 0.0, 0.88),
+    'branco':    mat('branco',    (0.80, 0.80, 0.78), 0.0, 0.3),     # 2ª cor fixa (F1 vermelho e branco)
 }
 # material antigo -> material web (pelo prefixo do nome)
 MAPA = [('pintura', 'pintura'), ('vidro', 'vidro'), ('plastico', 'plastico'), ('grade', 'grade'),
@@ -51,7 +57,10 @@ MAPA = [('pintura', 'pintura'), ('vidro', 'vidro'), ('plastico', 'plastico'), ('
         ('lente', 'farol'), ('refletor', 'cromo'), ('led_vermelho', 'lanterna'), ('led', 'led'),
         ('cromo', 'cromo'), ('interno', 'plastico'), ('roda_escura', 'grafite'), ('roda', 'roda'),
         ('disco', 'grafite'), ('pinca', 'grafite'), ('pneu', 'pneu'), ('espelho', 'cromo'), ('drl', 'led'),
-        ('junta', 'plastico'), ('farol', 'farol'), ('bloqueio', 'plastico'), ('ambar', 'farol')]
+        ('junta', 'plastico'), ('farol', 'farol'), ('bloqueio', 'plastico'), ('ambar', 'farol'),
+        # materiais do F1 (blender/cartas/f1_rigel.py)
+        ('branco', 'branco'), ('carbono', 'plastico'), ('mecanica', 'grafite'), ('metal_escuro', 'grafite'),
+        ('metal', 'cromo'), ('aro', 'grafite')]
 def web(m):
     if m is None: return W['plastico']
     nome = m.name[5:] if m.name.startswith('orig_') else m.name
