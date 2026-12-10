@@ -9,7 +9,7 @@
 // página só desenha a frente das cartas que a pessoa tem), do Playwright e
 // do ffmpeg:
 //   BASE=http://127.0.0.1:3010 EMAIL=... SENHA=... node blender/cartas/gravar_story.js [chave ...]
-// Sem chaves, grava as 21.
+// Sem chaves, grava todas. A carta com som (Mítica) sai com o ronco do motor.
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path'), os = require('os');
 const { execFileSync } = require('child_process');
@@ -93,7 +93,14 @@ const RAIZ = path.resolve(__dirname, '../..');
     const saida = path.join(RAIZ, 'public/cartas', carta.modelo, 'story', carta.cor + '.mp4');
     fs.mkdirSync(path.dirname(saida), { recursive: true });
     // H.264 + yuv420p + faststart: o formato que o Instagram aceita em qualquer celular
-    execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-framerate', String(FPS), '-i', path.join(dir, 'f%04d.png'),
+    // carta com som (a Mítica): o story leva o ronco do motor — a saída da curva
+    // acelerando (do 3,5 s ao 9,5 s do motor.mp3), com entrada e saída suaves
+    const som = carta.som ? path.join(RAIZ, 'public', carta.som) : null;
+    const audio = som && fs.existsSync(som)
+      ? ['-ss', '3.5', '-t', String(N / FPS), '-i', som, '-af', `afade=t=in:d=0.3,afade=t=out:st=${N / FPS - 0.8}:d=0.8`,
+         '-c:a', 'aac', '-b:a', '128k', '-shortest']
+      : [];
+    execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-framerate', String(FPS), '-i', path.join(dir, 'f%04d.png'), ...audio,
       '-c:v', 'libx264', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-crf', '24', '-preset', 'slow', '-movflags', '+faststart', saida]);
     fs.rmSync(dir, { recursive: true, force: true });
     console.log('ok', carta.chave, (fs.statSync(saida).size / 1e6).toFixed(2) + ' MB');

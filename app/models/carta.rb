@@ -16,6 +16,9 @@
 #                     (uma pintura por arquivo: o site troca a cor); showroom3d/sombra.png
 #                     — sombra de contato assada (vista de cima)
 #   story/<cor>.mp4   — vídeo do story do Instagram (a carta inclinando, 1080×1920, 6 s)
+#   motor.mp3         — ronco do motor (só os modelos com som: true, hoje o F1). Gravação
+#                       real de F1 com licença CC0 (Freesound 41855), com tom mais grave,
+#                       equalização e assobio de turbo nossos (blender/cartas/som_motor.sh)
 # Renders: blender/polo2019/render_pop.py (GIROS=...) e blender/folha_giro.py;
 # o do Showroom, blender/cartas/render_showroom.py (giro) e exporta_showroom.py +
 # sombra_showroom.py (3D); o do story, blender/cartas/gravar_story.js.
@@ -26,7 +29,7 @@ class Carta
   SHOWROOM_PASSO = 5   # graus entre um quadro e outro do giro de 360°
 
   # Por modelo: a raridade é do carro (não da cor) e a proporção
-  # (largura/altura) de cada quadro do giro. Raridades provisórias.
+  # (largura/altura) de cada quadro do giro. som: tem motor.mp3.
   MODELOS = {
     "pollux" => { raridade: "comum", proporcao: 2.616 },
     "vesper" => { raridade: "rara",  proporcao: 3.01 },
@@ -35,14 +38,23 @@ class Carta
     "antares" => { raridade: "lendaria", proporcao: 3.229 },
     "mira"    => { raridade: "comum",    proporcao: 2.51 },
     "vega"    => { raridade: "rara",     proporcao: 2.897 },
-    "rigel"   => { raridade: "lendaria", proporcao: 4.106 }
+    "rigel"   => { raridade: "mitica",   proporcao: 4.106, som: true }
   }.freeze
 
-  # Raridade: peso no sorteio, rótulo e o tema da carta (cores da Loov)
+  # Raridade: chance (%) de cada carta aberta ser dessa raridade, rótulo e o
+  # tema da carta (cores da Loov). O sorteio escolhe primeiro a raridade e
+  # depois uma carta dela, então a chance não muda quando entram cartas novas.
+  # Conta feita com a frequência de lavagem (não há pesquisa nacional; a
+  # referência é a recomendação de lavar a cada 15 dias) e 1 carta a cada
+  # LAVAGENS_POR_CARTA lavagens: o cliente típico (1 lavagem/mês) abre ~1 carta
+  # por ano; o engajado (2/mês), ~2; o muito ativo (4/mês), ~5. Com 62/25/10/3,
+  # em 2 anos o engajado tem 75% de chance de ter uma Rara, 40% uma Lendária e
+  # 14% a Mítica; o muito ativo, 94%, 64% e 25%.
   RARIDADES = {
-    "comum"    => { peso: 60, rotulo: "Comum",    tema: "creme"     },
-    "rara"     => { peso: 30, rotulo: "Rara",     tema: "oceano"    },
-    "lendaria" => { peso: 10, rotulo: "Lendária", tema: "obsidiana" }
+    "comum"    => { peso: 62, rotulo: "Comum",    tema: "creme"     },
+    "rara"     => { peso: 25, rotulo: "Rara",     tema: "oceano"    },
+    "lendaria" => { peso: 10, rotulo: "Lendária", tema: "obsidiana" },
+    "mitica"   => { peso: 3,  rotulo: "Mítica",   tema: "carbono"   }
   }.freeze
 
   # chave => dados (uma carta por cor; a raridade vem do modelo).
@@ -122,12 +134,15 @@ class Carta
   def self.chaves = CATALOGO.keys
   def self.existe?(chave) = CATALOGO.key?(chave.to_s)
 
-  # Sorteio pelo peso da raridade (SecureRandom: o cliente não adivinha)
+  # Sorteio em duas etapas (SecureRandom: o cliente não adivinha): a raridade
+  # pelo peso (%), depois uma carta dela com a mesma chance pra todas.
+  # Raridade sem nenhuma carta no catálogo fica fora do sorteio.
   def self.sortear
-    pesos = CATALOGO.map { |k, c| [k, RARIDADES[raridade(c)][:peso]] }
-    alvo  = SecureRandom.random_number(pesos.sum(&:last))
-    pesos.each { |k, p| return k if (alvo -= p) < 0 }
-    pesos.last.first
+    grupos = CATALOGO.keys.group_by { |k| raridade(CATALOGO[k]) }
+    pesos  = RARIDADES.filter_map { |r, d| [r, d[:peso]] if grupos[r] }
+    alvo   = SecureRandom.random_number(pesos.sum(&:last))
+    rar    = pesos.find { |_, p| (alvo -= p) < 0 }&.first || pesos.last.first
+    grupos[rar][SecureRandom.random_number(grupos[rar].size)]
   end
 
   # Dados de uma carta pro front (JSON e views)
@@ -143,7 +158,8 @@ class Carta
             showroom: "/cartas/#{c[:modelo]}/showroom/#{c[:cor]}_", showroom_passo: SHOWROOM_PASSO,
             showroom_3d: "/cartas/#{c[:modelo]}/showroom3d/carro.glb",
             showroom_sombra: "/cartas/#{c[:modelo]}/showroom3d/sombra.png",
-            story: "/cartas/#{c[:modelo]}/story/#{c[:cor]}.mp4")
+            story: "/cartas/#{c[:modelo]}/story/#{c[:cor]}.mp4",
+            som: MODELOS.dig(c[:modelo], :som) ? "/cartas/#{c[:modelo]}/motor.mp3" : nil)
   end
 
   # Quantas cartas da série tem essa raridade (o "existem" da carta)
