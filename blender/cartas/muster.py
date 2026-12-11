@@ -27,6 +27,9 @@ FONTE = next((os.path.join(r, f) for r, _, fs in os.walk(F) for f in fs if f.low
 
 bpy.ops.wm.open_mainfile(filepath=ORIGEM, load_ui=False)
 sc = bpy.context.scene
+# o arquivo vem com composição própria (brilho/glare e fundo opaco): desliga, pra os renders
+# das Cartas saírem com fundo transparente e a mesma luz dos outros carros
+sc.use_nodes = False; sc.render.use_compositing = False
 
 # ── fora: emblemas e letreiros da marca/modelo, câmeras e luzes do arquivo ─────────────
 FORA = ('ChallengerLogo', 'DogdeLogo', 'RT', 'FuelText')
