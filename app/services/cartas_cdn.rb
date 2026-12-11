@@ -21,7 +21,7 @@ require "aws-sdk-s3"
 # (a CSP só aceita script do próprio site).
 #
 # Liga com CARTAS_CDN=1 no Render (e as variáveis do R2 dos logos). Antes de
-# ligar, o bucket precisa de CORS com GET pra https://loov-api.onrender.com:
+# ligar, o bucket precisa de CORS com GET pra https://loov.app.br:
 # o .glb e as texturas do Showroom 3D são lidos por fetch.
 module CartasCdn
   PREFIXO = "cartas/v".freeze
