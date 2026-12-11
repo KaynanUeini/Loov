@@ -55,9 +55,10 @@ class User < ApplicationRecord
   def admin?;     role == "admin";     end
 
   # ── Cartas Loov ──────────────────────────────────────────────────────
-  # Lavagens que contam pra carta: agendamentos concluídos (compareceu).
+  # Lavagens que contam pra carta: agendamentos concluídos (compareceu) mais
+  # as lavagens bônus dadas pela Loov (users.lavagens_bonus).
   def lavagens_concluidas
-    appointments.attended.count
+    appointments.attended.count + (self[:lavagens_bonus] || 0)
   end
 
   # Cartas que ainda pode abrir: uma a cada Carta::LAVAGENS_POR_CARTA
