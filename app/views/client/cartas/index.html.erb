@@ -19,7 +19,7 @@
   balança sozinha; o carro mostra 1 de 49 renders (giro de -24° a +24°, de 1 em 1) pra
   girar junto. "Reduzir movimento" do sistema: carta parada, sem balanço.
 
-  Showroom (site, no computador e no celular; fora do app): todos os carros da série, com ou
+  Showroom (site, no computador e no celular, e no app): todos os carros da série, com ou
   sem a carta, girando 360° num estúdio. São 72 renders por cor (de 5 em 5°,
   blender/cartas/render_showroom.py); arrastar gira, soltar deixa embalado e,
   parado, o carro gira devagar sozinho.
@@ -341,13 +341,11 @@
     <div class="ct-sec">
       <h2 id="ct-sec-tit">Coleção</h2>
       <small class="ct-sec-sub">Série 01 · Primeira garagem</small>
-      <%# Showroom: no site (computador e celular); no app não aparece %>
-      <% unless @embed %>
-        <div class="ct-modos" role="tablist" aria-label="Ver como">
-          <button type="button" class="ct-modo is-on" data-modo="colecao" role="tab" aria-selected="true">Coleção</button>
-          <button type="button" class="ct-modo" data-modo="showroom" role="tab" aria-selected="false">Showroom</button>
-        </div>
-      <% end %>
+      <%# Showroom: no site (computador e celular) e no app %>
+      <div class="ct-modos" role="tablist" aria-label="Ver como">
+        <button type="button" class="ct-modo is-on" data-modo="colecao" role="tab" aria-selected="true">Coleção</button>
+        <button type="button" class="ct-modo" data-modo="showroom" role="tab" aria-selected="false">Showroom</button>
+      </div>
     </div>
     <div class="ct-filtros" id="ct-filtros">
       <button type="button" class="ct-filtro is-on" data-f="todas">Todas</button>
@@ -358,32 +356,30 @@
     </div>
     <div class="ct-grid" id="ct-grid"></div>
 
-    <% unless @embed %>
-      <section class="ct-sr" id="ct-sr" aria-label="Showroom">
-        <div class="ct-sr-palco">
-          <div class="ct-sr-cena" id="ct-sr-cena">
-            <canvas id="ct-sr-tela" aria-label="Carro girando: arraste para girar" role="img"></canvas>
-            <canvas id="ct-sr-3d" class="ct-sr-3d" aria-hidden="true"></canvas>
-            <span class="ct-sr-num" id="ct-sr-num"></span>
-            <span class="ct-sr-rar" id="ct-sr-rar"></span>
-            <span class="ct-sr-dica" id="ct-sr-dica">⟲ ARRASTE PARA GIRAR · 360° ⟳</span>
-            <span class="ct-sr-carga" id="ct-sr-carga"></span>
-          </div>
-          <div class="ct-sr-info">
-            <div><h3 id="ct-sr-nome"></h3><div class="ct-sr-tipo" id="ct-sr-tipo"></div></div>
-            <div class="ct-sr-specs" id="ct-sr-specs"></div>
-            <div>
-              <span class="ct-sr-rot">Pinturas</span>
-              <div class="ct-sr-cores" id="ct-sr-cores"></div>
-              <div class="ct-sr-corn" id="ct-sr-corn"></div>
-            </div>
-            <div class="ct-sr-acoes" id="ct-sr-acoes"></div>
-          </div>
+    <section class="ct-sr" id="ct-sr" aria-label="Showroom">
+      <div class="ct-sr-palco">
+        <div class="ct-sr-cena" id="ct-sr-cena">
+          <canvas id="ct-sr-tela" aria-label="Carro girando: arraste para girar" role="img"></canvas>
+          <canvas id="ct-sr-3d" class="ct-sr-3d" aria-hidden="true"></canvas>
+          <span class="ct-sr-num" id="ct-sr-num"></span>
+          <span class="ct-sr-rar" id="ct-sr-rar"></span>
+          <span class="ct-sr-dica" id="ct-sr-dica">⟲ ARRASTE PARA GIRAR · 360° ⟳</span>
+          <span class="ct-sr-carga" id="ct-sr-carga"></span>
         </div>
-        <div class="ct-sr-fila-t"><h3>Todos os veículos</h3><small id="ct-sr-conta"></small></div>
-        <div class="ct-sr-fila" id="ct-sr-fila"></div>
-      </section>
-    <% end %>
+        <div class="ct-sr-info">
+          <div><h3 id="ct-sr-nome"></h3><div class="ct-sr-tipo" id="ct-sr-tipo"></div></div>
+          <div class="ct-sr-specs" id="ct-sr-specs"></div>
+          <div>
+            <span class="ct-sr-rot">Pinturas</span>
+            <div class="ct-sr-cores" id="ct-sr-cores"></div>
+            <div class="ct-sr-corn" id="ct-sr-corn"></div>
+          </div>
+          <div class="ct-sr-acoes" id="ct-sr-acoes"></div>
+        </div>
+      </div>
+      <div class="ct-sr-fila-t"><h3>Todos os veículos</h3><small id="ct-sr-conta"></small></div>
+      <div class="ct-sr-fila" id="ct-sr-fila"></div>
+    </section>
 
     <% if r[:na_colecao].zero? && r[:para_abrir].zero? %>
       <p class="ct-vazio">Nenhuma carta ainda. Faltam <b><%= r[:faltam] %></b> <%= r[:faltam] == 1 ? "lavagem" : "lavagens" %> pra primeira. Toda lavagem concluída conta.</p>
@@ -439,6 +435,7 @@
   var CSRF = (document.querySelector('meta[name="csrf-token"]') || {}).content;
   var REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var MOUSE = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  function noApp() { return !!window.ReactNativeWebView; }   // dentro do app (WebView)
   var GIRO_MAX = 24;               // a carta inclina ±22° e o carro gira ±24°
   var $ = function (id) { return document.getElementById(id); };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -825,8 +822,13 @@
   // o vídeo (a pessoa escolhe Instagram → Story); no computador baixa o vídeo.
   // O vídeo já começa a baixar quando a carta abre: o celular só deixa abrir o
   // compartilhar logo depois do toque, então o arquivo precisa estar pronto.
+  //
+  // Dentro do app a WebView não compartilha arquivo: a página só avisa o app
+  // (postMessage), que baixa o vídeo e abre o compartilhar do sistema. O app
+  // responde em window.loovStoryFim quando o compartilhar abriu (ou falhou).
   var videos = {};
   function videoStory(c) {
+    if (noApp()) return null;
     if (!videos[c.chave]) {
       var pr = videos[c.chave] = fetch(c.story, { credentials: 'same-origin' })
         .then(function (r) { if (!r.ok) throw new Error('sem vídeo'); return r.blob(); })
@@ -837,6 +839,19 @@
     return videos[c.chave];
   }
   function compartilhaStory(c, botao) {
+    if (noApp()) {
+      if (botao.disabled) return;
+      var rotulo = botao.innerHTML; botao.disabled = true; botao.textContent = 'Preparando o vídeo…';
+      window.loovStoryFim = function (ok) {
+        botao.disabled = false; botao.innerHTML = rotulo; window.loovStoryFim = null;
+        if (!ok) alert('Não deu pra baixar o vídeo agora. Tente de novo.');
+      };
+      window.ReactNativeWebView.postMessage(JSON.stringify({
+        tipo: 'story', url: new URL(c.story, location.href).href,
+        arquivo: 'loov-' + c.chave + '.mp4', titulo: c.nome + ' · Cartas Loov'
+      }));
+      return;
+    }
     var p = videoStory(c), arq = p.pronto;
     if (!arq) {
       // ainda baixando: avisa e, quando chegar, pede um toque pra abrir o compartilhar
@@ -855,7 +870,7 @@
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
   }
 
-  // ── Showroom (site: computador e celular) ────────────────────────────────────────────
+  // ── Showroom (site: computador e celular; app) ────────────────────────────────────────────
   // Todos os modelos da série, tenha ou não a carta.
   // Com WebGL: o carro detalhado em 3D em tempo real (public/cartas/showroom3d.js),
   // liso, com câmera livre (gira na horizontal; na vertical sobe até a vista de
@@ -1072,9 +1087,9 @@
       var b = e.target.closest('.ct-sr-mod'); if (!b) return;
       var cs = porModelo[b.dataset.modelo];
       abre(cs.filter(function (c) { return c.tem; })[0] || cs[0]);
-      // no celular o palco fica lá em cima: rola até ele (descontando a barra do site)
+      // no celular o palco fica lá em cima: rola até ele (descontando a barra do site; no app não tem)
       var topo = document.querySelector('.ct-sr-palco').getBoundingClientRect().top;
-      if (topo < 60) window.scrollTo({ top: window.scrollY + topo - 76, behavior: REDUCED ? 'auto' : 'smooth' });
+      if (topo < 60) window.scrollTo({ top: window.scrollY + topo - (noApp() ? 16 : 76), behavior: REDUCED ? 'auto' : 'smooth' });
     });
 
     // Coleção | Showroom
