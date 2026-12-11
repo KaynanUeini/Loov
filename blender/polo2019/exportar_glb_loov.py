@@ -53,7 +53,8 @@ W = {
 }
 # material antigo -> material web (pelo prefixo do nome)
 # roda_pneu (Capella: roda e pneu na mesma textura) vem antes de 'roda'
-MAPA = [('roda_pneu', 'pneu'), ('pintura', 'pintura'), ('vidro', 'vidro'), ('plastico', 'plastico'), ('grade', 'grade'),
+MAPA = [('roda_pneu', 'pneu'), ('roda_grafite', 'grafite'), ('lente_fume', 'lanterna'),   # Vela (blender/cartas/vela.py)
+        ('pintura', 'pintura'), ('vidro', 'vidro'), ('plastico', 'plastico'), ('grade', 'grade'),
         ('lente_vermelha', 'lanterna'), ('lanterna_interna', 'lant_int'), ('lanterna', 'lanterna'),
         ('lente', 'farol'), ('refletor', 'cromo'), ('led_vermelho', 'lanterna'), ('led', 'led'),
         ('cromo', 'cromo'), ('interno', 'plastico'), ('roda_escura', 'grafite'), ('roda', 'roda'),
