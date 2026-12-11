@@ -193,6 +193,10 @@ class Carta
             showroom_v: versao_de(g[:showroom]), showroom_passo: SHOWROOM_PASSO,
             showroom_3d: versionado("/cartas/#{c[:modelo]}/showroom3d/carro.glb", g[:showroom3d]),
             showroom_sombra: versionado("/cartas/#{c[:modelo]}/showroom3d/sombra.png", g[:showroom3d]),
+            # reserva do 3D no próprio site: se o R2 falhar (ex.: CORS sem o domínio), a
+            # página tenta daqui antes de cair no giro de renders
+            showroom_3d_reserva: no_site("/cartas/#{c[:modelo]}/showroom3d/carro.glb", g[:showroom3d]),
+            showroom_sombra_reserva: no_site("/cartas/#{c[:modelo]}/showroom3d/sombra.png", g[:showroom3d]),
             story: versionado("/cartas/#{c[:modelo]}/story/#{c[:cor]}.mp4"),
             som: MODELOS.dig(c[:modelo], :som) ? versionado("/cartas/#{c[:modelo]}/motor.mp3") : nil)
   end
@@ -210,6 +214,12 @@ class Carta
   def self.versionado(caminho, grupo = caminho)
     v = versao_de(grupo) or return caminho
     CartasCdn.url(caminho, grupo, v) || "#{caminho}?v=#{v}"
+  end
+
+  # Sempre o endereço do próprio site (Render) com ?v=, mesmo com a CDN ligada
+  def self.no_site(caminho, grupo = caminho)
+    v = versao_de(grupo) or return caminho
+    "#{caminho}?v=#{v}"
   end
 
   # Prefixo (o giro do Showroom): no Render a página põe o ?v= no fim de cada quadro

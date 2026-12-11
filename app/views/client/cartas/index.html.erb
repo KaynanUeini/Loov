@@ -946,12 +946,19 @@
         if (atual) { delete cache[atual.chave]; quadros = frames(atual); ultimo = null; }
       });
     }
-    function abre3d(c) {
-      tres.abre(c.showroom_3d, c.showroom_sombra, c.cor).then(function (ok) {
+    function abre3d(c, doSite) {
+      var glb = doSite ? c.showroom_3d_reserva : c.showroom_3d;
+      var sombra = doSite ? c.showroom_sombra_reserva : c.showroom_sombra;
+      tres.abre(glb, sombra, c.cor).then(function (ok) {
         if (ok && atual === c) cena.classList.add('is-3d');
       }).catch(function () {
-        // esse carro não tem .glb (ou falhou): mostra o giro de renders dele
         if (atual !== c) return;
+        // o .glb da CDN (R2) não veio: tenta o do próprio site antes de desistir do 3D
+        if (!doSite && c.showroom_3d_reserva && c.showroom_3d_reserva !== c.showroom_3d) {
+          if (window.console) console.warn('Showroom 3D: CDN falhou, baixando do site');
+          return abre3d(c, true);
+        }
+        // esse carro não tem .glb (ou falhou): mostra o giro de renders dele
         cena.classList.remove('is-3d');
         delete cache[c.chave]; quadros = frames(c); ultimo = null;
       });
