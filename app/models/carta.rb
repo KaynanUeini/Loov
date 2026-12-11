@@ -225,6 +225,14 @@ class Carta
       showroom3d: "/cartas/#{c[:modelo]}/showroom3d/*" }
   end
 
+  # Calcula as impressões de tudo que a página usa (e lê o manifesto do R2),
+  # pra nenhuma visita precisar calcular (config/initializers/cartas_cdn.rb).
+  def self.aquece!
+    versao_de("/cartas/showroom3d.js")
+    chaves.each { |k| dados(k) }
+    grupos_cdn.each { |g| versao_de(g) }
+  end
+
   # O que vai pro R2 (CartasCdn.sincroniza!): imagens e Showroom 3D de todas as cartas
   def self.grupos_cdn
     CATALOGO.values.flat_map { |c| grupos_da_carta(c).values }.uniq

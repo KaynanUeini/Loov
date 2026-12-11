@@ -46,7 +46,7 @@ module CartasCdn
   # Endereço no R2 (nil = ainda não está lá; quem chama usa o do Render).
   # caminho pode ser um prefixo (o giro do Showroom: ".../showroom/branco_").
   def url(caminho, grupo, versao)
-    return nil unless ativo? && manifesto[grupo] == versao
+    return nil unless ativo? && (manifesto || {})[grupo] == versao
     "#{ENV.fetch('R2_LOGOS_URL').chomp('/')}/#{chave(caminho, versao)}"
   end
 
@@ -55,22 +55,28 @@ module CartasCdn
   end
 
   # { grupo => impressão enviada }, relido a cada RELER_A_CADA. Falhou: segue
-  # com o que tinha (ou vazio, e tudo sai do Render).
+  # com o que tinha (ou vazio, e tudo sai do Render). Nunca devolve nil.
+  #
+  # O R2 é lido FORA da trava e o resultado entra de uma vez (manifesto + hora).
+  # Antes a hora era marcada antes da leitura: o puma copia o processo principal
+  # (preload) no meio dela e as cópias ficavam com "lido agora" e manifesto nil,
+  # e a página das Cartas dava erro 500 até a próxima leitura.
   def manifesto
-    @trava.synchronize do
-      if @lido_em.nil? || @lido_em < RELER_A_CADA.ago
-        @lido_em = Time.current
-        begin
-          @manifesto = JSON.parse(client.get_object(bucket: bucket, key: MANIFESTO).body.read)
-        rescue Aws::S3::Errors::NoSuchKey, Aws::S3::Errors::NotFound
-          @manifesto = {}
-        rescue StandardError => e
-          Rails.logger.warn("[CartasCdn] manifesto não lido: #{e.class} #{e.message}")
-          @manifesto ||= {}
-        end
+    atual, lido_em = @trava.synchronize { [@manifesto, @lido_em] }
+    return atual if atual && lido_em && lido_em > RELER_A_CADA.ago
+
+    novo =
+      begin
+        JSON.parse(client.get_object(bucket: bucket, key: MANIFESTO).body.read)
+      rescue Aws::S3::Errors::NoSuchKey, Aws::S3::Errors::NotFound
+        {}
+      rescue StandardError => e
+        Rails.logger.warn("[CartasCdn] manifesto não lido: #{e.class} #{e.message}")
+        atual || {}
       end
-      @manifesto
-    end
+    novo = {} unless novo.is_a?(Hash)
+    @trava.synchronize { @manifesto = novo; @lido_em = Time.current }
+    novo
   end
 
   # Envia os grupos novos ou mudados e atualiza o manifesto. Um processo só por
@@ -79,7 +85,7 @@ module CartasCdn
     return unless ativo?
     File.open(Rails.root.join("tmp", "cartas_cdn.lock"), File::RDWR | File::CREAT) do |trava|
       return unless trava.flock(File::LOCK_EX | File::LOCK_NB)
-      @lido_em = nil
+      @trava.synchronize { @lido_em = nil }
       enviado = manifesto.dup
       pendentes = Carta.grupos_cdn.filter_map do |grupo|
         v = Carta.versao_de(grupo)
