@@ -950,7 +950,7 @@
       var glb = doSite ? c.showroom_3d_reserva : c.showroom_3d;
       var sombra = doSite ? c.showroom_sombra_reserva : c.showroom_sombra;
       tres.abre(glb, sombra, c.cor).then(function (ok) {
-        if (ok && atual === c) cena.classList.add('is-3d');
+        if (ok && atual === c) { cena.classList.add('is-3d'); vizinhos(c.modelo); }
       }).catch(function () {
         if (atual !== c) return;
         // o .glb da CDN (R2) não veio: tenta o do próprio site antes de desistir do 3D
@@ -962,6 +962,32 @@
         cena.classList.remove('is-3d');
         delete cache[c.chave]; quadros = frames(c); ultimo = null;
       });
+    }
+    // Adianta o carro 3D (baixa e monta em segundo plano), pra troca não esperar o download:
+    // o modelo sob o dedo/mouse antes do clique e, com o carro aberto, os vizinhos da fila.
+    // Com economia de dados ligada, só o que a pessoa apontou.
+    var economia = !!(navigator.connection && navigator.connection.saveData);
+    function cartaDoModelo(m) {
+      var cs = porModelo[m]; if (!cs) return null;
+      return cs.filter(function (c) { return c.tem; })[0] || cs[0];
+    }
+    function adianta(m) {
+      var c = cartaDoModelo(m);
+      if (!c || !tres || modo3d !== 'sim') return Promise.resolve();
+      return tres.prepara(c.showroom_3d).then(function (ok) {
+        // CDN falhou: adianta o do próprio site (o mesmo que abre3d vai usar)
+        if (!ok && c.showroom_3d_reserva && c.showroom_3d_reserva !== c.showroom_3d) return tres.prepara(c.showroom_3d_reserva);
+      });
+    }
+    var vizinhosDe = null;
+    function vizinhos(m) {
+      if (economia || vizinhosDe === m) return; vizinhosDe = m;
+      var i = modelos.indexOf(m), fila = [modelos[i + 1], modelos[i - 1]].filter(Boolean);
+      // um de cada vez, com o navegador folgado, pra não disputar com o carro aberto
+      setTimeout(function proximo() {
+        var n = fila.shift(); if (!n || vizinhosDe !== m) return;
+        adianta(n).then(function () { setTimeout(proximo, 300); });
+      }, 700);
     }
     function poster(c) {
       // só o quadro de frente (pôster enquanto o 3D carrega)
@@ -1115,6 +1141,12 @@
         (minhas.length ? '<b>✓</b> ' + minhas.length + '/' + cs.length + ' cartas' : esc(c.raridade_rotulo + ' · ' + ano)) + '</small></button>';
     }).join('');
     $('ct-sr-conta').textContent = temModelos + '/' + modelos.length + ' modelos na garagem';
+    // mouse em cima, dedo encostando ou foco pelo teclado: já começa a baixar esse carro
+    ['pointerover', 'touchstart', 'focusin'].forEach(function (ev) {
+      $('ct-sr-fila').addEventListener(ev, function (e) {
+        var b = e.target.closest && e.target.closest('.ct-sr-mod'); if (b) adianta(b.dataset.modelo);
+      }, { passive: true });
+    });
     $('ct-sr-fila').addEventListener('click', function (e) {
       var b = e.target.closest('.ct-sr-mod'); if (!b) return;
       var cs = porModelo[b.dataset.modelo];

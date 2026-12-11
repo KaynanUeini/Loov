@@ -321,6 +321,8 @@
 
     return {
       abre: abre,
+      // baixa e monta o carro antes de ele ser escolhido (fica no cache): a troca vira instantânea
+      prepara: function (url) { return baixa(url).then(function () { return true; }, function () { return false; }); },
       liga: function () { if (ligado) return; ligado = true; ultimoT = 0; parado = Date.now() - 1000; requestAnimationFrame(quadro); },
       desliga: function () { ligado = false; },
       pinta: function (cor) { if (pintura) pinta(pintura, cor); },
