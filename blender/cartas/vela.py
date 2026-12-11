@@ -266,8 +266,11 @@ V = np.array([v.co[:] for v in nome.data.vertices]); tam = V.max(0) - V.min(0)
 nome.data.transform(Matrix.Translation(Vector(-(V.max(0) + V.min(0)) / 2)))
 nome.data.transform(Matrix.Diagonal((NOME_L / tam[0], NOME_A / tam[1], 1, 1)))   # mesmo tamanho do original
 nome.location = (loc.x, loc.y + 0.002, loc.z)
-nome.rotation_euler = (Vector((0, 0, 1)).rotation_difference(nor).to_euler())
-nome.rotation_euler.rotate_axis('Z', math.pi)
+# letras retas: eixo x do texto na horizontal (pra direita de quem olha de trás), z na normal
+zx = Vector((nor.x, nor.y, nor.z)).normalized()
+xx = Vector((0, 0, 1)).cross(zx).normalized()
+yx = zx.cross(xx)
+nome.rotation_euler = Matrix((xx, yx, zx)).transposed().to_euler()
 
 for o in bpy.context.scene.objects:
     if o.type == 'MESH':
