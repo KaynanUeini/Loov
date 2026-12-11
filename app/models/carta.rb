@@ -161,16 +161,41 @@ class Carta
     rar = raridade(c)
     r = RARIDADES[rar]
     base = "/cartas/#{c[:modelo]}/#{c[:cor]}"
+    showroom = "/cartas/#{c[:modelo]}/showroom/#{c[:cor]}_"
     c.merge(chave: chave.to_s, raridade: rar, raridade_rotulo: r[:rotulo], tema: r[:tema],
-            imagem: "#{base}_p00.webp", giro: "#{base}_giro.webp", giro_n: GIROS.size, giro_colunas: COLUNAS,
+            imagem: versionado("#{base}_p00.webp"), giro: versionado("#{base}_giro.webp"),
+            giro_n: GIROS.size, giro_colunas: COLUNAS,
             giro_min: GIROS.first, proporcao: MODELOS.dig(c[:modelo], :proporcao),
             modelo_3d: c[:modelo_3d] || "hatch", total_raridade: total_por_raridade(rar),
-            showroom: "/cartas/#{c[:modelo]}/showroom/#{c[:cor]}_", showroom_passo: SHOWROOM_PASSO,
-            showroom_3d: "/cartas/#{c[:modelo]}/showroom3d/carro.glb",
-            showroom_sombra: "/cartas/#{c[:modelo]}/showroom3d/sombra.png",
-            story: "/cartas/#{c[:modelo]}/story/#{c[:cor]}.mp4",
-            som: MODELOS.dig(c[:modelo], :som) ? "/cartas/#{c[:modelo]}/motor.mp3" : nil,
+            showroom: showroom, showroom_v: versao_de("#{showroom}*.webp"), showroom_passo: SHOWROOM_PASSO,
+            showroom_3d: versionado("/cartas/#{c[:modelo]}/showroom3d/carro.glb"),
+            showroom_sombra: versionado("/cartas/#{c[:modelo]}/showroom3d/sombra.png"),
+            story: versionado("/cartas/#{c[:modelo]}/story/#{c[:cor]}.mp4"),
+            som: MODELOS.dig(c[:modelo], :som) ? versionado("/cartas/#{c[:modelo]}/motor.mp3") : nil,
             credito: MODELOS.dig(c[:modelo], :credito))
+  end
+
+  # Cache: os arquivos das cartas vão com ?v=<impressão do conteúdo> e o
+  # servidor manda guardar por 1 ano (CacheDeArquivosVersionados). Arquivo
+  # que mudar ganha outra impressão e baixa de novo; o resto fica no aparelho,
+  # mesmo depois de um deploy (que muda a data de todos os arquivos).
+  # A impressão é do conteúdo (não da data) e calculada uma vez por processo.
+  VERSOES = Concurrent::Map.new
+
+  def self.versionado(caminho)
+    v = versao_de(caminho)
+    v ? "#{caminho}?v=#{v}" : caminho
+  end
+
+  # caminho público (/cartas/...), aceita * pra uma série de arquivos (giro do Showroom)
+  def self.versao_de(caminho)
+    VERSOES.compute_if_absent(caminho) do
+      arquivos = Dir.glob(Rails.public_path.join(caminho.delete_prefix("/")).to_s).sort
+      next nil if arquivos.empty?
+      d = Digest::MD5.new
+      arquivos.each { |f| d.update(File.basename(f)); d.file(f) }
+      d.hexdigest[0, 10]
+    end
   end
 
   # Quantas cartas da série tem essa raridade (o "existem" da carta)

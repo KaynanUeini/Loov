@@ -515,6 +515,12 @@
   var vigia = 'IntersectionObserver' in window ? new IntersectionObserver(function (es) {
     es.forEach(function (e) { if (e.isIntersecting) { carregaGiro(e.target); vigia.unobserve(e.target); } });
   }, { rootMargin: '200px' }) : null;
+  // carta fora da tela (ou a coleção escondida atrás do Showroom) não é
+  // redesenhada: o laço pula ela e economiza bateria. Voltou pra tela, segue
+  // de onde parou (o amortecimento leva ela suave até o balanço).
+  var vista = 'IntersectionObserver' in window ? new IntersectionObserver(function (es) {
+    es.forEach(function (e) { e.target._fora = !e.isIntersecting; });
+  }, { rootMargin: '100px' }) : null;
   // aplica = define o alvo; quem move de verdade é o laço
   function aplica(el, rx, ry, ativo) {
     el._arx = rx; el._ary = ry; el._aat = ativo ? 1 : 0;
@@ -541,6 +547,7 @@
     el._rx = null; el._q = null; el._giro = null; el._tilt = null;
     if (el.querySelector('.cc-giro')) { if (vigia) vigia.observe(el); else carregaGiro(el); }
     aplica(el, 0, 0, false);
+    el._fora = false; if (vista) vista.observe(el);
     vivas.add(el);
   }
   // giroscópio (celular): inclinar o aparelho inclina as cartas
@@ -568,7 +575,8 @@
   function laco(ts) {
     var t = ts / 1000, dt = antes ? Math.min(.05, t - antes) : .016; antes = t;
     vivas.forEach(function (el) {
-      if (!el.isConnected) { vivas.delete(el); return; }
+      if (!el.isConnected) { vivas.delete(el); if (vista) vista.unobserve(el); return; }
+      if (el._fora) return;
       var mexendo = el._mao || (el._dedo && Date.now() - el._dedo < 900);
       if (!mexendo) {
         if (giro) aplica(el, giro.rx, giro.ry, false);
@@ -677,7 +685,6 @@
   var aberta = null;
   function abreDetalhe(c) {
     aberta = c;
-    videoStory(c);
     $('ct-dt-story').innerHTML = icon('instagram', 16) + 'Compartilhar no story';
     var box = $('ct-dt-carta'); box.innerHTML = '';
     var el = carta(c); box.appendChild(el); vive(el, 0);
@@ -722,6 +729,7 @@
     if (!aberta || aberta.chave === DADOS.carta_rota) return;
     salvaRota(aberta.chave).then(botaoRota).catch(function (e) { alert(e.message); });
   });
+  $('ct-dt-story').addEventListener('pointerdown', function () { if (aberta) videoStory(aberta); });
   $('ct-dt-story').addEventListener('click', function () { if (aberta) compartilhaStory(aberta, this); });
   $('ct-dt-padrao').addEventListener('click', function () { salvaRota(null).then(botaoRota).catch(function (e) { alert(e.message); }); });
 
@@ -820,8 +828,10 @@
   // blender/cartas/gravar_story.js): a própria carta inclinando, com o carro
   // girando e o brilho passando. No celular abre o compartilhar do sistema com
   // o vídeo (a pessoa escolhe Instagram → Story); no computador baixa o vídeo.
-  // O vídeo já começa a baixar quando a carta abre: o celular só deixa abrir o
-  // compartilhar logo depois do toque, então o arquivo precisa estar pronto.
+  // O vídeo (~1 MB) só baixa quando a pessoa vai compartilhar: começa no
+  // instante em que o dedo encosta no botão. O celular só deixa abrir o
+  // compartilhar logo depois do toque: se o vídeo chegar a tempo, abre direto;
+  // se não, o botão vira "Pronto · toque pra compartilhar" e pede mais um toque.
   //
   // Dentro do app a WebView não compartilha arquivo: a página só avisa o app
   // (postMessage), que baixa o vídeo e abre o compartilhar do sistema. O app
@@ -854,14 +864,23 @@
     }
     var p = videoStory(c), arq = p.pronto;
     if (!arq) {
-      // ainda baixando: avisa e, quando chegar, pede um toque pra abrir o compartilhar
+      // ainda baixando: avisa e, quando chegar, tenta abrir o compartilhar
+      // ainda valendo o toque; se o navegador recusar, pede mais um toque
       var antes = botao.innerHTML; botao.disabled = true; botao.textContent = 'Preparando o vídeo…';
-      p.then(function () { botao.disabled = false; botao.innerHTML = icon('instagram', 16) + 'Pronto · toque pra compartilhar'; })
-       .catch(function () { botao.disabled = false; botao.innerHTML = antes; alert('Não deu pra baixar o vídeo agora. Tente de novo.'); });
+      p.then(function (f) {
+        botao.disabled = false; botao.innerHTML = antes;
+        entrega(c, f, function () { botao.innerHTML = icon('instagram', 16) + 'Pronto · toque pra compartilhar'; });
+      }).catch(function () { botao.disabled = false; botao.innerHTML = antes; alert('Não deu pra baixar o vídeo agora. Tente de novo.'); });
       return;
     }
+    entrega(c, arq, function () {});
+  }
+  // abre o compartilhar (celular) ou baixa o arquivo (computador).
+  // recusou: o toque já expirou (o vídeo demorou); quem chama pede outro toque
+  function entrega(c, arq, recusou) {
     if (navigator.canShare && navigator.canShare({ files: [arq] })) {
-      navigator.share({ files: [arq], title: c.nome + ' · Cartas Loov' }).catch(function () {});
+      navigator.share({ files: [arq], title: c.nome + ' · Cartas Loov' })
+        .catch(function (e) { if (e && e.name === 'NotAllowedError') recusou(); });
       return;
     }
     // computador (ou navegador sem compartilhar arquivo): baixa o vídeo
@@ -900,7 +919,7 @@
     }
     function inicia3d() {
       if (tres || inicia3d.foi) return; inicia3d.foi = true;
-      script('/cartas/showroom3d.js').then(function () {
+      script('<%= Carta.versionado("/cartas/showroom3d.js") %>').then(function () {
         if (!window.Showroom3D || !Showroom3D.suporta()) throw new Error('sem WebGL');
         return Showroom3D.carrega();
       }).then(function () {
@@ -934,7 +953,7 @@
     function poster(c) {
       // só o quadro de frente (pôster enquanto o 3D carrega)
       var im = new Image(); im.decoding = 'async';
-      im.src = c.showroom + '000.webp';
+      im.src = c.showroom + '000.webp' + (c.showroom_v ? '?v=' + c.showroom_v : '');
       var l = [im]; l.prontos = function () { return im.complete ? 1 : 0; };
       return l;
     }
@@ -954,7 +973,7 @@
       ordem.forEach(function (i) {
         var im = lista[i];
         im.onload = im.onerror = function () { prontos++; if (atual === c) carga(prontos / n); };
-        im.src = c.showroom + String(i * c.showroom_passo).padStart(3, '0') + '.webp';
+        im.src = c.showroom + String(i * c.showroom_passo).padStart(3, '0') + '.webp' + (c.showroom_v ? '?v=' + c.showroom_v : '');
       });
       lista.prontos = function () { return prontos; };
       return (cache[c.chave] = lista);
@@ -1048,7 +1067,6 @@
     function acoes() {
       var c = atual, box = $('ct-sr-acoes');
       if (c.tem) {
-        videoStory(c);
         var naRota = c.chave === DADOS.carta_rota;
         box.innerHTML = '<button type="button" class="ct-btn ' + (naRota ? 'is-linha-clara' : '') + '" id="ct-sr-rota"' + (naRota ? ' disabled' : '') + '>' +
           (naRota ? icon('check', 16) + 'Na sua rota agora' : 'Pôr na rota') + '</button>' +
@@ -1056,6 +1074,7 @@
           '<button type="button" class="ct-btn is-linha-clara" id="ct-sr-story">' + icon('instagram', 16) + 'Compartilhar no story</button>';
         $('ct-sr-rota').addEventListener('click', function () { salvaRota(c.chave).then(acoes).catch(function (e) { alert(e.message); }); });
         $('ct-sr-ver').addEventListener('click', function () { abreDetalhe(c); });
+        $('ct-sr-story').addEventListener('pointerdown', function () { videoStory(c); });
         $('ct-sr-story').addEventListener('click', function () { compartilhaStory(c, this); });
       } else {
         box.innerHTML = '<div class="ct-sr-nota">Você ainda não tem esta carta. A cada ' + DADOS.por_carta + ' lavagens você abre uma carta virada' +
