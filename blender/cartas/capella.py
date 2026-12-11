@@ -1,6 +1,6 @@
 # Capella: a picape de aço das Cartas (carta Lendária). Monta o carro_loov.blend a partir
 # do modelo de base "Tesla Cybertruck" de TAIGA-ZOE (Sketchfab, licença CC-BY-4.0 — o
-# crédito aparece na carta), com mudanças pra virar um carro nosso:
+# crédito fica na página /creditos), com mudanças pra virar um carro nosso:
 #  - placa: sem o letreiro original (placa lisa com "LOOV");
 #  - tela do painel: a foto da tela original vira uma tela genérica nossa;
 #  - pneu: sem o letreiro do flanco;
@@ -8,6 +8,7 @@
 #  - postura off-road: rodas 6% maiores e carroceria 7 cm mais alta;
 #  - aço escovado mais claro (o original saía quase preto no estúdio);
 #  - nome CAPELLA em relevo na tampa da caçamba;
+#  - teto de aço (o painel de vidro sobre a cabine) e sem as setas âmbar da frente;
 #  - materiais com nomes neutros.
 # Eixos das Cartas: frente em -y, x pra direita, z pra cima, pneus no chão (z = 0).
 # Uso: blender -b -P capella.py -- <modelo.usdz> <pasta de saída>  → <saída>/carro_loov.blend
@@ -134,6 +135,30 @@ for mat in list(bpy.data.materials):
     mat.name = NOMES[mat.name]
 for im in list(bpy.data.images):
     if im.users == 0: bpy.data.images.remove(im)
+
+# ── teto de aço: o painel de vidro sobre a cabine (atrás do topo do para-brisa) e a faixa
+# fumê no alto do para-brisa viram aço (no 3D do site o vidro deixava ver os bancos por cima).
+# O para-brisa inclinado continua vidro.
+aco = bpy.data.materials.new('carroceria_aco'); aco.use_nodes = True
+ab = aco.node_tree.nodes['Principled BSDF']
+ab.inputs['Base Color'].default_value = (0.62, 0.63, 0.65, 1)
+ab.inputs['Metallic'].default_value = 0.6; ab.inputs['Roughness'].default_value = 0.36
+for o in malhas:
+    if o.type != 'MESH': continue
+    idx = {i for i, s in enumerate(o.material_slots) if s.material and s.material.name in ('vidro', 'vidro_teto')}
+    if not idx: continue
+    mw = o.matrix_world; n3 = mw.to_3x3()
+    teto = [f for f in o.data.polygons if f.material_index in idx and
+            (o.material_slots[f.material_index].material.name == 'vidro_teto' or
+             (abs((n3 @ f.normal).normalized().z) > 0.95 and (mw @ f.center).z > 1.7))]
+    if not teto: continue
+    o.data.materials.append(aco); ia = len(o.data.materials) - 1
+    for f in teto: f.material_index = ia
+
+# ── seta âmbar da frente: tirada dos dois lados (no 3D do site só um lado aparecia) ──────
+for o in [o for o in malhas if o.type == 'MESH' and o.data.materials and o.data.materials[0]
+          and o.data.materials[0].name == 'ambar']:
+    malhas.remove(o); bpy.data.objects.remove(o, do_unlink=True)
 
 # ── nome CAPELLA em relevo na tampa da caçamba ─────────────────────────────────────────
 for o in malhas: o.data.update()
