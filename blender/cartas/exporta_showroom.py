@@ -45,9 +45,12 @@ z0 = min(p.z for p in pts)
 carro.data.transform(__import__('mathutils').Matrix.Translation((-cx, -cy, -z0)))
 
 # materiais sem uso saem; vértices duplicados se juntam (arquivo menor)
+# SEM_JUNTAR=1 pula a junção: em malhas importadas com normais próprias (ex.: o Delf, de USDZ)
+# juntar os vértices estraga as normais e a lataria fica manchada no site
 carro.data.materials.update()
-bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
-bpy.ops.mesh.remove_doubles(threshold=0.0001); bpy.ops.object.mode_set(mode='OBJECT')
+if not os.environ.get('SEM_JUNTAR'):
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.mesh.remove_doubles(threshold=0.0001); bpy.ops.object.mode_set(mode='OBJECT')
 usados = {p.material_index for p in carro.data.polygons}
 for i in sorted(range(len(carro.data.materials)), reverse=True):
     if i not in usados: carro.data.materials.pop(index=i)

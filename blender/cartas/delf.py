@@ -73,14 +73,14 @@ def papel(nome, c, n):
     return MAPA.get(nome, 'interno')
 for o in malhas:
     antigos = [s.material.name if s.material else '' for s in o.material_slots]
-    novos = {}
+    novos, idx = {}, []
     for f in o.data.polygons:
         p = papel(antigos[f.material_index] if antigos else '', f.center, f.normal)
         if p not in novos: novos[p] = len(novos)
-        f.material_index = 1000 + novos[p]          # provisório (não colide com os antigos)
+        idx.append(novos[p])
     o.data.materials.clear()
     for p in sorted(novos, key=novos.get): o.data.materials.append(M[p])
-    for f in o.data.polygons: f.material_index -= 1000
+    o.data.polygons.foreach_set('material_index', idx)   # só depois dos slots novos existirem
 
 # ── emblemas: apaga as letras e logos soltos (ilhas pequenas) na frente e na traseira ──
 REGIOES = [(-0.30, 0.30, -2.3, -1.85, 0.75, 0.95),      # logo entre os faróis

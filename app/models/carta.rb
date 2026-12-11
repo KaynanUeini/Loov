@@ -54,7 +54,12 @@ class Carta
     # muscle car de 1970: modelo de base de Artem P (Sketchfab, CC BY 4.0), sem emblemas e
     # letreiros, placa nossa e faixas pretas no capô (blender/cartas/muster.py)
     "muster" => { raridade: "lendaria", proporcao: 3.464,
-                  credito: { autor: "Artem P", link: "https://sketchfab.com/3d-models/dodge-challenger-1970-915d29c2e6af4ef8a48a93337835f3c8" } }
+                  credito: { autor: "Artem P", link: "https://sketchfab.com/3d-models/dodge-challenger-1970-915d29c2e6af4ef8a48a93337835f3c8" } },
+    # hatch elétrico: modelo de base de Levi (Sketchfab, licença Standard), sem emblemas,
+    # letreiros e escrita das lanternas, com o nome DELF na tampa (blender/cartas/delf.py)
+    "delf" => { raridade: "comum", proporcao: 2.6,
+                credito: { autor: "Levi", link: "https://sketchfab.com/3d-models/byd-dolphin-ev-ultra-2026-99454dd3bb5d425aaeff0af0c674c27a",
+                           licenca: "Sketchfab Standard", licenca_link: "https://sketchfab.com/licenses" } }
   }.freeze
 
   # Raridade: chance (%) de cada carta aberta ser dessa raridade, rótulo e o
@@ -157,7 +162,14 @@ class Carta
                            aro: 15, portas: 2, pintura: "#d4561c", modelo_3d: "muster" },
     "muster-preto" => { modelo: "muster", nome: "Muster", tipo: "Muscle", descricao: "cupê · 1970",
                            cor: "preto", cor_nome: "Preto", serie: "01", numero: "026",
-                           aro: 15, portas: 2, pintura: "#141517", modelo_3d: "muster" }
+                           aro: 15, portas: 2, pintura: "#141517", modelo_3d: "muster" },
+    # hatch elétrico: teto e capô pretos nas duas cores
+    "delf-cinza" => { modelo: "delf", nome: "Delf", tipo: "Hatch", descricao: "elétrico · 2026",
+                      cor: "cinza", cor_nome: "Cinza chumbo", serie: "01", numero: "027",
+                      aro: 17, portas: 4, pintura: "#3a3d40", modelo_3d: "delf" },
+    "delf-creme" => { modelo: "delf", nome: "Delf", tipo: "Hatch", descricao: "elétrico · 2026",
+                      cor: "creme", cor_nome: "Creme", serie: "01", numero: "028",
+                      aro: 17, portas: 4, pintura: "#d7c8aa", modelo_3d: "delf" }
   }.freeze
 
   def self.raridade(c) = MODELOS.dig(c[:modelo], :raridade) || "comum"
