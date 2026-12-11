@@ -180,15 +180,65 @@ class Carta
     rar = raridade(c)
     r = RARIDADES[rar]
     base = "/cartas/#{c[:modelo]}/#{c[:cor]}"
+    g = grupos_da_carta(c)
     c.merge(chave: chave.to_s, raridade: rar, raridade_rotulo: r[:rotulo], tema: r[:tema],
-            imagem: "#{base}_p00.webp", giro: "#{base}_giro.webp", giro_n: GIROS.size, giro_colunas: COLUNAS,
+            imagem: versionado("#{base}_p00.webp"), giro: versionado("#{base}_giro.webp"),
+            # AVIF (30–40% menor, mesma aparência): a página usa se o aparelho entender
+            giro_avif: (versionado("#{base}_giro.avif") if versao_de("#{base}_giro.avif")),
+            giro_n: GIROS.size, giro_colunas: COLUNAS,
             giro_min: GIROS.first, proporcao: MODELOS.dig(c[:modelo], :proporcao),
             modelo_3d: c[:modelo_3d] || "hatch", total_raridade: total_por_raridade(rar),
-            showroom: "/cartas/#{c[:modelo]}/showroom/#{c[:cor]}_", showroom_passo: SHOWROOM_PASSO,
-            showroom_3d: "/cartas/#{c[:modelo]}/showroom3d/carro.glb",
-            showroom_sombra: "/cartas/#{c[:modelo]}/showroom3d/sombra.png",
-            story: "/cartas/#{c[:modelo]}/story/#{c[:cor]}.mp4",
-            som: MODELOS.dig(c[:modelo], :som) ? "/cartas/#{c[:modelo]}/motor.mp3" : nil)
+            # giro do Showroom: a página monta cada quadro (prefixo + 000.webp + ?v=)
+            showroom: prefixo_versionado(g[:showroom].delete_suffix("*.webp"), g[:showroom]),
+            showroom_v: versao_de(g[:showroom]), showroom_passo: SHOWROOM_PASSO,
+            showroom_3d: versionado("/cartas/#{c[:modelo]}/showroom3d/carro.glb", g[:showroom3d]),
+            showroom_sombra: versionado("/cartas/#{c[:modelo]}/showroom3d/sombra.png", g[:showroom3d]),
+            story: versionado("/cartas/#{c[:modelo]}/story/#{c[:cor]}.mp4"),
+            som: MODELOS.dig(c[:modelo], :som) ? versionado("/cartas/#{c[:modelo]}/motor.mp3") : nil)
+  end
+
+  # Cache: os arquivos das cartas vão com ?v=<impressão do conteúdo> e o
+  # servidor manda guardar por 1 ano (CacheDeArquivosVersionados). Arquivo
+  # que mudar ganha outra impressão e baixa de novo; o resto fica no aparelho,
+  # mesmo depois de um deploy (que muda a data de todos os arquivos).
+  # A impressão é do conteúdo (não da data) e calculada uma vez por processo.
+  VERSOES = Concurrent::Map.new
+
+  #
+  # grupo: arquivos que dividem a impressão (ver CartasCdn). Já enviado pro R2,
+  # o endereço é o do R2; senão, o do Render com ?v=.
+  def self.versionado(caminho, grupo = caminho)
+    v = versao_de(grupo) or return caminho
+    CartasCdn.url(caminho, grupo, v) || "#{caminho}?v=#{v}"
+  end
+
+  # Prefixo (o giro do Showroom): no Render a página põe o ?v= no fim de cada quadro
+  def self.prefixo_versionado(prefixo, grupo)
+    v = versao_de(grupo) or return prefixo
+    CartasCdn.url(prefixo, grupo, v) || prefixo
+  end
+
+  def self.grupos_da_carta(c)
+    base = "/cartas/#{c[:modelo]}/#{c[:cor]}"
+    { p00: "#{base}_p00.webp", giro: "#{base}_giro.webp", giro_avif: "#{base}_giro.avif",
+      showroom: "/cartas/#{c[:modelo]}/showroom/#{c[:cor]}_*.webp",
+      showroom3d: "/cartas/#{c[:modelo]}/showroom3d/*" }
+  end
+
+  # O que vai pro R2 (CartasCdn.sincroniza!): imagens e Showroom 3D de todas as cartas
+  def self.grupos_cdn
+    CATALOGO.values.flat_map { |c| grupos_da_carta(c).values }.uniq
+  end
+
+  # caminho público (/cartas/...), aceita * pra uma série de arquivos (giro do Showroom)
+  def self.versao_de(caminho)
+    VERSOES.compute_if_absent(caminho) do
+      arquivos = Dir.glob(Rails.public_path.join(caminho.delete_prefix("/")).to_s).sort
+      next nil if arquivos.empty?
+      d = Digest::MD5.new
+      arquivos.each { |f| d.update(File.basename(f)); d.file(f) }
+      d.hexdigest[0, 10]
+    end
   end
 
   # Quantas cartas da série tem essa raridade (o "existem" da carta)

@@ -12,6 +12,7 @@
 //      .abre(glb, sombra, cor) / .liga() / .desliga()
 (function () {
   var TRES = '/vendor/three-r128/';
+  var VERSAO = '?v=r128';   // os arquivos desta pasta nunca mudam (cache de 1 ano)
 
   // mesmas pinturas das cartas e dos renders (render_showroom.py), em cor linear
   var CORES = {
@@ -33,9 +34,9 @@
   }
   function carrega() {
     if (!pronto) {
-      pronto = (window.THREE ? Promise.resolve() : js(TRES + 'three.min.js'))
-        .then(function () { return THREE.GLTFLoader ? null : js(TRES + 'GLTFLoader.js'); })
-        .then(function () { return window.MeshoptDecoder ? null : js(TRES + 'meshopt_decoder.js'); })
+      pronto = (window.THREE ? Promise.resolve() : js(TRES + 'three.min.js' + VERSAO))
+        .then(function () { return THREE.GLTFLoader ? null : js(TRES + 'GLTFLoader.js' + VERSAO); })
+        .then(function () { return window.MeshoptDecoder ? null : js(TRES + 'meshopt_decoder.js' + VERSAO); })
         .then(function () { return MeshoptDecoder.ready; });
       pronto.catch(function () { pronto = null; });
     }
