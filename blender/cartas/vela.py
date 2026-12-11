@@ -7,6 +7,8 @@
 #    lugar e no tamanho do letreiro original do modelo;
 #  - pneus sem a textura com marca e medidas (borracha lisa);
 #  - sem placa (a placa real e o suporte saem);
+#  - desenho nosso pra não ficar igual ao carro real: teto e capas dos retrovisores em preto
+#    brilhante (bicolor), rodas grafite, lanternas fumê e friso preto no centro da grade;
 #  - materiais das Cartas (pintura trocável, vidro fumê, lentes, rodas) e nomes neutros.
 # O modelo vem de SketchUp: um material só pra quase tudo e a cor de cada peça na cor do
 # vértice; o papel de cada face sai dessa cor (e da posição, pra lentes e rodas).
@@ -62,6 +64,8 @@ M = materiais.criar(); mats_extra(M, (0.80, 0.80, 0.78))
 Pr = materiais.principled
 M['interno'] = Pr('interno', (0.035, 0.035, 0.037), 0.6)
 M['cinza'] = Pr('plastico_cinza', (0.10, 0.10, 0.105), 0.5)            # para-choque inferior e soleiras
+M['roda'] = Pr('roda_grafite', (0.10, 0.10, 0.11), 0.28, metal=1.0)       # rodas grafite (o original é prata)
+M['lente_vermelha'] = Pr('lente_fume', (0.045, 0.003, 0.004), 0.05, ior=1.5, coat=1.0)   # lanternas fumê
 
 DOURADO = (198, 166, 84)                                   # gravatas da marca
 def papel(mat, cor, c):
@@ -106,6 +110,22 @@ for o in malhas:
         bm.to_mesh(o.data); bm.free(); apagar += len(fora)
     if o.data.attributes.get('Color'): o.data.attributes.remove(o.data.attributes['Color'])
 print('faces douradas apagadas', apagar)
+
+# ── desenho nosso: teto e capas dos retrovisores em preto brilhante (bicolor) ──────────
+mudadas = 0
+for o in malhas:
+    mats = list(o.data.materials)
+    if M['pintura'] not in mats: continue
+    ip = mats.index(M['pintura'])
+    if M['plastico_brilho'] not in mats: o.data.materials.append(M['plastico_brilho'])
+    ib = list(o.data.materials).index(M['plastico_brilho'])
+    for f in o.data.polygons:
+        if f.material_index != ip: continue
+        c, n = f.center, f.normal
+        teto = c.z > 1.36 and n.z > 0.55 and abs(c.y) < 1.4
+        espelho = abs(c.x) > 0.84 and -0.9 < c.y < -0.4 and c.z > 0.95
+        if teto or espelho: f.material_index = ib; mudadas += 1
+print('faces no preto (teto e retrovisores)', mudadas)
 
 # ── letreiros da tampa e contorno das gravatas: ilhas pequenas nessas regiões ─────────
 REGIOES = [(-0.75, 0.75, 1.95, 2.4, 0.55, 1.15, 0.2, 0)]   # x0 x1 y0 y1 z0 z1, tamanho máximo e mínimo (altura) da ilha
