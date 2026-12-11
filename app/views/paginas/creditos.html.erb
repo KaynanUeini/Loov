@@ -1,0 +1,33 @@
+<%#
+  Créditos: atribuição exigida pela licença CC BY 4.0 dos modelos 3D usados
+  como base em algumas Cartas. A lista vem de Carta.creditos (campo credito
+  em Carta::MODELOS), então cada carro novo com crédito entra aqui sozinho.
+  O link fica discreto no rodapé do site.
+%>
+<%= render "paginas/estilo" %>
+<section class="pp<%= ' embed' if @embed %>">
+  <div class="pp-in">
+    <header>
+      <div class="pp-eyebrow">Licenças</div>
+      <h1 class="pp-title">Créditos</h1>
+      <p class="pp-lead">Alguns carros das Cartas Loov partiram de modelos 3D publicados com licença aberta. Agradecemos aos autores.</p>
+    </header>
+
+    <div class="pp-txt">
+      <h2 id="modelos">Modelos 3D das Cartas</h2>
+      <ul>
+        <% @creditos.each do |nome, credito| %>
+          <li><b><%= nome %></b> — baseado em modelo 3D de <a href="<%= credito[:link] %>" target="_blank" rel="noopener"><%= credito[:autor] %></a>, licença <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>. Modificado pela Loov (forma, materiais, pintura e marcas).</li>
+        <% end %>
+      </ul>
+      <p>Os nomes, marcas e patrocínios que aparecem nas Cartas são inventados. Os modelos originais são oferecidos pelos autores sem garantias, como prevê a licença.</p>
+
+      <h2 id="sons">Sons</h2>
+      <p>Os sons de motor das Cartas foram feitos a partir de gravações em domínio público (CC0) do Freesound, editadas pela Loov.</p>
+    </div>
+
+    <%= render "paginas/contato" %>
+  </div>
+</section>
+
+<%= render "shared/site_footer", audience: (user_signed_in? && current_user.client? ? :client : :visitor) unless @embed %>

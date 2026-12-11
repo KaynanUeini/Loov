@@ -30,8 +30,9 @@ class Carta
   SHOWROOM_PASSO = 5   # graus entre um quadro e outro do giro de 360°
 
   # Por modelo: a raridade é do carro (não da cor) e a proporção
-  # (largura/altura) de cada quadro do giro. som: tem motor.mp3. credito: autor do
-  # modelo 3D de base quando a licença pede atribuição (só registro, não aparece na carta).
+  # (largura/altura) de cada quadro do giro. som: tem motor.mp3. credito: autor e
+  # link do modelo 3D de base quando a licença pede atribuição (não aparece na carta:
+  # fica na página /creditos, ligada no rodapé do site).
   MODELOS = {
     "pollux" => { raridade: "comum", proporcao: 2.616 },
     "vesper" => { raridade: "rara",  proporcao: 3.01 },
@@ -44,12 +45,12 @@ class Carta
     # F1 de 2020: modelo de base de Kevin Love (Sketchfab, CC BY 4.0), com marcas
     # inventadas, pintura própria e asa traseira alterada (blender/cartas/f1_arcturus.py)
     "arcturus" => { raridade: "mitica",  proporcao: 4.336, som: true,
-                    credito: "Modelo 3D de base: Kevin Love (CC BY 4.0)" },
+                    credito: { autor: "Kevin Love", link: "https://sketchfab.com/3d-models/mercedec-f1-2020-0d97207d829441ba95952598f84e8d63" } },
     # picape elétrica: modelo de base de TAIGA-ZOE (Sketchfab, CC BY 4.0), sem placa,
     # tela e letreiros originais, faróis divididos, mais alta e com pneus maiores
     # (blender/cartas/capella.py)
     "capella" => { raridade: "lendaria", proporcao: 3.0,
-                   credito: "Modelo 3D de base: TAIGA-ZOE (CC BY 4.0)" }
+                   credito: { autor: "TAIGA-ZOE", link: "https://sketchfab.com/TAIGA-ZOE" } }
   }.freeze
 
   # Raridade: chance (%) de cada carta aberta ser dessa raridade, rótulo e o
@@ -149,6 +150,15 @@ class Carta
   }.freeze
 
   def self.raridade(c) = MODELOS.dig(c[:modelo], :raridade) || "comum"
+
+  # modelos com crédito de licença, pra página /creditos: [nome da carta, crédito]
+  def self.creditos
+    MODELOS.filter_map do |modelo, m|
+      next unless m[:credito]
+      nome = CATALOGO.values.find { |c| c[:modelo] == modelo }&.dig(:nome) || modelo.capitalize
+      [nome, m[:credito]]
+    end
+  end
 
   def self.chaves = CATALOGO.keys
   def self.existe?(chave) = CATALOGO.key?(chave.to_s)

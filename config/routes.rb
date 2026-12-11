@@ -64,12 +64,13 @@ Rails.application.routes.draw do
   # Chat de suporte no site (qualquer papel).
   get 'suporte', to: 'suporte#show', as: :suporte
 
-  # Páginas públicas: ajuda, termos, privacidade e sobre (o app abre com ?app=1).
+  # Páginas públicas: ajuda, termos, privacidade, sobre e créditos (o app abre com ?app=1).
   get 'ajuda',     to: 'paginas#ajuda',       as: :ajuda
   get 'ajuda/:id', to: 'paginas#artigo',      as: :ajuda_artigo, constraints: { id: /[a-z0-9-]+/ }
   get 'termos',    to: 'paginas#termos',      as: :termos
   get 'privacidade', to: 'paginas#privacidade', as: :privacidade
   get 'sobre',     to: 'paginas#sobre',       as: :sobre
+  get 'creditos',  to: 'paginas#creditos',    as: :creditos
 
   # Conta de login (qualquer papel) pelo app: trocar e-mail e excluir.
   get    'account',       to: 'accounts#show'
