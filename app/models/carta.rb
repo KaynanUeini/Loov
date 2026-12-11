@@ -53,7 +53,7 @@ class Carta
                    credito: { autor: "TAIGA-ZOE", link: "https://sketchfab.com/TAIGA-ZOE" } },
     # muscle car de 1970: modelo de base de Artem P (Sketchfab, CC BY 4.0), sem emblemas e
     # letreiros, placa nossa e faixas pretas no capô (blender/cartas/muster.py)
-    "muster" => { raridade: "lendaria", proporcao: 3.0,
+    "muster" => { raridade: "lendaria", proporcao: 3.464,
                   credito: { autor: "Artem P", link: "https://sketchfab.com/3d-models/dodge-challenger-1970-915d29c2e6af4ef8a48a93337835f3c8" } }
   }.freeze
 
