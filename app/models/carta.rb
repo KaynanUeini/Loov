@@ -44,7 +44,12 @@ class Carta
     # F1 de 2020: modelo de base de Kevin Love (Sketchfab, CC BY 4.0), com marcas
     # inventadas, pintura própria e asa traseira alterada (blender/cartas/f1_arcturus.py)
     "arcturus" => { raridade: "mitica",  proporcao: 4.336, som: true,
-                    credito: "Modelo 3D de base: Kevin Love (CC BY 4.0)" }
+                    credito: "Modelo 3D de base: Kevin Love (CC BY 4.0)" },
+    # picape elétrica: modelo de base de TAIGA-ZOE (Sketchfab, CC BY 4.0), sem placa,
+    # tela e letreiros originais, faróis divididos, mais alta e com pneus maiores
+    # (blender/cartas/capella.py)
+    "capella" => { raridade: "lendaria", proporcao: 3.0,
+                   credito: "Modelo 3D de base: TAIGA-ZOE (CC BY 4.0)" }
   }.freeze
 
   # Raridade: chance (%) de cada carta aberta ser dessa raridade, rótulo e o
@@ -136,7 +141,11 @@ class Carta
     # F1 híbrido: preto com detalhes em lime, patrocínios inventados e o número 22
     "arcturus-preto" => { modelo: "arcturus", nome: "Arcturus", tipo: "Fórmula", descricao: "monoposto · 2020",
                            cor: "preto", cor_nome: "Preto e lime", serie: "01", numero: "023",
-                           aro: 13, portas: 0, pintura: "#1b1d20", modelo_3d: "arcturus" }
+                           aro: 13, portas: 0, pintura: "#1b1d20", modelo_3d: "arcturus" },
+    # picape: uma cor só — aço escovado (sem pintura)
+    "capella-prata" => { modelo: "capella", nome: "Capella", tipo: "Picape", descricao: "elétrica · 2024",
+                           cor: "prata", cor_nome: "Aço escovado", serie: "01", numero: "024",
+                           aro: 20, portas: 4, pintura: "#a7abaf", modelo_3d: "capella" }
   }.freeze
 
   def self.raridade(c) = MODELOS.dig(c[:modelo], :raridade) || "comum"

@@ -52,7 +52,8 @@ W = {
     'branco':    mat('branco',    (0.80, 0.80, 0.78), 0.0, 0.3),     # 2ª cor fixa (F1 vermelho e branco)
 }
 # material antigo -> material web (pelo prefixo do nome)
-MAPA = [('pintura', 'pintura'), ('vidro', 'vidro'), ('plastico', 'plastico'), ('grade', 'grade'),
+# roda_pneu (Capella: roda e pneu na mesma textura) vem antes de 'roda'
+MAPA = [('roda_pneu', 'pneu'), ('pintura', 'pintura'), ('vidro', 'vidro'), ('plastico', 'plastico'), ('grade', 'grade'),
         ('lente_vermelha', 'lanterna'), ('lanterna_interna', 'lant_int'), ('lanterna', 'lanterna'),
         ('lente', 'farol'), ('refletor', 'cromo'), ('led_vermelho', 'lanterna'), ('led', 'led'),
         ('cromo', 'cromo'), ('interno', 'plastico'), ('roda_escura', 'grafite'), ('roda', 'roda'),
@@ -62,7 +63,9 @@ MAPA = [('pintura', 'pintura'), ('vidro', 'vidro'), ('plastico', 'plastico'), ('
         ('branco', 'branco'), ('carbono', 'plastico'), ('mecanica', 'grafite'), ('metal_escuro', 'grafite'),
         ('metal', 'cromo'), ('aro', 'grafite'),
         # materiais do F1 de 2020 (blender/cartas/f1_arcturus.py)
-        ('carenagem', 'pintura'), ('asa', 'pintura'), ('numero', 'branco'), ('halo', 'grafite'), ('camera', 'plastico')]
+        ('carenagem', 'pintura'), ('asa', 'pintura'), ('numero', 'branco'), ('halo', 'grafite'), ('camera', 'plastico'),
+        # materiais da picape Capella (blender/cartas/capella.py)
+        ('carroceria', 'pintura')]
 def web(m):
     if m is None: return W['plastico']
     nome = m.name[5:] if m.name.startswith('orig_') else m.name
