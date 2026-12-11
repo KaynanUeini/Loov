@@ -57,7 +57,7 @@ class Carta
                   credito: { autor: "Artem P", link: "https://sketchfab.com/3d-models/dodge-challenger-1970-915d29c2e6af4ef8a48a93337835f3c8" } },
     # hatch elétrico: modelo de base de Levi (Sketchfab, licença Standard), sem emblemas,
     # letreiros e escrita das lanternas, com o nome DELF na tampa (blender/cartas/delf.py)
-    "delf" => { raridade: "comum", proporcao: 2.6,
+    "delf" => { raridade: "comum", proporcao: 2.357,
                 credito: { autor: "Levi", link: "https://sketchfab.com/3d-models/byd-dolphin-ev-ultra-2026-99454dd3bb5d425aaeff0af0c674c27a",
                            licenca: "Sketchfab Standard", licenca_link: "https://sketchfab.com/licenses" } }
   }.freeze
