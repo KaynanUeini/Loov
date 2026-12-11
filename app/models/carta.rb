@@ -49,7 +49,7 @@ class Carta
     # picape elétrica: modelo de base de TAIGA-ZOE (Sketchfab, CC BY 4.0), sem placa,
     # tela e letreiros originais, faróis divididos, mais alta e com pneus maiores
     # (blender/cartas/capella.py)
-    "capella" => { raridade: "lendaria", proporcao: 3.0,
+    "capella" => { raridade: "lendaria", proporcao: 2.296,
                    credito: { autor: "TAIGA-ZOE", link: "https://sketchfab.com/TAIGA-ZOE" } }
   }.freeze
 
