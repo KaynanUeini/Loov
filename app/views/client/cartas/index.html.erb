@@ -450,7 +450,7 @@
     var linhas = Math.ceil(c.giro_n / c.giro_colunas);
     var carro = '<div class="cc-carro" style="--asp:' + (+c.proporcao || 2.6) + ';--cols:' + c.giro_colunas + ';--rows:' + linhas + '">' +
       '<img src="' + esc(c.imagem) + '" alt="' + esc(c.nome + ' ' + c.cor) + '" decoding="async">' +
-      '<div class="cc-giro" data-src="' + esc(c.giro) + '" data-n="' + c.giro_n + '" data-cols="' + c.giro_colunas + '" data-min="' + c.giro_min + '"></div></div>';
+      '<div class="cc-giro" data-src="' + esc(c.giro) + '" data-avif="' + esc(c.giro_avif || '') + '" data-n="' + c.giro_n + '" data-cols="' + c.giro_colunas + '" data-min="' + c.giro_min + '"></div></div>';
     return '<div class="cc-face"><div class="cc-curvas"></div><div class="cc-orb"></div>' + (c.raridade === 'lendaria' || c.raridade === 'mitica' ? '<div class="cc-holo"></div>' : '') + '</div>' +
       '<div class="cc-nome-w"><div class="cc-nome">' + esc(c.nome.toUpperCase()) + '</div></div>' +
       '<div class="cc-chao"></div>' +
@@ -499,18 +499,27 @@
     var col = q % cols, lin = Math.floor(q / cols);
     gi.style.backgroundPosition = (cols > 1 ? col / (cols - 1) * 100 : 0) + '% ' + (linhas > 1 ? lin / (linhas - 1) * 100 : 0) + '%';
   }
-  // folha do giro: baixa quando a carta aparece na tela; até lá fica a imagem parada
+  // folha do giro: baixa quando a carta aparece na tela; até lá fica a imagem parada.
+  // AVIF quando o aparelho entende (30–40% menor, mesma aparência); senão WebP.
+  // O teste decodifica um AVIF de 1 px embutido (não baixa nada).
+  var temAvif = new Promise(function (ok) {
+    var im = new Image();
+    im.onload = function () { ok(im.width === 1); }; im.onerror = function () { ok(false); };
+    im.src = 'data:image/avif;base64,AAAAHGZ0eXBhdmlmAAAAAG1pZjFhdmlmbWlhZgAAANZtZXRhAAAAAAAAACFoZGxyAAAAAAAAAABwaWN0AAAAAAAAAAAAAAAAAAAAAA5waXRtAAAAAAABAAAAImlsb2MAAAAAREAAAQABAAAAAAD6AAEAAAAAAAAAHQAAACNpaW5mAAAAAAABAAAAFWluZmUCAAAAAAEAAGF2MDEAAAAAVmlwcnAAAAA4aXBjbwAAAAxhdjFDgSACAAAAABRpc3BlAAAAAAAAAAEAAAABAAAAEHBpeGkAAAAAAwgICAAAABZpcG1hAAAAAAAAAAEAAQOBAgMAAAAlbWRhdBIACgc4AAYQENBpMhAYAAAAQACwE1ZkMYAETh8g';
+  });
   var folhas = {};
   function carregaGiro(el) {
     var gi = el.querySelector('.cc-giro'); if (!gi || gi._pedido) return;
     gi._pedido = true;
-    var url = gi.dataset.src;
+    temAvif.then(function (avif) { baixaGiro(el, gi, avif && gi.dataset.avif ? gi.dataset.avif : gi.dataset.src); });
+  }
+  function baixaGiro(el, gi, url) {
     folhas[url] = folhas[url] || new Promise(function (ok, erro) { var im = new Image(); im.onload = ok; im.onerror = erro; im.src = url; });
     folhas[url].then(function () {
       gi.style.backgroundImage = 'url("' + url + '")';
       el._q = null; desenha(el);
       gi.parentNode.classList.add('is-giro');
-    }).catch(function () {});
+    }).catch(function () { if (url !== gi.dataset.src) baixaGiro(el, gi, gi.dataset.src); });   // AVIF falhou: WebP
   }
   var vigia = 'IntersectionObserver' in window ? new IntersectionObserver(function (es) {
     es.forEach(function (e) { if (e.isIntersecting) { carregaGiro(e.target); vigia.unobserve(e.target); } });
