@@ -86,7 +86,7 @@ class PasswordsController < ApplicationController
   private
 
   def build_reset_url(raw_token)
-    host     = ENV.fetch("APP_HOST", "loov-api.onrender.com")
+    host     = ENV.fetch("APP_HOST", "loov.app.br")
     protocol = ENV.fetch("APP_PROTOCOL", "https")
     "#{protocol}://#{host}/password/edit?reset_password_token=#{raw_token}"
   end

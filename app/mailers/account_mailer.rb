@@ -14,7 +14,7 @@ class AccountMailer < ApplicationMailer
     @kind   = action.to_sym
     @card   = card_display.presence || "Cartão"
     @when   = Time.current.in_time_zone("America/Sao_Paulo").strftime("%d/%m/%Y às %H:%M")
-    @url    = "#{ENV.fetch('APP_PROTOCOL', 'https')}://#{ENV.fetch('APP_HOST', 'loov-api.onrender.com')}/client/profile/edit?tab=pagamento"
+    @url    = "#{ENV.fetch('APP_PROTOCOL', 'https')}://#{ENV.fetch('APP_HOST', 'loov.app.br')}/client/profile/edit?tab=pagamento"
     mail(to: user.email, subject: @action[:subject])
   end
 end

@@ -62,7 +62,7 @@ const RAIZ = path.resolve(__dirname, '../..');
         <span class="num">CARTAS · SÉRIE ${c.serie}</span></div>
       <h1>Nova carta<br><em>na garagem.</em></h1>
       <div class="mesa"></div>
-      <div class="pe"><b>Cartas Loov · ${c.total} cartas pra colecionar</b><span>loov.app</span></div>`;
+      <div class="pe"><b>Cartas Loov · ${c.total} cartas pra colecionar</b><span>loov.app.br</span></div>`;
       document.body.appendChild(st);
       const cc = src.cloneNode(true); cc.querySelectorAll('.cc-selo,.cc-qtd').forEach(e => e.remove());
       st.querySelector('.mesa').appendChild(cc);
