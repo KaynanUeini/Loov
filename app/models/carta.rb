@@ -166,10 +166,10 @@ class Carta
     # hatch elétrico: teto e capô pretos nas duas cores
     "delf-cinza" => { modelo: "delf", nome: "Delf", tipo: "Hatch", descricao: "elétrico · 2026",
                       cor: "cinza", cor_nome: "Cinza chumbo", serie: "01", numero: "027",
-                      aro: 17, portas: 4, pintura: "#3a3d40", modelo_3d: "delf" },
+                      aro: 17, portas: 5, pintura: "#3a3d40", modelo_3d: "delf" },
     "delf-creme" => { modelo: "delf", nome: "Delf", tipo: "Hatch", descricao: "elétrico · 2026",
                       cor: "creme", cor_nome: "Creme", serie: "01", numero: "028",
-                      aro: 17, portas: 4, pintura: "#d7c8aa", modelo_3d: "delf" }
+                      aro: 17, portas: 5, pintura: "#d7c8aa", modelo_3d: "delf" }
   }.freeze
 
   def self.raridade(c) = MODELOS.dig(c[:modelo], :raridade) || "comum"
