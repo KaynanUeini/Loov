@@ -8,7 +8,7 @@
 #  - pneus sem a textura com marca e medidas (borracha lisa);
 #  - sem placa (a placa real e o suporte saem);
 #  - desenho nosso pra não ficar igual ao carro real: teto e capas dos retrovisores em preto
-#    brilhante (bicolor), rodas grafite, lanternas fumê e friso preto no centro da grade;
+#    brilhante (bicolor), rodas grafite e lanternas fumê;
 #  - materiais das Cartas (pintura trocável, vidro fumê, lentes, rodas) e nomes neutros.
 # O modelo vem de SketchUp: um material só pra quase tudo e a cor de cada peça na cor do
 # vértice; o papel de cada face sai dessa cor (e da posição, pra lentes e rodas).
@@ -138,36 +138,38 @@ for _, cs in grupos:
     Q = np.array([c[:] for c in cs]); lo, hi = Q.min(0) - 0.03, Q.max(0) + 0.03
     REGIOES.append((lo[0], hi[0], lo[1], hi[1], lo[2], hi[2], 0.2, 0))
 print('gravatas', len(grupos))
-# moldura da gravata da grade: faz parte das barras (não é ilha solta). Apaga o trecho das
-# barras na largura do emblema e preenche com uma cópia do trecho vizinho (à esquerda),
-# deslocada pro centro: a barra fica inteira, sem sinal do emblema
+# moldura da gravata da grade: faz parte das barras (não é ilha solta). Corta as barras
+# em x = ±W (um pouco além do emblema), apaga o miolo e liga as duas pontas com faces retas
+# (a grade é simétrica: cada aresta da ponta esquerda encontra o espelho dela na direita).
+# As barras atravessam o centro inteiras, sem sinal do emblema.
 for _, cs in grupos:
     Q = np.array([c[:] for c in cs]); lo, hi = Q.min(0), Q.max(0)
     if lo[1] > -2.0: continue                              # só a da frente
-    W = hi[0] + 0.012
-    dentro = lambda c, x0, x1: (x0 < c.x < x1 and lo[2] - 0.012 < c.z < hi[2] + 0.03 and lo[1] - 0.01 < c.y < hi[1] + 0.05)
+    W = 0.16
+    faixa = lambda c: lo[2] - 0.015 < c.z < hi[2] + 0.045 and lo[1] - 0.015 < c.y < hi[1] + 0.09
     for o in malhas:
         mats = o.data.materials
         ok_ = lambda f: mats[f.material_index] not in (M['pintura'], M['vidro'], M['lente'])
-        idx = [f.index for f in o.data.polygons if ok_(f) and dentro(f.center, -W, W)]
-        if not idx: continue
-        bm = bmesh.new(); bm.from_mesh(o.data); bm.faces.ensure_lookup_table()
-        viz = [f for f in bm.faces if ok_(f) and dentro(f.calc_center_median(), -3 * W, -W)]
-        bmesh.ops.delete(bm, geom=[bm.faces[i] for i in idx], context='FACES')
-        if viz:
-            # a barra é curva: mede a altura/profundidade nas duas pontas do trecho copiado e
-            # corrige a cópia aos poucos, pra encostar certinho dos dois lados (barra simétrica)
-            def perfil(x):
-                q = [f.calc_center_median()[1:] for f in viz if abs(f.calc_center_median().x - x) < W / 3]
-                return np.median(q, axis=0) if q else None
-            a, b = perfil(-W), perfil(-3 * W)
-            d = (a - b) if a is not None and b is not None else np.zeros(2)
-            novo = bmesh.ops.duplicate(bm, geom=viz)['geom']
-            for v in [g for g in novo if isinstance(g, bmesh.types.BMVert)]:
-                v.co.x += 2 * W
-                t = (W - v.co.x) / (2 * W)                 # 1 na ponta esquerda, 0 na direita
-                v.co.y += d[0] * t; v.co.z += d[1] * t
-        bm.to_mesh(o.data); bm.free(); print('moldura', o.name, len(idx), 'preenchida', len(viz))
+        if not any(ok_(f) and abs(f.center.x) < W and faixa(f.center) for f in o.data.polygons): continue
+        bm = bmesh.new(); bm.from_mesh(o.data)
+        alvo = [f for f in bm.faces if ok_(f) and faixa(f.calc_center_median())]
+        for sx in (-1, 1):
+            g = list({v for f in alvo for v in f.verts}) + list({e for f in alvo for e in f.edges}) + alvo
+            bmesh.ops.bisect_plane(bm, geom=g, plane_co=(sx * W, 0, 0), plane_no=(1, 0, 0))
+            alvo = [f for f in bm.faces if ok_(f) and faixa(f.calc_center_median())]
+        miolo = [f for f in alvo if abs(f.calc_center_median().x) < W]
+        bmesh.ops.delete(bm, geom=miolo, context='FACES')
+        ponta = [e for e in bm.edges if e.is_boundary and all(abs(v.co.x + W) < 1e-4 for v in e.verts)]
+        novas = []
+        for e in ponta:
+            a, b = e.verts
+            a2 = bm.verts.new((W, a.co.y, a.co.z)); b2 = bm.verts.new((W, b.co.y, b.co.z))
+            try: novas.append(bm.faces.new((a, b, b2, a2)))
+            except ValueError: pass
+        bmesh.ops.remove_doubles(bm, verts=[v for v in bm.verts if abs(v.co.x - W) < 1e-4], dist=0.0003)
+        bm.normal_update()
+        print('grade', o.name, 'miolo', len(miolo), 'emenda', len(novas), 'vertices no corte', sum(abs(v.co.x + W) < 1e-4 for v in bm.verts), 'bordas', sum(e.is_boundary for e in bm.edges))
+        bm.to_mesh(o.data); bm.free()
 
 # suporte e moldura da placa: ilhas pequenas no retângulo onde ela ficava (frente e trás)
 for lado in (-1, 1):
@@ -216,20 +218,33 @@ for o in malhas:
     bm.to_mesh(o.data); bm.free(); emendas += 1
 print('barras emendadas', emendas)
 
-# friso nosso no centro da grade (preto brilhante, horizontal, cantos arredondados): cobre o lugar
-# do emblema por inteiro, sem deixar marca da moldura
+# ── centro da grade: estende o perfil das barras (medido logo ao lado do corte) por cima
+# do vão que ficou atrás do emblema; cada faixa leva o material que o raio encontrou ───────
+for o in malhas: o.data.update()
+bpy.context.view_layer.update()
+dg = bpy.context.evaluated_depsgraph_get()
 for _, cs in grupos:
     Q = np.array([c[:] for c in cs]); lo, hi = Q.min(0), Q.max(0)
     if lo[1] > -2.0: continue
-    me = bpy.data.meshes.new('friso'); bm = bmesh.new()
-    bmesh.ops.create_cube(bm, size=1.0)
-    bmesh.ops.scale(bm, vec=(2 * hi[0] + 0.10, 0.012, hi[2] - lo[2] + 0.03), verts=bm.verts)
-    bmesh.ops.bevel(bm, geom=bm.edges[:], offset=0.006, segments=3, affect='EDGES')
-    bmesh.ops.translate(bm, vec=(0, lo[1] - 0.004, (lo[2] + hi[2]) / 2), verts=bm.verts)
-    bm.to_mesh(me); bm.free(); me.materials.append(M['plastico_brilho'])
-    for f in me.polygons: f.use_smooth = True
-    friso = bpy.data.objects.new('friso', me); sc.collection.objects.link(friso); malhas.append(friso)
-
+    W = 0.16; XM = -W - 0.012                               # onde mede o perfil (fora do corte)
+    perfil = []
+    for z in np.arange(hi[2] - 0.03, hi[2] + 0.06, 0.003):      # do meio da barra cinza pra cima
+        ok, p, n, i, ob, _ = sc.ray_cast(dg, Vector((XM, -4, z)), Vector((0, 1, 0)))
+        if ok and p.y < hi[1] + 0.06: perfil.append((p.y - 0.0015, z, ob.data.materials[ob.data.polygons[i].material_index]))
+    me = bpy.data.meshes.new('grade_centro'); bm = bmesh.new()
+    usados = []
+    for (y0, z0, m0), (y1, z1, m1) in zip(perfil, perfil[1:]):
+        if abs(y1 - y0) > 0.03: continue                   # pulo de uma barra pra outra
+        if m0 not in usados: usados.append(m0)
+        vs = [bm.verts.new((x, y, z)) for x, y, z in ((XM, y0, z0), (-XM, y0, z0), (-XM, y1, z1), (XM, y1, z1))]
+        f = bm.faces.new(vs); f.material_index = usados.index(m0); f.smooth = True
+    bm.normal_update()
+    for f in bm.faces:                                     # normal pra frente (-y)
+        if f.normal.y > 0: f.normal_flip()
+    bm.to_mesh(me); bm.free()
+    for m in usados: me.materials.append(m)
+    ob = bpy.data.objects.new('grade_centro', me); sc.collection.objects.link(ob); malhas.append(ob)
+    print('centro da grade', len(perfil), 'pontos', [m.name for m in usados])
 
 # ── nome VELA em relevo, no lugar e no tamanho do letreiro original (tampa, lado direito) ─
 # letreiro original: centro x 0,419 m, z 0,778 m; 12,2 cm de largura e 2,9 cm de altura
