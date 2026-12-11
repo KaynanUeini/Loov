@@ -7,8 +7,8 @@
 #    lugar e no tamanho do letreiro original do modelo;
 #  - pneus sem a textura com marca e medidas (borracha lisa);
 #  - sem placa (a placa real e o suporte saem);
-#  - desenho nosso pra não ficar igual ao carro real: carroceria toda na cor (teto e
-#    laterais, sem o pisca lateral), rodas grafite e lanternas fumê;
+#  - desenho nosso pra não ficar igual ao carro real: rodas grafite e lanternas fumê
+#    (carroceria toda na cor, teto incluído);
 #  - materiais das Cartas (pintura trocável, vidro fumê, lentes, rodas) e nomes neutros.
 # O modelo vem de SketchUp: um material só pra quase tudo e a cor de cada peça na cor do
 # vértice; o papel de cada face sai dessa cor (e da posição, pra lentes e rodas).
@@ -111,20 +111,6 @@ for o in malhas:
     if o.data.attributes.get('Color'): o.data.attributes.remove(o.data.attributes['Color'])
 print('faces douradas apagadas', apagar)
 
-# ── carroceria toda na cor do carro: o pisca lateral do para-lama (vidro escuro, um
-# ponto preto na lateral) vira pintura ────────────────────────────────────────────────
-mudadas = 0
-for o in malhas:
-    mats = list(o.data.materials)
-    if M['vidro'] not in mats: continue
-    iv = mats.index(M['vidro'])
-    if M['pintura'] not in mats: o.data.materials.append(M['pintura'])
-    ip = list(o.data.materials).index(M['pintura'])
-    for f in o.data.polygons:
-        c = f.center
-        if f.material_index == iv and abs(c.x) > 0.84 and -1.02 < c.y < -0.82 and 0.70 < c.z < 0.82:
-            f.material_index = ip; mudadas += 1
-print('faces do pisca lateral pintadas', mudadas)
 
 # ── letreiros da tampa e contorno das gravatas: ilhas pequenas nessas regiões ─────────
 REGIOES = [(-0.75, 0.75, 1.95, 2.4, 0.55, 1.15, 0.2, 0)]   # x0 x1 y0 y1 z0 z1, tamanho máximo e mínimo (altura) da ilha
