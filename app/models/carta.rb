@@ -63,7 +63,7 @@ class Carta
     # hatch compacto: modelo de base de UZBEK 3D (Sketchfab, CC BY 4.0), sem placa, sem
     # emblemas (grade completada no centro) e sem letreiros; nome VELA na tampa, teto e
     # retrovisores pretos, rodas grafite e lanternas fumê (blender/cartas/vela.py)
-    "vela" => { raridade: "comum", proporcao: 2.684,
+    "vela" => { raridade: "comum", proporcao: 2.551,
                 credito: { autor: "UZBEK 3D", link: "https://sketchfab.com/3d-models/chevrolet-onix-2024-bcc8987606db4088b039e55fe70fa379" } }
   }.freeze
 
