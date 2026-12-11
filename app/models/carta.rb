@@ -31,7 +31,7 @@ class Carta
 
   # Por modelo: a raridade é do carro (não da cor) e a proporção
   # (largura/altura) de cada quadro do giro. som: tem motor.mp3. credito: autor do
-  # modelo 3D de base quando a licença pede atribuição (aparece no detalhe da carta).
+  # modelo 3D de base quando a licença pede atribuição (só registro, não aparece na carta).
   MODELOS = {
     "pollux" => { raridade: "comum", proporcao: 2.616 },
     "vesper" => { raridade: "rara",  proporcao: 3.01 },
@@ -178,8 +178,7 @@ class Carta
             showroom_3d: "/cartas/#{c[:modelo]}/showroom3d/carro.glb",
             showroom_sombra: "/cartas/#{c[:modelo]}/showroom3d/sombra.png",
             story: "/cartas/#{c[:modelo]}/story/#{c[:cor]}.mp4",
-            som: MODELOS.dig(c[:modelo], :som) ? "/cartas/#{c[:modelo]}/motor.mp3" : nil,
-            credito: MODELOS.dig(c[:modelo], :credito))
+            som: MODELOS.dig(c[:modelo], :som) ? "/cartas/#{c[:modelo]}/motor.mp3" : nil)
   end
 
   # Quantas cartas da série tem essa raridade (o "existem" da carta)
