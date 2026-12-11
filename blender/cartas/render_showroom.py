@@ -17,7 +17,7 @@ sc.render.resolution_x, sc.render.resolution_y = W, H
 # mesmas pinturas das cartas (render_pop_gen.py)
 CORES = {'cinza': (0.10, 0.105, 0.11), 'amarelo': (0.80, 0.50, 0.0), 'prata': (0.50, 0.51, 0.53),
          'vermelho': (0.38, 0.012, 0.018), 'azul': (0.010, 0.06, 0.30), 'branco': (0.80, 0.80, 0.78),
-         'preto': (0.012, 0.012, 0.014)}
+         'preto': (0.012, 0.012, 0.014), 'laranja': (0.62, 0.11, 0.008)}
 
 # peças do carro = tudo que não é estúdio (cove, ring light, softbox, luzes, câmeras) e não tem pai
 estudio = lambda o: o.name.startswith(('infinity_cove', 'ring_light', 'softbox')) or o.type in ('LIGHT', 'CAMERA')

@@ -50,7 +50,11 @@ class Carta
     # tela e letreiros originais, faróis divididos, mais alta e com pneus maiores
     # (blender/cartas/capella.py)
     "capella" => { raridade: "lendaria", proporcao: 2.296,
-                   credito: { autor: "TAIGA-ZOE", link: "https://sketchfab.com/TAIGA-ZOE" } }
+                   credito: { autor: "TAIGA-ZOE", link: "https://sketchfab.com/TAIGA-ZOE" } },
+    # muscle car de 1970: modelo de base de Artem P (Sketchfab, CC BY 4.0), sem emblemas e
+    # letreiros, placa nossa e faixas pretas no capô (blender/cartas/muster.py)
+    "muster" => { raridade: "lendaria", proporcao: 3.0,
+                  credito: { autor: "Artem P", link: "https://sketchfab.com/3d-models/dodge-challenger-1970-915d29c2e6af4ef8a48a93337835f3c8" } }
   }.freeze
 
   # Raridade: chance (%) de cada carta aberta ser dessa raridade, rótulo e o
@@ -146,7 +150,14 @@ class Carta
     # picape: uma cor só — aço escovado (sem pintura)
     "capella-prata" => { modelo: "capella", nome: "Capella", tipo: "Picape", descricao: "elétrica · 2024",
                            cor: "prata", cor_nome: "Aço escovado", serie: "01", numero: "024",
-                           aro: 20, portas: 4, pintura: "#a7abaf", modelo_3d: "capella" }
+                           aro: 20, portas: 4, pintura: "#a7abaf", modelo_3d: "capella" },
+    # muscle car: laranja e preto, os dois com teto de vinil e faixas pretas no capô
+    "muster-laranja" => { modelo: "muster", nome: "Muster", tipo: "Muscle", descricao: "cupê · 1970",
+                           cor: "laranja", cor_nome: "Laranja", serie: "01", numero: "025",
+                           aro: 15, portas: 2, pintura: "#d4561c", modelo_3d: "muster" },
+    "muster-preto" => { modelo: "muster", nome: "Muster", tipo: "Muscle", descricao: "cupê · 1970",
+                           cor: "preto", cor_nome: "Preto", serie: "01", numero: "026",
+                           aro: 15, portas: 2, pintura: "#141517", modelo_3d: "muster" }
   }.freeze
 
   def self.raridade(c) = MODELOS.dig(c[:modelo], :raridade) || "comum"

@@ -18,7 +18,7 @@
   var CORES = {
     cinza: [0.10, 0.105, 0.11], amarelo: [0.80, 0.50, 0.0], prata: [0.50, 0.51, 0.53],
     vermelho: [0.38, 0.012, 0.018], azul: [0.010, 0.06, 0.30], branco: [0.80, 0.80, 0.78],
-    preto: [0.012, 0.012, 0.014]
+    preto: [0.012, 0.012, 0.014], laranja: [0.62, 0.11, 0.008]
   };
   var HFOV = 2 * Math.atan(18 / 70);        // lente de 70 mm (a mesma dos renders), na horizontal
   var AZ = Math.atan2(-7.2, 9);             // câmera no 3/4 dianteiro esquerdo, como nos renders
