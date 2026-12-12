@@ -1,14 +1,11 @@
-# Ao subir o servidor (não em rake/console):
+# Ao subir o servidor (não em rake/console), calcula AGORA a impressão (md5)
+# de todos os arquivos das Cartas (~120 MB) e lê o manifesto do R2, antes de
+# atender a primeira visita. Sem isso a primeira visita às Cartas calculava
+# tudo e passava dos 30 s do rack-timeout (503).
 #
-# 1. Calcula AGORA, no processo principal, a impressão (md5) de todos os
-#    arquivos das Cartas (~100 MB) e lê o manifesto do R2. O puma (preload)
-#    copia este processo pros workers depois, e eles já nascem com tudo pronto.
-#    Antes cada worker calculava sozinho na primeira visita às Cartas, os dois
-#    ao mesmo tempo e junto com o envio pro R2: no Render free passava dos 30 s
-#    do rack-timeout e a página dava 503.
-#
-# 2. Envia pro R2 as imagens e os carros 3D que ainda não estão lá
-#    (CartasCdn), numa thread em segundo plano.
+# O envio pro R2 NÃO roda aqui: vai no build do Render (rails cartas:sincroniza,
+# ver CartasCdn.sincroniza!). Rodando dentro do servidor ele derrubou o site
+# em 11/12/2026.
 Rails.application.config.after_initialize do
   next unless defined?(Rails::Server)
 
@@ -18,11 +15,5 @@ Rails.application.config.after_initialize do
     Rails.logger.info(format("[Cartas] impressões calculadas em %.1f s", Process.clock_gettime(Process::CLOCK_MONOTONIC) - inicio))
   rescue StandardError => e
     Rails.logger.error("[Cartas] não calculou as impressões na subida: #{e.class} #{e.message}")
-  end
-
-  if CartasCdn.ativo?
-    Thread.new do
-      Rails.application.executor.wrap { CartasCdn.sincroniza! }
-    end
   end
 end
