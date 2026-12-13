@@ -13,7 +13,7 @@
 # cada face sai do material e da posição.
 # Eixos das Cartas: frente em -y, x pra direita, z pra cima, pneus no chão (z = 0).
 # Uso: blender -b -P lyra.py -- <modelo.usdz> <pasta de saída>  → <saída>/carro_loov.blend
-import sys, os
+import sys, os, math
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(AQUI, '..', 'polo2019'))
 import bpy, bmesh
@@ -115,6 +115,8 @@ print('faces apagadas (emblemas, letreiro, placas)', apagadas)
 # é preenchido com o desenho vizinho espelhado nas bordas do buraco (a grade é
 # simétrica: as duas metades se encontram no meio sem emenda). A curva do para-choque
 # (recuo y em função de x) é corrigida na cópia ───────────────────────────────────────
+mexidos = set()   # peças da grade com faces copiadas: as normais do modelo deixam de valer
+
 def grade_espelhada(z0, z1, W):
     na_faixa = lambda c: z0 < c.z < z1 and c.y < -1.70
     pts = []
@@ -155,7 +157,7 @@ def grade_espelhada(z0, z1, W):
             fs = [g for g in d['geom'] if isinstance(g, bmesh.types.BMFace)]
             bmesh.ops.reverse_faces(bm, faces=fs); novas += len(fs)
         bmesh.ops.remove_doubles(bm, verts=[v for v in bm.verts if abs(abs(v.co.x) - W) < 1e-4], dist=1e-4)
-        bm.to_mesh(o.data); bm.free()
+        bm.to_mesh(o.data); bm.free(); mexidos.add(o.name)
     print('grade completada: faixa z %.2f-%.2f, %d faces novas' % (z0, z1, novas))
 
 grade_espelhada(0.56, 0.75, 0.13)      # emblema
@@ -163,7 +165,7 @@ grade_espelhada(0.24, 0.56, 0.165)     # placa
 
 # ── relevos que sobram (oval do emblema na tampa e suporte da placa traseira): os
 # vértices de dentro vão pra superfície em volta (ajuste quadrático y(x, z) num anel) ──
-def aplainar(mat, dentro, anel, nome):
+def aplainar(mat, dentro, anel, nome, normais=False):
     vs_dentro, A = [], []
     for o in malhas:
         mats = list(o.data.materials)
@@ -178,6 +180,7 @@ def aplainar(mat, dentro, anel, nome):
     X = np.c_[np.ones(len(A)), A[:, 0], A[:, 1], A[:, 0] ** 2, A[:, 1] ** 2, A[:, 0] * A[:, 1]]
     k, *_ = np.linalg.lstsq(X, A[:, 2], rcond=None)
     for o, i in vs_dentro:
+        if normais: mexidos.add(o.name)
         c = o.data.vertices[i].co
         c.y = k @ np.array([1, c.x, c.z, c.x ** 2, c.z ** 2, c.x * c.z])
     print(nome, 'aplainado:', len(vs_dentro), 'vértices, anel', len(A))
@@ -187,7 +190,17 @@ aplainar(M['pintura'], lambda c: abs(c.x) < 0.14 and 0.755 < c.z < 0.935 and c.y
          'relevo do emblema traseiro')
 aplainar(M['interno'], lambda c: abs(c.x) < 0.165 and 0.35 < c.z < 0.59 and c.y > 1.88,
          lambda c: abs(c.x) < 0.30 and 0.33 < c.z < 0.62 and c.y > 1.88 and not (abs(c.x) < 0.18 and 0.34 < c.z < 0.60),
-         'suporte da placa traseira')
+         'suporte da placa traseira', normais=True)   # painel preto: normais recalculadas
+
+# normais recalculadas nas peças da grade (as do modelo, copiadas e espelhadas, davam
+# reflexos tortos): liso, com quinas vivas acima de 35°. Na lataria não: ela é de poucos
+# polígonos e depende das normais do modelo pra ficar lisa
+for nome_o in mexidos:
+    o = bpy.data.objects[nome_o]
+    with bpy.context.temp_override(object=o, active_object=o, selected_objects=[o], selected_editable_objects=[o]):
+        bpy.ops.mesh.customdata_custom_splitnormals_clear()
+    o.data.shade_smooth(); o.data.set_sharp_from_angle(angle=math.radians(35))
+print('normais recalculadas em', len(mexidos), 'peças')
 
 # ── nome LYRA em relevo, no lugar e no tamanho do letreiro original ─────────────────────
 L = np.array([c[:] for c in letreiro])

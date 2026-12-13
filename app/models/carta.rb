@@ -64,7 +64,12 @@ class Carta
     # emblemas (grade completada no centro) e sem letreiros; nome VELA na tampa, teto e
     # retrovisores pretos, rodas grafite e lanternas fumê (blender/cartas/vela.py)
     "vela" => { raridade: "comum", proporcao: 2.551,
-                credito: { autor: "UZBEK 3D", link: "https://sketchfab.com/3d-models/chevrolet-onix-2024-bcc8987606db4088b039e55fe70fa379" } }
+                credito: { autor: "UZBEK 3D", link: "https://sketchfab.com/3d-models/chevrolet-onix-2024-bcc8987606db4088b039e55fe70fa379" } },
+    # hatch compacto: modelo de base de GARAGISTA (Sketchfab, CC BY 4.0), sem placas e sem
+    # emblemas (grade completada no lugar do emblema e da placa, relevo da tampa
+    # aplainado); nome LYRA na tampa, rodas grafite e lanternas fumê (blender/cartas/lyra.py)
+    "lyra" => { raridade: "comum", proporcao: 2.6,
+                credito: { autor: "GARAGISTA", link: "https://sketchfab.com/3d-models/hb20-2024-8e382035abaf41f289f002411151a725" } }
   }.freeze
 
   # Raridade: chance (%) de cada carta aberta ser dessa raridade, rótulo e o
@@ -181,7 +186,14 @@ class Carta
                        aro: 16, portas: 5, pintura: "#e9e8e2", modelo_3d: "vela" },
     "vela-laranja" => { modelo: "vela", nome: "Vela", tipo: "Hatch", descricao: "compacto · 2024",
                         cor: "laranja", cor_nome: "Laranja", serie: "01", numero: "030",
-                        aro: 16, portas: 5, pintura: "#d4561c", modelo_3d: "vela" }
+                        aro: 16, portas: 5, pintura: "#d4561c", modelo_3d: "vela" },
+    # hatch compacto: branco e azul safira
+    "lyra-branco" => { modelo: "lyra", nome: "Lyra", tipo: "Hatch", descricao: "compacto · 2024",
+                       cor: "branco", cor_nome: "Branco", serie: "01", numero: "031",
+                       aro: 16, portas: 5, pintura: "#e9e8e2", modelo_3d: "lyra" },
+    "lyra-safira" => { modelo: "lyra", nome: "Lyra", tipo: "Hatch", descricao: "compacto · 2024",
+                       cor: "safira", cor_nome: "Azul safira", serie: "01", numero: "032",
+                       aro: 16, portas: 5, pintura: "#1b3f8f", modelo_3d: "lyra" }
   }.freeze
 
   def self.raridade(c) = MODELOS.dig(c[:modelo], :raridade) || "comum"
