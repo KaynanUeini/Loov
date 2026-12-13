@@ -69,7 +69,12 @@ class Carta
     # emblemas (grade completada no lugar do emblema e da placa, relevo da tampa
     # aplainado); nome LYRA na tampa, rodas grafite e lanternas fumê (blender/cartas/lyra.py)
     "lyra" => { raridade: "comum", proporcao: 2.47,
-                credito: { autor: "GARAGISTA", link: "https://sketchfab.com/3d-models/hb20-2024-8e382035abaf41f289f002411151a725" } }
+                credito: { autor: "GARAGISTA", link: "https://sketchfab.com/3d-models/hb20-2024-8e382035abaf41f289f002411151a725" } },
+    # stock car: modelo de base de drcrazzie (Sketchfab, CC BY 4.0), pintura repintada sem
+    # nenhuma marca real nem o número original: nº 77 e patrocinadores inventados
+    # (blender/cartas/draco_adesivos.py + draco.py)
+    "draco" => { raridade: "lendaria", proporcao: 3.0,
+                 credito: { autor: "drcrazzie", link: "https://sketchfab.com/3d-models/nascar-chevrolet-monte-carlo-ss-79786f99f7a24611a0752290eb007557" } }
   }.freeze
 
   # Raridade: chance (%) de cada carta aberta ser dessa raridade, rótulo e o
@@ -193,7 +198,11 @@ class Carta
                        aro: 16, portas: 5, pintura: "#e9e8e2", modelo_3d: "lyra" },
     "lyra-safira" => { modelo: "lyra", nome: "Lyra", tipo: "Hatch", descricao: "compacto · 2024",
                        cor: "safira", cor_nome: "Azul safira", serie: "01", numero: "032",
-                       aro: 16, portas: 5, pintura: "#1b3f8f", modelo_3d: "lyra" }
+                       aro: 16, portas: 5, pintura: "#1b3f8f", modelo_3d: "lyra" },
+    # stock car: uma cor só — vermelho, nº 77 e patrocinadores inventados
+    "draco-vermelho" => { modelo: "draco", nome: "Draco", tipo: "Stock car", descricao: "corrida · 2005",
+                           cor: "vermelho", cor_nome: "Vermelho", serie: "01", numero: "033",
+                           aro: 15, portas: 2, pintura: "#b01c1c", modelo_3d: "draco" }
   }.freeze
 
   def self.raridade(c) = MODELOS.dig(c[:modelo], :raridade) || "comum"

@@ -79,6 +79,16 @@ for mat in list(bpy.data.materials):
         no.image.colorspace_settings.name = cs
         no.image.name = NOMES[mat.name] + '_' + ('cor' if entrada == 'Base Color' else 'especular')
     mat.name = NOMES[mat.name]
+# a carroceria usa o alfa da textura só pra recortar a tela da janela: vira recorte
+# (máscara, 1 − (alfa < 0,3)) em vez de transparência, senão no navegador a lataria
+# inteira entra na fila dos transparentes e se desenha na ordem errada
+m = bpy.data.materials['carroceria']; nt = m.node_tree; bsdf = nt.nodes['Principled BSDF']
+if bsdf.inputs['Alpha'].links:
+    origem = bsdf.inputs['Alpha'].links[0].from_socket
+    menor = nt.nodes.new('ShaderNodeMath'); menor.operation = 'LESS_THAN'; menor.inputs[1].default_value = 0.3
+    um = nt.nodes.new('ShaderNodeMath'); um.operation = 'SUBTRACT'; um.inputs[0].default_value = 1.0
+    nt.links.new(origem, menor.inputs[0]); nt.links.new(menor.outputs[0], um.inputs[1])
+    nt.links.new(um.outputs[0], bsdf.inputs['Alpha'])
 for im in list(bpy.data.images):
     if im.users == 0: bpy.data.images.remove(im)
 for im in bpy.data.images:                      # nomes neutros também nas imagens
