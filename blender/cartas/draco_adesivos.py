@@ -5,7 +5,7 @@
 #  - apaga todos, menos peças que não são adesivo (janelas, grade, partes mecânicas: MANTER);
 #  - faróis e lanternas são adesivos pintados: fica o desenho do farol, sai o número de dentro;
 #  - preenche os buracos com o vermelho em volta (convolução normalizada em várias escalas);
-#  - desenha nº 77, LOOV e patrocinadores inventados no lugar, orientados em 3D: para cada
+#  - desenha nº 77 e patrocinadores inventados (TORVEX no capô e na traseira) no lugar, orientados em 3D: para cada
 #    adesivo usamos o jacobiano UV→3D das faces debaixo dele, então "direita" e "cima" do
 #    desenho são direções reais do carro (lado, capô, teto, traseira), seja qual for o UV;
 #  - o brilho especular (canal alfa da textura de especular) também tinha o contorno dos
@@ -189,9 +189,12 @@ def pilha(itens):
         return im
     return f
 
-def loov_capo(w, h):
+OURO = (255, 196, 20, 255)
+
+def capo(w, h):
+    """Patrocinador principal (marca inventada) em amarelo com contorno e sombra pretos."""
     im = tela(w, h)
-    return texto_em(im, 'LOOV', PRETO, LIMA, contorno=int(0.018 * PPM), sombra=int(0.02 * PPM), margem=0.02)
+    return texto_em(im, 'TORVEX', PRETO, OURO, contorno=int(0.016 * PPM), sombra=int(0.02 * PPM), margem=0.02)
 
 # direções de leitura em 3D (frente do carro em -y, z pra cima)
 LADO_D = ((0, 1, 0), (0, 0, 1))     # lado x+: quem olha de fora lê da frente pra trás = +y
@@ -210,15 +213,15 @@ HORUM = marca('HORUM', BRANCO, (20, 120, 70, 255))
 QBIT = marca('QBIT', TINTA, (245, 245, 240, 255))
 VELOCE = marca('VELOCE', BRANCO, (230, 110, 20, 255), fonte=ITA)
 ORBITA = selo('ORBITA', (25, 55, 140, 255), (255, 200, 20, 255))
-CORRIDA = marca('LOOV RACING', BRANCO, fonte=NEG, contorno=0.004)
+CORRIDA = marca('TORVEX RACING', BRANCO, fonte=NEG, contorno=0.004)
 
 # (centro em px da textura 1024, largura e altura em metros, direções, desenho)
 ADESIVOS = [
     ((511, 68), 0.66, 0.56, LADO_D, numero),           # porta x+
     ((504, 599), 0.66, 0.56, LADO_E, numero),          # porta x−
     ((599, 333), 0.92, 0.78, TETO, numero),            # teto
-    ((225, 320), 1.00, 0.40, CAPO, loov_capo),         # capô
-    ((500, 744), 0.95, 0.20, TRAS, marca('LOOV', BRANCO, fonte=PRETO, contorno=0.008)),  # para-choque
+    ((225, 320), 1.05, 0.36, CAPO, capo),         # capô
+    ((500, 744), 0.95, 0.20, TRAS, marca('TORVEX', OURO, fonte=PRETO, contorno=0.008)),  # para-choque
     ((915, 338), 0.80, 0.30, TAMPA, AXION),            # tampa traseira
     ((831, 135), 1.05, 0.22, LADO_D, KESTREL),         # paralama traseiro x+
     ((823, 528), 1.05, 0.22, LADO_E, KESTREL),         # paralama traseiro x−

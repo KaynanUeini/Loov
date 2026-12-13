@@ -3,7 +3,7 @@
 # CC BY 4.0 — o crédito aparece na carta), com a pintura repintada pelo draco_adesivos.py:
 #  - o arquivo traz dois carros (vermelho e preto): fica só o vermelho;
 #  - textura da carroceria trocada (sem nenhuma marca real nem o número original: nº 77,
-#    LOOV e patrocinadores inventados) e a de baixo sem o nome do pneu;
+#    TORVEX e outros patrocinadores inventados) e a de baixo sem o nome do pneu;
 #  - materiais com nomes neutros; peças soltas, com a transformação aplicada;
 #  - eixos das Cartas: frente em -y, x pra direita, z pra cima, pneus no chão (z = 0).
 # Uso:
