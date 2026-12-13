@@ -121,13 +121,14 @@
       } else if (n === 'grade') {
         // no Blender a grade é uma textura procedural (tijolinho) que não vem no .glb
         o.material = new THREE.MeshStandardMaterial({ name: 'grade', color: new THREE.Color(0.02, 0.02, 0.022), metalness: 0.2, roughness: 0.45, side: lado });
-      } else if (n === 'vidro_escuro') {
+      } else if (n === 'vidro_escuro' || n === 'vidro_escuro_liso') {
         // vidro fumê: reflexo um pouco desfocado e sem a segunda camada (clearcoat).
         // As normais do vidro são refeitas da própria malha: nos modelos vindos do
         // SketchUp elas vinham tortas e o reflexo da luz do estúdio virava zigue-zague
-        // e manchas (o normal do .glb é quantizado, então sai antes de recalcular)
+        // e manchas (o normal do .glb é quantizado, então sai antes de recalcular).
+        // "vidro_escuro_liso": o modelo já traz normais boas (vidro curvo), ficam as dele
         o.material = new THREE.MeshPhysicalMaterial({ name: 'vidro_escuro', color: m.color.clone(), metalness: 0, roughness: 0.14, envMapIntensity: 0.75, side: lado });
-        o.geometry.deleteAttribute('normal'); o.geometry.computeVertexNormals();
+        if (n === 'vidro_escuro') { o.geometry.deleteAttribute('normal'); o.geometry.computeVertexNormals(); }
       } else if (n === 'led') {
         m.emissive = new THREE.Color(0.92, 0.96, 1.0); m.emissiveIntensity = 2.5;
       } else if (n === 'lanterna' || n === 'lanterna_interna') {
