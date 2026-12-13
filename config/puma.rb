@@ -20,6 +20,10 @@ if ENV["RAILS_ENV"] == "production"
   # visitas, a instância reiniciava e, enquanto voltava, o Render respondia
   # 429/503 (o app mostrava "Erro 429" e o Last Minute vazio). As 5 linhas
   # (threads) do processo dão conta do volume atual.
+  #
+  # Não coloque WEB_CONCURRENCY=2 no Render free (512 MB, CPU pequena): em
+  # 11/12/2026, com 2 processos e o envio das Cartas pro R2 rodando junto, o
+  # site inteiro parou de responder (pedidos de 30 ms passaram a levar minutos).
   worker_count = Integer(ENV.fetch("WEB_CONCURRENCY") { 1 })
   workers worker_count if worker_count > 1
 end
