@@ -70,11 +70,24 @@ def preenche(img, buraco, fonte, escalas=(1.5, 3, 6, 12, 24, 48)):
             feito |= ok
     return out
 
-# faróis: fica a lente escura; o resto do componente (patrocínios grudados) é apagado e o
-# número claro dentro da lente é refeito com a própria lente em volta
-lente_tot = np.zeros_like(verm); num_farol = np.zeros_like(verm)
+# faróis: fica a lente escura; o resto do componente (patrocínios grudados) é apagado.
+# A ponta de cada lente (lado da grade) ficava debaixo de adesivos e sumia junto com eles:
+# o contorno é completado (polígono à mão em pixels da textura de 1024, seguindo as duas
+# bordas da lente até fechar numa ponta arredondada logo abaixo da fileira de adesivos;
+# a lente completa é o fecho convexo disso com a lente visível). Tudo dentro dela que não
+# é lente limpa (a ponta nova, o número, restos de adesivo) vira a própria lente
+# "esticada" ao longo do eixo do farol: cada pixel copia o da lente limpa mais perto
+# andando pra trás no eixo. A borda é suavizada contra o vermelho e a ponta nova ganha o
+# contorno escuro que a lente tem.
+PONTAS = {69: ([(100, 186), (108, 175), (118, 174), (130, 177), (141, 182), (149, 188),
+                (144, 197), (120, 205)], (0.55, -0.83)),
+          233: ([(104, 448), (112, 466), (122, 467), (133, 463), (142, 457), (137, 447),
+                 (130, 438), (118, 440)], (0.6, 0.8))}
+from scipy.spatial import ConvexHull
+lente_tot = np.zeros_like(verm); falta_tot = np.zeros_like(verm); contorno = np.zeros_like(verm)
+lente_rgb = a.copy()
 for cid in FAROIS:
-    sl = caixas[cid - 1]; comp = lab == cid
+    comp = lab == cid
     esc = comp & (mx < 0.45) & (sat < 0.55)
     esc = nd.binary_fill_holes(nd.binary_closing(esc, np.ones((3, 3)), iterations=3))
     l2, k = nd.label(esc); tam = nd.sum(esc, l2, range(1, k + 1))
@@ -82,8 +95,36 @@ for cid in FAROIS:
     claro = lente & (mx > 0.55) & (sat < 0.3)
     l3, k3 = nd.label(claro); t3 = nd.sum(claro, l3, range(1, k3 + 1))
     oito = nd.binary_dilation(l3 == 1 + int(np.argmax(t3)), iterations=2) & lente
-    lente_tot |= lente; num_farol |= oito
-    apagar |= comp & ~lente
+    pol, eixo = PONTAS[cid]
+    ys, xs = np.nonzero(lente)
+    pts = np.concatenate([np.stack([xs, ys], 1), np.array(pol)]).astype(float)
+    casca = pts[ConvexHull(pts).vertices]
+    m = Image.new('L', (N, N)); ImageDraw.Draw(m).polygon([tuple(p) for p in casca], fill=1)
+    cheia = np.array(m) > 0
+    # restos de adesivo que a máscara da lente pegou (azul forte, branco) perto de onde
+    # eles encostavam
+    perto = nd.binary_dilation(comp & ~lente, iterations=4)
+    resto = cheia & ~oito & ((sat > 0.5) | (perto & ((mx > 0.75) | (sat > 0.4))))
+    limpa = lente & ~nd.binary_dilation(resto | oito, iterations=1)
+    limpa &= nd.binary_erosion(limpa, iterations=1)
+    falta = cheia & ~limpa
+    eixo = np.array(eixo) / np.hypot(*eixo)
+    # quem não acha lente limpa no eixo (rente à borda) copia a mais perto
+    _, (iy, ix) = nd.distance_transform_edt(~limpa, return_indices=True)
+    lente_rgb[falta] = a[iy[falta], ix[falta]]
+    for y, x in zip(*np.nonzero(falta)):
+        for k in np.arange(1, 160, 0.5):
+            sx, sy = int(round(x - eixo[0] * k)), int(round(y - eixo[1] * k))
+            if limpa[sy, sx]:
+                lente_rgb[y, x] = a[sy, sx]; break
+    contorno |= (cheia & ~nd.binary_erosion(cheia, iterations=2)) & ~nd.binary_dilation(lente, iterations=1)
+    falta_tot |= falta; lente_tot |= cheia
+    # em volta da lente completa tudo vira vermelho (sombra e borda de adesivo saem; a
+    # borda da lente é refeita na mistura suave do fim)
+    # (as letras vermelhas dos adesivos passam no teste do vermelho: o que está a poucos
+    # pixels do componente também sai)
+    apagar |= ((nd.binary_dilation(cheia, iterations=6) | nd.binary_dilation(comp, iterations=4))
+               & ~cheia & ~np.isin(lab, list(MANTER))) | (comp & ~cheia)
 # lanternas: o componente é só o contorno escuro do número; a lente em volta não é buraco
 # no vermelho. Na faixa do número (caixa do componente, parte de cima) o que é branco ou
 # preto sai e é refeito com o vermelho escuro da própria lente
@@ -100,14 +141,28 @@ fica = nd.binary_dilation(np.isin(lab, list(MANTER)), iterations=1) | lente_tot 
 apagar = nd.binary_dilation(apagar, iterations=3) & ~fica & (alfa > 0)
 
 rgb = a.copy()
-rgb = preenche(rgb, num_farol, lente_tot & ~num_farol)
 rgb = preenche(rgb, num_lant, lant & ~num_lant & (sat > 0.6), escalas=(2, 4, 8, 16))
-rgb = preenche(rgb, apagar, verm & ~apagar)
+rgb = preenche(rgb, apagar, verm & ~apagar & ~nd.binary_dilation(lente_tot, iterations=2))
+# faróis: o miolo refeito é suavizado de leve (a cópia ao longo do eixo deixa degraus);
+# a lente é estendida um pouco pra fora e o vermelho um pouco pra dentro, e as duas se
+# misturam na borda pela máscara desfocada (antisserrilhado)
+w = falta_tot.astype(float); den = nd.gaussian_filter(w, 0.7) + 1e-6
+suave = np.stack([nd.gaussian_filter(lente_rgb[..., c] * w, 0.7) / den for c in range(3)], -1)
+lente_rgb[falta_tot] = suave[falta_tot]
+lente_rgb[contorno] *= 0.4
+fora = nd.binary_dilation(lente_tot, iterations=3) & ~lente_tot
+lente_rgb = preenche(lente_rgb, fora, lente_tot, escalas=(1, 2, 3))
+dentro = lente_tot & ~nd.binary_erosion(lente_tot, iterations=3)
+verm_rgb = preenche(rgb, dentro, (verm | apagar) & ~nd.binary_dilation(lente_tot, iterations=2), escalas=(1.5, 3, 6))
+al = np.clip(nd.gaussian_filter(lente_tot.astype(float), 0.8), 0, 1)[..., None]
+faixa = (fora | lente_tot)[..., None]
+mist = al * lente_rgb + (1 - al) * verm_rgb
+rgb = np.where(faixa, mist, rgb)
 rgb = np.clip(rgb, 0, 1)
 
 # especular: o alfa guarda a força do reflexo; refaz nas mesmas áreas (fonte: o vermelho)
 espec = Image.open(img(3)).convert('RGBA'); ea = np.array(espec).astype(float) / 255
-tirar = apagar | num_farol | num_lant
+tirar = apagar | falta_tot | num_lant
 ea[..., 3:] = preenche(ea[..., 3:], tirar, verm & ~nd.binary_dilation(tirar, iterations=2))
 Image.fromarray((np.clip(ea, 0, 1) * 255).round().astype(np.uint8), 'RGBA').resize((NS, NS), Image.LANCZOS).save(os.path.join(SAI, 'especular.png'))
 base = Image.fromarray((rgb * 255).round().astype(np.uint8)).resize((NS, NS), Image.LANCZOS)
