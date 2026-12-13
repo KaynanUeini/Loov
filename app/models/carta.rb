@@ -73,7 +73,7 @@ class Carta
     # stock car: modelo de base de drcrazzie (Sketchfab, CC BY 4.0), pintura repintada sem
     # nenhuma marca real nem o número original: nº 77 e patrocinadores inventados
     # (blender/cartas/draco_adesivos.py + draco.py)
-    "draco" => { raridade: "lendaria", proporcao: 3.0,
+    "draco" => { raridade: "lendaria", proporcao: 3.263,
                  credito: { autor: "drcrazzie", link: "https://sketchfab.com/3d-models/nascar-chevrolet-monte-carlo-ss-79786f99f7a24611a0752290eb007557" } }
   }.freeze
 
