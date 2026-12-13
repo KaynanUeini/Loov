@@ -68,7 +68,7 @@ class Carta
     # hatch compacto: modelo de base de GARAGISTA (Sketchfab, CC BY 4.0), sem placas e sem
     # emblemas (grade completada no lugar do emblema e da placa, relevo da tampa
     # aplainado); nome LYRA na tampa, rodas grafite e lanternas fumê (blender/cartas/lyra.py)
-    "lyra" => { raridade: "comum", proporcao: 2.6,
+    "lyra" => { raridade: "comum", proporcao: 2.47,
                 credito: { autor: "GARAGISTA", link: "https://sketchfab.com/3d-models/hb20-2024-8e382035abaf41f289f002411151a725" } }
   }.freeze
 
