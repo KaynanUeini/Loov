@@ -76,7 +76,7 @@ class Carta
     "draco" => { raridade: "lendaria", proporcao: 3.263,
                  credito: { autor: "drcrazzie", link: "https://sketchfab.com/3d-models/nascar-chevrolet-monte-carlo-ss-79786f99f7a24611a0752290eb007557" } },
     # sedã clássico de 1968: modelo de base de soujagah (Sketchfab, CC BY 4.0), sem o emblema
-    # da tampa do motor e com a placa nossa (amarela, MZ·1968); a pintura vira o material das
+    # da tampa do motor e sem placas; a pintura vira o material das
     # Cartas e a saia fica branca nas três cores (blender/cartas/mizar_texturas.py + mizar.py)
     "mizar" => { raridade: "rara", proporcao: 2.6,
                  credito: { autor: "soujagah", link: "https://sketchfab.com/3d-models/beetlefusca-version-1-cb6e82e73386448fb3b4e2dd25255a5e" } }

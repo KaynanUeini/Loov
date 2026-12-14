@@ -3,7 +3,7 @@
 # (Version 1)" de soujagah (Sketchfab, licença CC BY 4.0 — o crédito fica na página de
 # créditos), com as texturas preparadas pelo mizar_texturas.py:
 #  - comprimento real (4,08 m), frente em -y, x pra direita, z pra cima, pneus no chão;
-#  - sem o emblema da tampa do motor (malha própria, sai inteira) e com a placa nossa;
+#  - sem o emblema da tampa do motor e sem placas (malhas próprias, saem inteiras);
 #  - a pintura (que no original é textura) vira o material "pintura" das Cartas: cada face
 #    cuja textura é a pintura azul (máscara do mizar_texturas.py, amostrada em pontos do
 #    triângulo) passa pra ele, e os scripts das Cartas trocam a cor como em todo carro;
@@ -51,26 +51,16 @@ fora = [f for f in bm.faces if EMBLEMA(f.calc_center_median())]
 bmesh.ops.delete(bm, geom=fora, context='FACES'); bm.to_mesh(o.data); bm.free()
 print('emblema: faces removidas', len(fora))
 
-# ── placas: as duas usam o mesmo pedaço da textura, a da frente de cabeça pra baixo e a
-# traseira girada meia volta; o UV delas é desvirado dentro do retângulo da placa ──────
-PU0, PU1 = 264 / 1024, 479 / 1024; PV0, PV1 = 1 - 393 / 1024, 1 - 327 / 1024
-PLACAS = [('Main_3_0', lambda c: abs(c.x) < 0.22 and c.y < -1.9 and 0.3 < c.z < 0.6, False),
-          ('Rear_3_0', lambda c: abs(c.x) < 0.22 and c.y > 1.65 and 0.6 < c.z < 0.8, True)]
-for nome, dentro, gira_u in PLACAS:
-    o = bpy.data.objects[nome]; me = o.data; uv = me.uv_layers.active.data; n = 0
-    for p in me.polygons:
-        if not dentro(p.center): continue
-        us = [uv[l].uv.copy() for l in p.loop_indices]
-        bu = np.floor(sum(u.x for u in us) / len(us)); bv = np.floor(sum(u.y for u in us) / len(us))
-        if not all(PU0 - 0.01 < u.x - bu < PU1 + 0.01 and PV0 - 0.01 < u.y - bv < PV1 + 0.01 for u in us):
-            continue
-        for l in p.loop_indices:
-            uv[l].uv.y = bv + (PV0 + PV1) - (uv[l].uv.y - bv)
-            if gira_u: uv[l].uv.x = bu + (PU0 + PU1) - (uv[l].uv.x - bu)
-            n += 1
-    print('placa', nome, 'cantos desvirados', n)
+# ── sem placas: as duas (frente, no para-choque, e traseira, na tampa) saem inteiras ─────
+PLACAS = [('Main_3_0', lambda c: abs(c.x) < 0.19 and -2.025 < c.y < -2.0 and 0.365 < c.z < 0.5),
+          ('Rear_3_0', lambda c: abs(c.x) < 0.19 and 1.70 < c.y < 1.76 and 0.645 < c.z < 0.765)]
+for nome, dentro in PLACAS:
+    o = bpy.data.objects[nome]; bm = bmesh.new(); bm.from_mesh(o.data)
+    fora = [f for f in bm.faces if all(dentro(v.co) for v in f.verts)]
+    bmesh.ops.delete(bm, geom=fora, context='FACES'); bm.to_mesh(o.data); bm.free()
+    print('placa', nome, 'faces removidas', len(fora))
 
-# ── texturas novas (placa nossa, sem o azul) e sem transparência ───────────────────────
+# ── texturas novas (sem o azul) e sem transparência ─────────────────────────────────────
 COR = {'material': 0, 'material_1': 3, 'material_2': 6, 'material_3': 9}
 METAL = {'material': 1, 'material_1': 4, 'material_2': 7, 'material_3': 10}
 for nome, k in COR.items():

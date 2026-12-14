@@ -3,7 +3,7 @@
 # ficam na página /creditos), com mudanças pra virar um carro nosso:
 #  - sem os emblemas e letreiros da marca e do modelo (frente, traseira, laterais, grade)
 #    e sem a escrita da tampa de combustível;
-#  - placa nossa (preta com "LOOV" em amarelo) no lugar da placa real;
+#  - sem placas (a da frente e a de trás saem com a moldura);
 #  - materiais das Cartas (pintura trocável, cromo, vidro fumê, lanternas...), com o teto
 #    de vinil preto e uma faixa preta no capô, à moda da época mas desenho nosso;
 #  - nomes neutros nas peças.
@@ -15,15 +15,12 @@ sys.path.insert(0, os.path.join(AQUI, '..', 'polo2019'))
 import bpy, bmesh
 import numpy as np
 from mathutils import Vector, Matrix
-from PIL import Image, ImageDraw, ImageFont
 import materiais, estudio
 from carro_loov import mats_extra
 
 ORIGEM, SAIDA = sys.argv[sys.argv.index('--') + 1:][:2]
 os.makedirs(SAIDA, exist_ok=True)
 COMPRIMENTO = 4.86                                    # m (medida pública do cupê de 1970)
-F = '/usr/share/fonts/truetype/'
-FONTE = next((os.path.join(r, f) for r, _, fs in os.walk(F) for f in fs if f.lower().startswith('dejavusans-bold')), None)
 
 bpy.ops.wm.open_mainfile(filepath=ORIGEM, load_ui=False)
 sc = bpy.context.scene
@@ -60,21 +57,10 @@ z0 = min(v.co.z for o in pneus for v in o.data.vertices)
 M = Matrix.Scale(esc, 4) @ Matrix.Translation((0, -cy, -z0))
 for o in malhas: o.data.transform(M)
 
-# ── placa nossa: preta com LOOV em amarelo (o padrão das placas antigas, sem estado) ────
-def placa_img(caminho):
-    W, H = 1000, 500
-    im = Image.new('RGB', (W, H), (14, 14, 16)); d = ImageDraw.Draw(im)
-    d.rounded_rectangle((18, 18, W - 18, H - 18), 26, outline=(70, 70, 72), width=6)
-    f = ImageFont.truetype(FONTE, 250) if FONTE else ImageFont.load_default()
-    d.text((W / 2, H / 2 + 20), 'LOOV', font=f, fill=(226, 172, 52), anchor='mm')
-    f2 = ImageFont.truetype(FONTE, 54) if FONTE else ImageFont.load_default()
-    d.text((W / 2, 78), '· · ·  70  · · ·', font=f2, fill=(226, 172, 52), anchor='mm')
-    im.save(caminho)
-placa = os.path.join(SAIDA, 'placa_muster.png'); placa_img(placa)
-nova = bpy.data.images.load(placa); nova.name = 'placa_muster'
-for m in bpy.data.materials:
-    for n in (m.node_tree.nodes if m.node_tree else []):
-        if n.type == 'TEX_IMAGE' and n.image and n.image.name.lower().startswith('lic'): n.image = nova
+# ── sem placa: os carros das Cartas não têm placa; a da frente e a de trás (placa e
+# moldura, uma peça só com o material "License") saem inteiras ─────────────────────────
+for o in [o for o in malhas if any(s.material and s.material.name == 'License' for s in o.material_slots)]:
+    malhas.remove(o); bpy.data.objects.remove(o, do_unlink=True)
 
 # ── materiais das Cartas ────────────────────────────────────────────────────────────────
 Mt = materiais.criar(); mats_extra(Mt, (0.75, 0.16, 0.005))
@@ -90,8 +76,6 @@ MAPA = {'Body': 'pintura', 'Chrome': 'cromo', 'BlackMetal': 'plastico', 'BlackPl
 for o in malhas:
     for s in o.material_slots:
         if s.material and s.material.name in MAPA: s.material = Mt[MAPA[s.material.name]]
-lic = bpy.data.materials.get('License')
-if lic: lic.name = 'placa_muster'
 
 # ── faixa preta no capô: duas faixas largas paralelas (desenho nosso) ──────────────────
 capo = bpy.data.objects['Hood']

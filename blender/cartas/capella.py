@@ -1,7 +1,7 @@
 # Capella: a picape de aço das Cartas (carta Lendária). Monta o carro_loov.blend a partir
 # do modelo de base "Tesla Cybertruck" de TAIGA-ZOE (Sketchfab, licença CC-BY-4.0 — o
 # crédito fica na página /creditos), com mudanças pra virar um carro nosso:
-#  - placa: sem o letreiro original (placa lisa com "LOOV");
+#  - sem placa: a peça da placa de trás sai inteira (e o letreiro some da textura);
 #  - tela do painel: a foto da tela original vira uma tela genérica nossa;
 #  - pneu: sem o letreiro do flanco;
 #  - barra de luz da frente dividida em dois faróis (vão no meio), traseira idem;
@@ -83,12 +83,10 @@ zipfile.ZipFile(USDZ).extractall(pasta)
 def abre(nome): return Image.open(os.path.join(pasta, '0', nome)).convert('RGB')
 def salva(im, nome):
     dest = os.path.join(TEX, nome); im.save(dest, quality=90); return dest
-# placa: some o letreiro (base e emissivo) e entra "LOOV"
+# placa: some o letreiro (base e emissivo); a peça da placa sai mais abaixo
 im = abre('Bodyl_baseColor.jpg'); d = ImageDraw.Draw(im)
 cinza = tuple(int(v) for v in np.median(np.array(im.crop((830, 90, 845, 130))).reshape(-1, 3), axis=0))
 d.rectangle((838, 88, 884, 128), fill=cinza)
-f = ImageFont.truetype(F + 'InterDisplay-Bold.otf', 13)
-d.text((861, 108), 'LOOV', font=f, fill=(225, 225, 220), anchor='mm')
 placa_cor = salva(im, 'carroceria_cor.jpg')
 em = abre('Bodyl_emissive.jpg'); ImageDraw.Draw(em).rectangle((820, 40, 1000, 140), fill=(0, 0, 0))
 placa_em = salva(em, 'carroceria_emissivo.jpg')
@@ -154,6 +152,17 @@ for o in malhas:
     if not teto: continue
     o.data.materials.append(aco); ia = len(o.data.materials) - 1
     for f in teto: f.material_index = ia
+
+# ── sem placa: os carros das Cartas não têm placa; a placa de trás é uma peça solta, fina
+# (≈35 × 11 cm, ≈7 mm de espessura) no centro do para-choque traseiro, e sai inteira ─────────
+def eh_placa(o):
+    p = np.array([v.co[:] for v in o.data.vertices])
+    if not len(p): return False
+    mn, mx = p.min(0), p.max(0)
+    return (mx[1] - mn[1] < 0.02 and 0.25 < mx[0] - mn[0] < 0.45 and abs(mx[0] + mn[0]) < 0.05
+            and mn[1] > 2.3 and 0.55 < mn[2] and mx[2] < 0.9)
+for o in [o for o in malhas if o.type == 'MESH' and eh_placa(o)]:
+    print('placa removida', o.name); malhas.remove(o); bpy.data.objects.remove(o, do_unlink=True)
 
 # ── seta âmbar da frente: tirada dos dois lados (no 3D do site só um lado aparecia) ──────
 for o in [o for o in malhas if o.type == 'MESH' and o.data.materials and o.data.materials[0]
