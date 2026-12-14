@@ -74,7 +74,12 @@ class Carta
     # nenhuma marca real nem o número original: nº 77 e patrocinadores inventados
     # (blender/cartas/draco_adesivos.py + draco.py)
     "draco" => { raridade: "lendaria", proporcao: 3.263,
-                 credito: { autor: "drcrazzie", link: "https://sketchfab.com/3d-models/nascar-chevrolet-monte-carlo-ss-79786f99f7a24611a0752290eb007557" } }
+                 credito: { autor: "drcrazzie", link: "https://sketchfab.com/3d-models/nascar-chevrolet-monte-carlo-ss-79786f99f7a24611a0752290eb007557" } },
+    # sedã clássico de 1968: modelo de base de soujagah (Sketchfab, CC BY 4.0), sem o emblema
+    # da tampa do motor e com a placa nossa (amarela, MZ·1968); a pintura vira o material das
+    # Cartas e a saia fica branca nas três cores (blender/cartas/mizar_texturas.py + mizar.py)
+    "mizar" => { raridade: "rara", proporcao: 2.6,
+                 credito: { autor: "soujagah", link: "https://sketchfab.com/3d-models/beetlefusca-version-1-cb6e82e73386448fb3b4e2dd25255a5e" } }
   }.freeze
 
   # Raridade: chance (%) de cada carta aberta ser dessa raridade, rótulo e o
@@ -202,7 +207,17 @@ class Carta
     # stock car: uma cor só — vermelho, nº 77 e patrocinadores inventados
     "draco-vermelho" => { modelo: "draco", nome: "Draco", tipo: "Stock car", descricao: "corrida · 2005",
                            cor: "vermelho", cor_nome: "Vermelho", serie: "01", numero: "033",
-                           aro: 15, portas: 2, pintura: "#b01c1c", modelo_3d: "draco" }
+                           aro: 15, portas: 2, pintura: "#b01c1c", modelo_3d: "draco" },
+    # sedã clássico: celeste, vermelho e verde, os três com a saia branca
+    "mizar-celeste" => { modelo: "mizar", nome: "Mizar", tipo: "Sedã", descricao: "clássico · 1968",
+                         cor: "celeste", cor_nome: "Azul celeste", serie: "01", numero: "034",
+                         aro: 15, portas: 2, pintura: "#3a8c9e", modelo_3d: "mizar" },
+    "mizar-vermelho" => { modelo: "mizar", nome: "Mizar", tipo: "Sedã", descricao: "clássico · 1968",
+                          cor: "vermelho", cor_nome: "Vermelho", serie: "01", numero: "035",
+                          aro: 15, portas: 2, pintura: "#a3151b", modelo_3d: "mizar" },
+    "mizar-verde" => { modelo: "mizar", nome: "Mizar", tipo: "Sedã", descricao: "clássico · 1968",
+                       cor: "verde", cor_nome: "Verde", serie: "01", numero: "036",
+                       aro: 15, portas: 2, pintura: "#2f5d3a", modelo_3d: "mizar" }
   }.freeze
 
   def self.raridade(c) = MODELOS.dig(c[:modelo], :raridade) || "comum"
