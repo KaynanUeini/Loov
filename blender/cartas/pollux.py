@@ -5,6 +5,9 @@
 #    embaixo, fechando o vão entre os faróis (antes era uma tela plana com sobras do miolo atrás);
 #  - sem as sobras do miolo da grade original (peças internas que apareciam pelo vão);
 #  - lanternas com lente vermelha translúcida (o desenho interno, que existia, fica à mostra);
+#  - coluna B (entre as portas) num preto brilhante só, com a divisa reta: antes era um mosaico
+#    de triângulos de vidro e de plástico cinza (a malha é cortada em planos antes de pintar);
+#  - retrovisores novos: concha arredondada com a face de trás plana (espelho) e pé preto;
 #  - sem placas (os carros das Cartas não têm placa).
 # Eixos das Cartas: frente em -y, x pra direita, z pra cima, pneus no chão (z = 0).
 # Uso: blender -b -P pollux.py -- <carro_loov.blend de entrada> <pasta de saída> → <saída>/carro_loov.blend
@@ -130,6 +133,121 @@ for k, z in enumerate((0.566, 0.594, 0.622)):
     malha('grade_regua', preto, regua(z - 0.006, 0.011, 0.010, recuo=0.004))
 malha('grade_friso', cromo, regua(Z_BAIXO + 0.012, 0.012, 0.009, recuo=0.0, fim=X_VAO + 0.005))
 malha('grade_regua', preto, regua(Z_BAIXO + 0.030, 0.011, 0.010, recuo=0.004))
+
+# ── coluna B: faixa reta preta brilhante entre o vidro da frente e o de trás ───────────────
+# O vão dos vidros laterais (DLO, em y × z) é o mesmo usado na montagem (polo2019/carro_loov.py).
+DLO = np.array([(-0.70, 0.93), (-0.45, 1.085), (-0.20, 1.238), (0.0, 1.282), (1.0, 1.287), (1.15, 1.245),
+                (1.36, 1.065), (1.30, 1.0), (0.30, 0.958), (-0.70, 0.93)])
+Y_COLUNA = (0.295, 0.395)
+def no_vao(y, z):
+    """Ponto (y, z) dentro do polígono do vão dos vidros (raio horizontal)."""
+    dentro = False
+    for (y1, z1), (y2, z2) in zip(DLO[:-1], DLO[1:]):
+        if (z1 > z) != (z2 > z) and y < y1 + (z - z1) * (y2 - y1) / (z2 - z1): dentro = not dentro
+    return dentro
+vidro = M.get('vidro_escuro')
+LATERAIS = ('door_rf_ok', 'door_rr_ok', 'body', 'misc')
+for o in bpy.data.objects:
+    if o.type != 'MESH' or o.name.split('.')[0] not in LATERAIS: continue
+    lateral = lambda f: abs(f.calc_center_median().x) > 0.45 and abs(f.normal.x) > 0.5 and f.calc_center_median().z > 0.88
+    for yc in Y_COLUNA:
+        bm = bmesh.new(); bm.from_mesh(o.data)
+        fs = [f for f in bm.faces if lateral(f)]
+        if fs:
+            geom = list({e for f in fs for e in f.edges}) + list({v for f in fs for v in f.verts}) + fs
+            bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(0, yc, 0), plane_no=(0, 1, 0))
+            bm.to_mesh(o.data)
+        bm.free()
+    me = o.data; nomes = [m.name if m else '' for m in me.materials]
+    for mat in (preto, vidro):
+        if mat.name not in nomes: me.materials.append(mat); nomes.append(mat.name)
+    ip, iv = nomes.index(preto.name), nomes.index(vidro.name); n = 0
+    for p in me.polygons:
+        c = p.center
+        if abs(c.x) < 0.45 or abs(p.normal.x) < 0.5 or nomes[p.material_index] not in ('plastico', 'vidro_escuro'): continue
+        if not no_vao(c.y, c.z): continue
+        p.material_index = ip if Y_COLUNA[0] < c.y < Y_COLUNA[1] else iv; n += 1
+    print('coluna', o.name, n)
+
+# ── retrovisores novos ───────────────────────────────────────────────────────────────────
+for o in [o for o in bpy.data.objects if o.name.startswith('retrovisor')]:
+    bpy.data.objects.remove(o, do_unlink=True)
+# toco do retrovisor original que sobrou na porta (a montagem só cortou o que passava de
+# |x| = 0,885): sai tudo o que fica mais de 6 mm pra fora da chapa da porta na região do
+# espelho. A chapa vai fechando pra cima (|x| medido na porta, longe do espelho).
+CHAPA_Z, CHAPA_X = (0.82, 0.86, 0.90, 0.95, 1.00, 1.12), (0.815, 0.800, 0.790, 0.745, 0.730, 0.705)
+for o in bpy.data.objects:
+    if o.type != 'MESH' or not o.name.startswith('door_rf_ok'): continue
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    def toco(f):
+        c = f.calc_center_median()
+        return -0.80 < c.y < -0.30 and 0.86 < c.z < 1.12 and abs(c.x) > np.interp(c.z, CHAPA_Z, CHAPA_X) + 0.006
+    fora = [f for f in bm.faces if toco(f)]
+    print('toco', o.name, len(fora)); bmesh.ops.delete(bm, geom=fora, context='FACES'); bm.to_mesh(o.data); bm.free()
+espelho = M.get('espelho') or principled('espelho', (0.9, 0.92, 0.95), 0.02, metal=1.0)
+pintura = M['pintura']
+def retrovisor(sx):
+    X0, X1 = 0.83, 1.025                    # da porta até a ponta
+    YT, ZC = -0.455, 0.968                  # face de trás (espelho) e centro em altura
+    PROF, ALT = 0.105, 0.125                # fundo (frente arredondada) e altura
+    N = 28; secs = []
+    bm = bmesh.new()
+    for t in np.linspace(0, 1, 13):
+        x = X0 + (X1 - X0) * t
+        k = 0.72 + 0.28 * math.sin(min(t / 0.35, 1) * math.pi / 2)          # mais fino junto à porta
+        if t > 0.72: k *= math.sqrt(max(1 - ((t - 0.72) / 0.28) ** 2, 0.04))  # ponta arredondada
+        anel = []
+        for a in np.linspace(0, 2 * math.pi, N, endpoint=False):
+            c, s_ = math.cos(a), math.sin(a)
+            # frente (y menor) em superelipse; trás quase plana (face do espelho)
+            fy = math.copysign(abs(c) ** 0.55, c)
+            y = YT - PROF * k * (0.5 - 0.5 * fy) if c < 0 else YT - PROF * k * 0.5 * (1 - fy ** 6) * 0.25 - 0.004
+            z = ZC + ALT * k * 0.5 * math.copysign(abs(s_) ** 0.7, s_) - 0.006 * t
+            anel.append(bm.verts.new((sx * x, y, z)))
+        secs.append(anel)
+    for a_, b_ in zip(secs[:-1], secs[1:]):
+        for k in range(N): bm.faces.new((a_[k], a_[(k + 1) % N], b_[(k + 1) % N], b_[k]))
+    bm.faces.new(secs[-1]); bm.faces.new(secs[0][::-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new('retrovisor'); bm.to_mesh(me); bm.free()
+    me.materials.append(pintura); me.materials.append(espelho)
+    for p in me.polygons:
+        p.use_smooth = True
+        if p.normal.y > 0.9 and 0.86 < abs(p.center.x) < 1.0: p.material_index = 1   # espelho atrás
+    ob = bpy.data.objects.new('retrovisor', me); bpy.context.scene.collection.objects.link(ob)
+    ob.modifiers.new('Sub', 'SUBSURF').levels = 2
+    # pé: lâmina preta da porta até a concha, na parte de baixo
+    def pe(bm):
+        xs = (0.785, X0 + 0.04); ys = (YT - 0.085, YT - 0.02); zs = (ZC - 0.05, ZC - 0.02)
+        v = [[[bm.verts.new((sx * x, y, z)) for z in zs] for y in ys] for x in xs]
+        q = lambda a, b, c, d: bm.faces.new((a, b, c, d))
+        q(v[0][0][0], v[1][0][0], v[1][1][0], v[0][1][0]); q(v[0][0][1], v[0][1][1], v[1][1][1], v[1][0][1])
+        q(v[0][0][0], v[0][0][1], v[1][0][1], v[1][0][0]); q(v[0][1][0], v[1][1][0], v[1][1][1], v[0][1][1])
+        q(v[0][0][0], v[0][1][0], v[0][1][1], v[0][0][1]); q(v[1][0][0], v[1][0][1], v[1][1][1], v[1][1][0])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    p_ = malha('retrovisor_pe', preto, pe)
+    p_.modifiers.new('Bevel', 'BEVEL').width = 0.008
+retrovisor(1); retrovisor(-1)
+# base do espelho: placa preta brilhante rente à porta, na linha da janela, cobrindo o que
+# restou do toco; o pé do retrovisor sai dela
+def base_espelho(sx):
+    # trapézio: mais alto na frente (vira a "vela" do canto da janela), baixo atrás
+    def f(bm):
+        ys = np.linspace(-0.79, -0.47, 17)
+        v = []
+        for y in ys:
+            topo = np.interp(y, (-0.79, -0.47), (0.995, 0.950))
+            col = []
+            for k, z in enumerate(np.linspace(0.872, topo, 7)):
+                bojo = 0.004 * math.sin(math.pi * k / 6)
+                col.append(bm.verts.new((sx * (np.interp(z, CHAPA_Z, CHAPA_X) + 0.007 + bojo), y, z)))
+            v.append(col)
+        for i in range(len(ys) - 1):
+            for j in range(6): bm.faces.new((v[i][j], v[i + 1][j], v[i + 1][j + 1], v[i][j + 1]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    ob = malha('retrovisor_base', preto, f)
+    ob.modifiers.new('Esp', 'SOLIDIFY').thickness = 0.004
+base_espelho(1); base_espelho(-1)
 
 # ── antena do teto (barbatana): preta, como o friso (saía cinza clara) ──────────────────────
 o = bpy.data.objects.get('int2')
