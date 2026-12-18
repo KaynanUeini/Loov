@@ -4,15 +4,21 @@ class CarWashesController < ApplicationController
   LISTA_GUARDADA = ActiveSupport::Cache::MemoryStore.new(size: 16.megabytes)
 
   before_action :authenticate_user!, except: [:index, :show]
-  before_action :set_car_wash, only: %i[show manage update available_times]
+  before_action :set_car_wash, only: %i[show manage edit update destroy available_times]
   before_action :ensure_owner_or_attendant, only: [:manage]
-  before_action :ensure_owner, only: [:update]
+  before_action :ensure_owner, only: [:edit, :update]
+  # Excluir é só do dono da loja (atendente não apaga).
+  before_action :ensure_dono_da_loja, only: [:destroy]
+  # Cadastrar lava-rápido é de conta de parceiro (dono). Cliente que abria
+  # /car_washes/new pela URL via o cadastro completo e podia criar uma loja
+  # ativa; agora é levado ao cadastro de parceiro.
+  before_action :ensure_parceiro, only: [:new, :create]
   # Mantém available_times e a listagem consistentes — se um pending_acceptance
   # venceu, não deve mais bloquear aquele slot nas próximas queries.
   before_action -> { Appointment.expire_stale_disponivel_acceptances! }, only: [:index, :show, :available_times]
 
   def index
-    @car_washes = CarWash.all
+    @car_washes = CarWash.where(active: true) # desativado some das listas
 
     if params[:search].present?
       @car_washes = @car_washes.where("name ILIKE ? OR address ILIKE ?", "%#{params[:search]}%", "%#{params[:search]}%")
@@ -589,8 +595,14 @@ class CarWashesController < ApplicationController
 
     private
 
+    # Loja desativada só existe pra quem é dela (dono, atendente) e pro
+    # admin; pro resto é 404, como se não existisse.
     def set_car_wash
       @car_wash = CarWash.find(params[:id] || params[:car_wash_id])
+      return if @car_wash.active?
+      return if current_user && (current_user.admin? || @car_wash.user_id == current_user.id ||
+                                 (current_user.attendant? && current_car_wash&.id == @car_wash.id))
+      raise ActiveRecord::RecordNotFound
     end
 
     # ── Helpers de disponibilidade pro endpoint show ──────────────────────
@@ -670,6 +682,23 @@ class CarWashesController < ApplicationController
 
     # Atendente só passa pro lava-rápido ao qual está vinculado — antes passava
     # pra qualquer id e conseguia abrir pedido de alteração em loja alheia.
+    def ensure_dono_da_loja
+      return if current_user.owner? && @car_wash.user_id == current_user.id
+      respond_to do |format|
+        format.html { redirect_to root_path, alert: "Acesso não autorizado." }
+        format.json { render json: { error: "Acesso não autorizado." }, status: :forbidden }
+      end
+    end
+
+    def ensure_parceiro
+      return if current_user.owner? || current_user.admin?
+      msg = "Cadastrar um lava-rápido é para contas de parceiro. Fale com a Loov pelo Suporte para virar parceiro."
+      respond_to do |format|
+        format.html { redirect_to root_path, alert: msg }
+        format.json { render json: { error: msg }, status: :forbidden }
+      end
+    end
+
     def ensure_owner
       return if current_user.owner? && @car_wash.user == current_user
       return if current_user.attendant? && current_car_wash&.id == @car_wash.id

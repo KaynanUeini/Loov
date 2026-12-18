@@ -18,7 +18,7 @@ class HomeController < ApplicationController
       .to_set
 
     # ── BASE ───────────────────────────────────────────────────────────────
-    @car_washes = CarWash.all
+    @car_washes = CarWash.where(active: true) # desativado some das listas
 
     # ── ORDENAR POR DISTÂNCIA ──────────────────────────────────────────────
     if params[:latitude].present? && params[:longitude].present?
@@ -61,7 +61,7 @@ class HomeController < ApplicationController
       .sort_by { |cw| @open_car_wash_ids.include?(cw.id) ? 0 : 1 }
       .first(50)
 
-    @top_car_washes = CarWash.all
+    @top_car_washes = CarWash.where(active: true)
       .select { |cw| cw.reviews.any? }
       .sort_by { |cw| [@open_car_wash_ids.include?(cw.id) ? 0 : 1, -cw.reviews.average(:rating).to_f] }
       .first(20)

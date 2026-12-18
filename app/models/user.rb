@@ -19,6 +19,11 @@ class User < ApplicationRecord
   validates :full_name, presence: { message: "é obrigatório" }, if: :client?
   validates :phone,     presence: { message: "é obrigatório" }, if: :client?
   validates :cpf, format: { with: /\A\d{3}\.\d{3}\.\d{3}-\d{2}\z/, message: "formato inválido (ex: 000.000.000-00)" }, allow_blank: true
+  # Dígito verificador do CPF e telefone brasileiro plausível. Só quando o
+  # campo muda: cadastro antigo com dado ruim não trava o salvamento de outra
+  # coisa (veículo, nome), e nenhum dado existente é apagado.
+  validate :cpf_valido, if: -> { cpf.present? && will_save_change_to_cpf? }
+  validate :telefone_valido, if: -> { phone.present? && will_save_change_to_phone? }
   # Um regex cobre os dois padrões brasileiros: antigo ABC1234 e Mercosul
   # ABC1D23 (a 5ª posição aceita letra ou dígito).
   validates :vehicle_plate, format: { with: /\A[A-Z]{3}[0-9][A-Z0-9][0-9]{2}\z/, message: "placa inválida (ex: ABC1D23 ou ABC1234)" }, allow_blank: true
@@ -34,10 +39,17 @@ class User < ApplicationRecord
   before_validation :normalizar_nome, if: :will_save_change_to_full_name?
 
   def self.nome_proprio(nome)
-    nome.to_s.strip.split(/\s+/).each_with_index.map { |palavra, i|
+    palavras = nome.to_s.strip.split(/\s+/)
+    # Nome digitado todo em maiúsculas é grito, não sigla: normaliza tudo.
+    # Fora disso, sigla curta em maiúsculas ("QA", "TI", "JR") fica como a
+    # pessoa escreveu — antes "Teste QA" virava "Teste Qa".
+    tudo_maiusculo = nome.to_s == nome.to_s.upcase
+    palavras.each_with_index.map { |palavra, i|
       baixa = palavra.downcase
       if i.positive? && PARTICULAS_NOME.include?(baixa)
         baixa
+      elsif !tudo_maiusculo && palavra.length.between?(2, 3) && palavra == palavra.upcase && palavra.match?(/\A[[:alpha:]]+\z/)
+        palavra
       else
         # "ana-maria" → "Ana-Maria", "d'ávila" → "D'Ávila".
         baixa.split(/([-'’])/).map { |pedaco| pedaco.match?(/\A[-'’]\z/) ? pedaco : pedaco.capitalize }.join
@@ -47,6 +59,31 @@ class User < ApplicationRecord
 
   def normalizar_nome
     self.full_name = self.class.nome_proprio(full_name) if full_name.present?
+  end
+
+  # CPF com os dois dígitos verificadores certos (e não 111.111.111-11).
+  def self.cpf_valido?(cpf)
+    d = cpf.to_s.gsub(/\D/, "").chars.map(&:to_i)
+    return false unless d.size == 11 && d.uniq.size > 1
+    dv = ->(n) { r = d.first(n).each_with_index.sum { |x, i| x * (n + 1 - i) } % 11; r < 2 ? 0 : 11 - r }
+    dv.(9) == d[9] && dv.(10) == d[10]
+  end
+
+  # Fixo (10 dígitos) ou celular (11, começando com 9), com DDD de 11 a 99.
+  def self.telefone_valido?(tel)
+    d = tel.to_s.gsub(/\D/, "")
+    d = d[2..] if d.size > 11 && d.start_with?("55")
+    return false unless [10, 11].include?(d.size)
+    return false unless d[0, 2].to_i.between?(11, 99) && !d[0, 2].include?("0")
+    d.size == 10 ? d[2].to_i.between?(2, 5) : d[2] == "9"
+  end
+
+  def cpf_valido
+    errors.add(:cpf, "inválido: confira os números") unless self.class.cpf_valido?(cpf)
+  end
+
+  def telefone_valido
+    errors.add(:phone, "inválido: use DDD + número (ex: (11) 98765-4321)") unless self.class.telefone_valido?(phone)
   end
 
   def client?;    role == "client";    end

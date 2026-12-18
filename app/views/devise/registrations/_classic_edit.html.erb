@@ -74,9 +74,11 @@
       <%= dono ? "Pedir exclusão da conta" : "Excluir minha conta" %>
     </button>
     <div id="del-confirm" hidden style="margin-top:12px">
-      <%= button_to (dono ? "Sim, pedir a exclusão" : "Sim, excluir de vez"), registration_path(resource_name),
-          method: :delete, class: "loov-btn-secondary",
-          style: "background:#c85050;border-color:#c85050;color:#fff;" %>
+      <%= form_with url: registration_path(resource_name), method: :delete, data: { turbo: false } do %>
+        <label for="del-senha" style="display:block;font-size:13px;margin-bottom:6px">Senha atual, pra confirmar</label>
+        <input type="password" name="current_password" id="del-senha" autocomplete="current-password" required class="loov-input" style="width:100%;margin-bottom:8px">
+        <button type="submit" class="loov-btn-secondary" style="background:#c85050;border-color:#c85050;color:#fff;"><%= dono ? "Sim, pedir a exclusão" : "Sim, excluir de vez" %></button>
+      <% end %>
       <button type="button" class="loov-btn-secondary" id="del-no" style="margin-top:8px">Manter minha conta</button>
     </div>
   </div>

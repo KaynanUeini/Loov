@@ -1,6 +1,8 @@
 module Client
   class ProfilesController < ApplicationController
-    skip_before_action :verify_authenticity_token
+    # CSRF dispensado só pro app (login no cabeçalho Authorization, que um site
+    # de terceiros não consegue mandar). O site manda o token do formulário.
+    skip_before_action :verify_authenticity_token, if: -> { request.authorization.to_s.start_with?("Bearer ") }
     before_action :authenticate_user!
     before_action :ensure_client
 

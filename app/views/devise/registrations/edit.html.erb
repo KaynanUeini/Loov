@@ -360,7 +360,9 @@
     if (Object.keys(e).length) return;
     var btn = $('vh-save'), label = carIcon(17) + 'Salvar veículo';
     busy(btn, true);
-    patchProfile({ full_name: A.full_name || '', phone: A.phone || '', cpf: A.cpf || '', vehicle_model: vh.model.trim(), vehicle_plate: vh.plate })
+    // Só o veículo: reenviar nome/telefone/CPF desta tela sobrescrevia o que
+    // tivesse sido editado em outra aba com o valor velho.
+    patchProfile({ vehicle_model: vh.model.trim(), vehicle_plate: vh.plate })
       .then(function (res) {
         busy(btn, false, label);
         if (!res.ok) { var x = $('vh-err'); x.innerHTML = icon('alert-circle', 14) + '<span>' + esc(res.data.error || 'Não foi possível salvar. (HTTP ' + res.status + ')') + '</span>'; x.classList.remove('is-off'); return; }

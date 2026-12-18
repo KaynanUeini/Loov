@@ -111,6 +111,12 @@ module Owner
 
     # PATCH /owner/checkins/:id/attend
     def attend
+      # Só o que estava marcado vira atendido (ou a falta marcada por engano).
+      # Cancelado, recusado, Pix não pago ou pedido pendente não viram.
+      unless %w[confirmed no_show].include?(@appointment.status)
+        return render json: { error: "Este agendamento não está confirmado (#{@appointment.status}) e não pode ser marcado como atendido." },
+                      status: :unprocessable_entity
+      end
       if @appointment.ficha_pendente?
         return render json: {
           error: "Este lava-rápido exige a ficha de entrada. Faça a ficha antes de finalizar.",
@@ -124,23 +130,31 @@ module Owner
         # antes da duração planejada (ex: lavagem rápida).
         @appointment.update!(status: "attended", attended_at: Time.current)
 
+        # O pagamento do app já foi capturado no aceite (cartão) ou pago
+        # (Pix). Se por algum motivo a reserva ainda estiver só autorizada,
+        # captura aqui; se a captura falhar, o atendimento NÃO é finalizado
+        # (antes o erro era engolido e o carro saía como pago sem cobrança).
         if @appointment.disponivel? && @appointment.stripe_payment_intent_id.present?
-          begin
-            stripe_service = StripeService.new
-            stripe_service.capture(@appointment.stripe_payment_intent_id)
-          rescue Stripe::StripeError => e
-            Rails.logger.error("Checkins#attend Stripe capture error: #{e.message}")
-          end
+          stripe_service = StripeService.new
+          intent = stripe_service.retrieve(@appointment.stripe_payment_intent_id)
+          stripe_service.capture(@appointment.stripe_payment_intent_id) if intent.status == "requires_capture"
         end
       end
 
       render json: { ok: true }.merge(serialize_appointment(@appointment))
+    rescue Stripe::StripeError => e
+      Rails.logger.error("Checkins#attend Stripe capture error: #{e.message}")
+      render json: { error: "Não conseguimos confirmar o pagamento do app com o Stripe agora. Tente finalizar de novo em instantes." },
+             status: :bad_gateway
     rescue => e
       render json: { error: e.message }, status: :unprocessable_entity
     end
 
     # PATCH /owner/checkins/:id/no_show
     def no_show
+      unless %w[confirmed attended].include?(@appointment.status)
+        return render json: { error: "Só um agendamento confirmado pode ser marcado como falta." }, status: :unprocessable_entity
+      end
       @appointment.update!(status: "no_show")
       avisar_falta(@appointment)
       render json: { ok: true }.merge(serialize_appointment(@appointment))
@@ -150,6 +164,11 @@ module Owner
 
     # PATCH /owner/checkins/:id/revert
     def revert
+      # Desfazer é só de "compareceu" ou "falta" (engano do lavador). Cancelado
+      # ou recusado não volta: a vaga pode já ter sido vendida a outro.
+      unless %w[attended no_show].include?(@appointment.status)
+        return render json: { error: "Só dá pra desfazer \"compareceu\" ou \"falta\"." }, status: :unprocessable_entity
+      end
       @appointment.update!(status: "confirmed", attended_at: nil)
       render json: { ok: true }.merge(serialize_appointment(@appointment))
     rescue => e

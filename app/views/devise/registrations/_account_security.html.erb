@@ -36,7 +36,13 @@
           <p><%= danger[:text] %></p>
           <button type="button" class="sec-danger-btn" id="sec-danger-ask"><%= danger[:ask] %></button>
           <div class="sec-danger-confirm">
-            <%= button_to danger[:confirm], registration_path(resource_name), method: :delete, class: "ac-danger", form: { data: { turbo: false } } %>
+            <%# Excluir pede a senha atual: com a sessão aberta num aparelho
+                emprestado, dois cliques não podem apagar a conta. %>
+            <%= form_with url: registration_path(resource_name), method: :delete, data: { turbo: false }, class: "sec-danger-form" do %>
+              <div class="ac-f"><label for="del-senha">Senha atual, pra confirmar</label>
+                <input type="password" name="current_password" id="del-senha" autocomplete="current-password" required></div>
+              <button type="submit" class="ac-danger"><%= danger[:confirm] %></button>
+            <% end %>
             <button type="button" class="ac-ghost" id="sec-danger-no">Manter minha conta</button>
           </div>
         </div>

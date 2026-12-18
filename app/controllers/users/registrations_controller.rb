@@ -18,6 +18,11 @@ class Users::RegistrationsController < Devise::RegistrationsController
   # destroy padrão do Devise apagava a linha e, em cascata, os atendimentos
   # do caixa do lava-rápido (cliente) ou o lava-rápido inteiro (dono).
   def destroy
+    # Mesma regra do app (AccountsController#destroy): só com a senha atual.
+    unless resource.valid_password?(params[:current_password].to_s)
+      return redirect_to edit_user_registration_path(anchor: "seguranca"),
+                         alert: "A senha não confere. A conta não foi excluída."
+    end
     if resource.excluir_conta! == :solicitada
       redirect_to edit_user_registration_path,
                   notice: "Pedido de exclusão enviado. A equipe Loov confere os agendamentos e pagamentos e conclui; a conversa fica no Suporte."
