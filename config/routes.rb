@@ -221,6 +221,8 @@ Rails.application.routes.draw do
     end
 
     get   'checkins/today',              to: 'checkins#today',          as: :checkins_today
+    # Terceira coluna do painel (Tempo, Vagas livres, Amanhã).
+    get   'painel_lateral',              to: 'painel_lateral#show',     as: :painel_lateral
     post  'checkins/walk_in',            to: 'checkins#walk_in',        as: :checkin_walk_in
     patch 'checkins/:id/attend',         to: 'checkins#attend',         as: :checkin_attend
     patch 'checkins/:id/no_show',        to: 'checkins#no_show',        as: :checkin_no_show

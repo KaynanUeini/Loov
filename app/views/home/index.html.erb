@@ -47,7 +47,7 @@
   /* Espaço sobrando vai primeiro pra coluna da direita (até 760 px, dois
      cards por linha) e depois pro meio. Menu aberto ou recolhido, a tela é
      sempre ocupada inteira. */
-  .owner-content { margin-left:220px; flex:1 1 960px; min-width:0; padding:2rem; }
+  .owner-content { margin-left:220px; flex:1 1 auto; min-width:0; padding:2rem; }
 
 
   /* ── Menu lateral recolhível ──
@@ -715,7 +715,7 @@
   .od-mud[hidden] { display:none; }
   .od-mud + .od-rail-apv:not([hidden]) { margin-top:28px; }
   /* Cada mudança é um card; com a coluna larga ficam dois por linha (no máximo). */
-  .od-mud-list { display:grid; gap:10px; grid-template-columns:repeat(auto-fill, minmax(max(280px, calc(50% - 5px)), 1fr)); align-items:start; }
+  .od-mud-list { display:grid; gap:10px; grid-template-columns:1fr; align-items:start; }
   .od-mud-it { display:grid; grid-template-columns:44px 1fr; gap:8px; padding:14px 16px; border:1px solid var(--stone); border-radius:18px; background:var(--paper); }
   .od-mud-hr { font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--ash); padding-top:1px; }
   .od-mud-tx { font-size:13.5px; line-height:18px; color:var(--ink); }
@@ -731,7 +731,7 @@
      (sobram ~1265 px de área útil), onde a coluna antes não aparecia. */
   @media (min-width:901px) {
     .od-apv-strip { display:none !important; }
-    .od-rail { display:block; flex:100 1 300px; min-width:300px; max-width:760px; align-self:flex-start; position:sticky; top:60px; max-height:calc(100vh - 60px); overflow-y:auto; padding:2rem 2rem 2rem 0; }
+    .od-rail { display:block; flex:0 0 clamp(300px, 21vw, 400px); align-self:flex-start; position:sticky; top:60px; max-height:calc(100vh - 60px); overflow-y:auto; padding:2rem 2rem 2rem 0; }
     .od-rail[hidden] { display:none; }
     .od-rail-list { display:grid; gap:10px; grid-template-columns:repeat(auto-fill, minmax(max(300px, calc(50% - 5px)), 1fr)); align-items:start; }
     .od-rail-all { display:flex; align-items:center; justify-content:center; gap:6px; margin-top:12px; padding:11px; border:1px solid var(--stone); border-radius:100px; color:var(--ink) !important; font-size:13px; font-weight:600; text-decoration:none !important; transition:border-color .15s; }
@@ -739,6 +739,53 @@
     .od-rail-all[hidden] { display:none; }
     .od-rail-all svg { display:block; }
   }
+
+  /* Terceira coluna (Tempo, Vagas livres, Amanhã): ocupa o espaço que sobra
+     à direita quando há lugar pro meio ter pelo menos ~760 px. Com o menu
+     recolhido aparece a partir de 1460 px; com ele aberto, de 1620 px. */
+  .od-rail2 { display:none; flex:0 0 clamp(300px, 20vw, 380px); align-self:flex-start; position:sticky; top:60px; max-height:calc(100vh - 60px); overflow-y:auto; padding:2rem 2rem 2rem 0; }
+  /* Blocos da terceira coluna: mesmos cartões, etiquetas mono e cores do
+     painel. Chuva em azul (pool), Hora Off em mint, Pico em coral. */
+  .od-x + .od-x { margin-top:28px; }
+  .od-x-card { border:1px solid var(--od-stone); border-radius:18px; background:var(--od-paper); padding:16px 18px; }
+  .od-x-row { display:flex; align-items:center; gap:14px; }
+  .od-x-temp { font-family:'Space Grotesk',sans-serif; font-weight:500; font-size:44px; letter-spacing:-1.5px; line-height:1; color:var(--od-ink); }
+  .od-x-ic { flex:0 0 46px; height:46px; border-radius:50%; background:var(--od-sand); display:flex; align-items:center; justify-content:center; color:var(--od-ink); font-size:18px; }
+  .od-x-cond { font-size:14px; font-weight:600; color:var(--od-ink); line-height:18px; }
+  .od-x-sub { font-size:12.5px; color:var(--od-graphite); line-height:17px; }
+  .od-x-bars, .od-x-hrs, .od-x-pct { display:grid; grid-template-columns:repeat(10, minmax(0,1fr)); gap:6px; }
+  .od-x-bars { align-items:end; height:64px; margin-top:18px; }
+  .od-x-bar { border-radius:6px 6px 3px 3px; background:var(--od-sand); height:100%; display:flex; align-items:flex-end; overflow:hidden; }
+  .od-x-bar i { display:block; width:100%; background:var(--od-pool-500); opacity:.85; border-radius:6px 6px 3px 3px; }
+  .od-x-bar.agora { outline:1.5px solid var(--od-ink); outline-offset:1px; }
+  .od-x-hrs { margin-top:6px; text-align:center; }
+  .od-x-hrs span { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--od-ash); }
+  .od-x-pct { margin-top:2px; text-align:center; }
+  .od-x-pct span { font-family:'JetBrains Mono',monospace; font-size:9.5px; color:var(--od-pool-500); }
+  .od-x-days { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; margin-top:16px; }
+  .od-x-day { border-radius:12px; background:var(--od-sand); padding:10px; display:flex; align-items:center; gap:8px; min-width:0; }
+  .od-x-day > i { color:var(--od-graphite); }
+  .od-x-day b { display:block; font-size:13px; color:var(--od-ink); font-weight:600; }
+  .od-x-day small { display:block; font-size:12px; color:var(--od-graphite); }
+  .od-x-day .od-x-chuva { margin-left:auto; font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--od-pool-500); }
+  .od-x-note { display:flex; gap:8px; margin-top:14px; padding-top:12px; border-top:1px solid var(--od-stone); font-size:12.5px; line-height:17px; color:var(--od-graphite); }
+  .od-x-note i { color:var(--od-pool-500); margin-top:2px; }
+  .od-x-slots { display:grid; gap:8px; }
+  .od-x-slot { display:grid; grid-template-columns:44px 1fr 64px; align-items:center; gap:10px; }
+  .od-x-slot .h { font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--od-graphite); }
+  .od-x-cap { display:flex; gap:4px; }
+  .od-x-cap span { flex:1; height:10px; border-radius:4px; background:var(--od-sand); border:1px solid var(--od-stone); }
+  .od-x-cap span.on { background:var(--od-ink); border-color:var(--od-ink); }
+  .od-x-num { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--od-graphite); white-space:nowrap; }
+  .od-x-tag { font-family:'JetBrains Mono',monospace; font-size:.56rem; letter-spacing:.1em; text-transform:uppercase; text-align:right; color:var(--od-ash); }
+  .od-x-tag.off { color:var(--od-mint-500); } .od-x-tag.pico { color:var(--od-coral-500); }
+  .od-x-vazio { font-size:13px; color:var(--od-graphite); }
+  .od-x-kv { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; }
+  .od-x-kv div { border-radius:12px; background:var(--od-sand); padding:10px 12px; min-width:0; }
+  .od-x-kv b { display:block; font-family:'Space Grotesk',sans-serif; font-size:20px; font-weight:500; color:var(--od-ink); line-height:1.15; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .od-x-kv span { font-family:'JetBrains Mono',monospace; font-size:.56rem; letter-spacing:.1em; text-transform:uppercase; color:var(--od-ash); }
+  @media (min-width:1460px) { .owner-wrap.sb-min .od-rail2 { display:block; } }
+  @media (min-width:1620px) { .od-rail2 { display:block; } }
   @media (min-width:901px) and (max-width:1439px) {
     .od-rail { padding-right:1.5rem; }
   }
@@ -1099,6 +1146,8 @@
     <a class="od-rail-all" id="od-rail-all" href="<%= owner_pending_changes_path %>">Ver todas<i data-feather="arrow-right" style="width:14px;height:14px"></i></a>
     </div>
   </aside>
+  <%# Terceira coluna: Tempo, Vagas livres e Amanhã (só com espaço sobrando). %>
+  <aside class="od-rail2" id="od-rail2" aria-label="Tempo, vagas e amanhã"></aside>
   <% end %>
 </div>
 
@@ -1775,6 +1824,109 @@
     document.addEventListener('click', (e) => {
       if (estreito() && !wrap.classList.contains('sb-min') && !e.target.closest('#owner-sidebar')) aplicar(true);
     });
+  })();
+
+
+  // ── Terceira coluna: Tempo, Vagas livres e Amanhã ───────────────────────
+  // Só busca quando a coluna está visível (sobra espaço à direita). Atualiza
+  // a cada 5 min, ao recolher/abrir o menu e ao mudar o tamanho da janela.
+  (function () {
+    const r2 = document.getElementById('od-rail2');
+    if (!r2) return;
+    let ultima = 0, buscando = false;
+    const visivel = () => getComputedStyle(r2).display !== 'none';
+    const brl0 = v => 'R$ ' + Math.round(v).toLocaleString('pt-BR');
+
+    function blocoTempo(t) {
+      if (!t) return '';
+      const dias = t.dias.map(d => `
+        <div class="od-x-day"><i class="fas ${escapeHtml(d.icone)}"></i>
+          <div><b>${escapeHtml(d.nome)}</b><small>${d.max}° · ${d.min}°</small></div>
+          <span class="od-x-chuva">${d.chuva}%</span></div>`).join('');
+      return `
+      <section class="od-x">
+        <div class="od-rail-eyebrow">Tempo · ${escapeHtml(t.local)}</div>
+        <h2 class="od-rail-h">${escapeHtml(t.titulo)}</h2>
+        <p class="od-rail-sub">Chance de chuva hora a hora, pela localização do lava-rápido.</p>
+        <div class="od-x-card">
+          <div class="od-x-row">
+            <div class="od-x-temp">${t.temperatura}°</div>
+            <div class="od-x-ic"><i class="fas ${escapeHtml(t.icone)}"></i></div>
+            <div><div class="od-x-cond">${escapeHtml(t.condicao)}</div>
+              ${t.max != null ? `<div class="od-x-sub">máx ${t.max}° · mín ${t.min}°</div>` : ''}</div>
+          </div>
+          <div class="od-x-bars">${t.horas.map(h => `<div class="od-x-bar${h.agora ? ' agora' : ''}" title="${escapeHtml(h.hora)}: ${h.chuva}% de chance de chuva"><i style="height:${Math.max(h.chuva, 4)}%"></i></div>`).join('')}</div>
+          <div class="od-x-hrs">${t.horas.map(h => `<span>${escapeHtml(h.hora)}</span>`).join('')}</div>
+          <div class="od-x-pct">${t.horas.map(h => `<span>${h.chuva}%</span>`).join('')}</div>
+          ${dias ? `<div class="od-x-days">${dias}</div>` : ''}
+          ${t.aviso ? `<div class="od-x-note"><i class="fas fa-umbrella"></i><span>${escapeHtml(t.aviso)}</span></div>` : ''}
+        </div>
+      </section>`;
+    }
+
+    const TAGS = { cheio: 'Cheio', pausa: 'Pausado', off: 'Hora Off', pico: 'Pico' };
+    function blocoVagas(v) {
+      if (!v) return '';
+      if (!v.aberto) return `
+      <section class="od-x">
+        <div class="od-rail-eyebrow">Resto do dia</div>
+        <h2 class="od-rail-h">Vagas livres</h2>
+        <div class="od-x-card"><p class="od-x-vazio">${escapeHtml(v.motivo)}.</p></div>
+      </section>`;
+      const sub = v.proximo_livre ? `Box ocupado por horário. Próximo livre às <b style="color:var(--od-ink)">${escapeHtml(v.proximo_livre)}</b>.`
+                                  : 'Sem vaga livre nos próximos horários.';
+      const linhas = v.linhas.map(l => {
+        // Até 6 boxes vira barrinha por box; acima disso, número.
+        const cap = l.capacidade <= 6
+          ? `<div class="od-x-cap">${Array.from({ length: l.capacidade }, (_, i) => `<span class="${i < l.ocupados ? 'on' : ''}"></span>`).join('')}</div>`
+          : `<span class="od-x-num">${l.ocupados} de ${l.capacidade} ocupados</span>`;
+        return `<div class="od-x-slot" title="${escapeHtml(l.hora)}: ${l.ocupados} de ${l.capacidade} ocupados"><span class="h">${escapeHtml(l.hora)}</span>${cap}<span class="od-x-tag ${escapeHtml(l.tag || '')}">${escapeHtml(TAGS[l.tag] || '')}</span></div>`;
+      }).join('');
+      return `
+      <section class="od-x">
+        <div class="od-rail-eyebrow">Resto do dia</div>
+        <h2 class="od-rail-h">Vagas livres</h2>
+        <p class="od-rail-sub">${sub}</p>
+        <div class="od-x-card"><div class="od-x-slots">${linhas}</div></div>
+      </section>`;
+    }
+
+    function blocoAmanha(a) {
+      if (!a) return '';
+      const titulo = a.fechado ? 'Fechado' : (a.total === 0 ? 'Nenhum agendamento' : (a.total === 1 ? '1 agendado' : `${a.total} agendados`));
+      const partes = [];
+      if (!a.fechado && a.primeiro) partes.push(`Primeiro às ${a.primeiro}.`);
+      if (a.chuva != null) partes.push(`Chance de chuva de ${a.chuva}%.`);
+      return `
+      <section class="od-x">
+        <div class="od-rail-eyebrow">Amanhã · ${escapeHtml(a.rotulo)}</div>
+        <h2 class="od-rail-h">${escapeHtml(titulo)}</h2>
+        ${partes.length ? `<p class="od-rail-sub">${escapeHtml(partes.join(' '))}</p>` : ''}
+        ${a.fechado || a.total === 0 ? '' : `<div class="od-x-card" style="padding:12px"><div class="od-x-kv">
+          <div><b>${a.total}</b><span>agendados</span></div>
+          <div><b>${brl0(a.valor)}</b><span>previsto</span></div>
+          <div><b>${a.lm}</b><span>last minute</span></div>
+        </div></div>`}
+      </section>`;
+    }
+
+    async function carregar(forcar) {
+      if (!visivel() || buscando) return;
+      if (!forcar && Date.now() - ultima < 5 * 60 * 1000) return;
+      buscando = true;
+      try {
+        const res = await fetch('/owner/painel_lateral', { headers: { Accept: 'application/json' } });
+        if (!res.ok) return;
+        const d = await res.json();
+        r2.innerHTML = blocoTempo(d.tempo) + blocoVagas(d.vagas) + blocoAmanha(d.amanha);
+        ultima = Date.now();
+      } catch (e) { /* sem rede: fica o que já estava */ }
+      finally { buscando = false; }
+    }
+    carregar(true);
+    setInterval(() => carregar(true), 5 * 60 * 1000);
+    window.addEventListener('resize', () => carregar(false));
+    document.getElementById('sb-toggle')?.addEventListener('click', () => setTimeout(() => carregar(false), 50));
   })();
 
   // ── Últimas mudanças (coluna da direita, só no computador) ─────────────
