@@ -52,6 +52,10 @@ class Appointment < ApplicationRecord
 
   # ── COMISSÃO E PRÉ-PAGAMENTO ──────────────────────────────────────────────
   PREPAYMENT_PCT   = 0.35  # 35% do valor total pago no app
+  # Last Minute aceito: o cliente ainda pode desistir com estorno integral
+  # por este tempo depois do aceite (ou do Pix pago). Depois, não cancela pelo
+  # app e o sinal fica com o lava-rápido se ele não for.
+  ARREPENDIMENTO_LM = 2.minutes
   COMMISSION_PCT   = 0.05  # 5% do valor total retido pela Loov
   PREPAGO_MINIMO   = 0.50  # abaixo disso o Stripe não cobra: sem pré-pagamento
   ACCEPTANCE_TTL   = 3.minutes # timeout para aceite do dono
@@ -540,7 +544,7 @@ class Appointment < ApplicationRecord
         # Captura antes de gravar: se o Stripe falhar, o pedido continua
         # pendente (o dono tenta de novo) em vez de confirmado sem cobrança.
         stripe_service.capture(stripe_payment_intent_id) if stripe_payment_intent_id.present?
-        update!(status: "confirmed", acceptance_expires_at: nil)
+        update!(status: "confirmed", acceptance_expires_at: nil, confirmado_em: Time.current)
         aceito = true
       end
     end
@@ -603,7 +607,7 @@ class Appointment < ApplicationRecord
     mudou = false
     with_lock do
       if awaiting_pix?
-        update!(status: "confirmed", acceptance_expires_at: nil)
+        update!(status: "confirmed", acceptance_expires_at: nil, confirmado_em: Time.current)
         mudou = true
       end
     end
@@ -813,6 +817,53 @@ class Appointment < ApplicationRecord
     liberar_reserva!(stripe_service)
     avisar_dono_pix(:desistiu) if estava_no_pix
     true
+  end
+
+  # Até quando o cliente pode desistir do Last Minute aceito (nil = não pode).
+  def arrependimento_ate
+    return nil unless disponivel? && status == "confirmed" && confirmado_em.present?
+    limite = confirmado_em + ARREPENDIMENTO_LM
+    limite > Time.current && scheduled_at > Time.current ? limite : nil
+  end
+
+  # Cliente desiste do Last Minute já aceito, dentro dos 2 minutos: cancela,
+  # devolve o sinal inteiro e avisa o dono. Devolve :ok, :failed (estorno vai
+  # pra chamado manual) ou nil (fora do prazo / mudou de situação).
+  def desistir_apos_aceite!(por:)
+    mudou = transicionar!("cancelled") do
+      disponivel? && status == "confirmed" && confirmado_em.present? &&
+        Time.current <= confirmado_em + ARREPENDIMENTO_LM && scheduled_at > Time.current
+    end
+    return nil unless mudou
+    update_columns(cancelled_by_role: "client", cancelled_by_id: por.id,
+                   cancellation_reason: "Desistiu no prazo de 2 minutos após o aceite")
+    estorno = estornar_prepagamento!
+    avisar_dono_cancelamento_do_cliente(estorno)
+    estorno
+  end
+
+  # Push pro dono e a equipe quando o CLIENTE cancela um horário que já era
+  # da agenda (comum, ou Last Minute no prazo de arrependimento). Antes o
+  # agendamento só sumia da agenda do dono, sem aviso (QA P1.1).
+  def avisar_dono_cancelamento_do_cliente(estorno = :none)
+    owner = car_wash&.user
+    return unless owner
+    horario = scheduled_at.in_time_zone("America/Sao_Paulo").strftime("%H:%M de %d/%m")
+    dinheiro = if estorno == :none || prepayment_amount.to_f <= 0
+      "Nada a estornar."
+    else
+      "O sinal de #{format('R$ %.2f', prepayment_amount.to_f).tr('.', ',')} volta pro cliente."
+    end
+    title = disponivel? ? "Cliente desistiu do Last Minute" : "Cliente cancelou um horário"
+    body  = "#{display_client} cancelou o horário das #{horario}. A vaga voltou a ficar livre. #{dinheiro}"
+    atendentes = User.where(id: car_wash.attendant_invitations.accepted.select(:attendant_id)).to_a
+    notifier = ExpoPushNotifier.new
+    ([owner] + atendentes).uniq.each do |destino|
+      notifier.notify_user(destino, title: title, body: body,
+        data: { type: "cliente_cancelou", appointment_id: id, car_wash_id: car_wash_id })
+    end
+  rescue => e
+    Rails.logger.warn("[Appointment##{id}] aviso de cancelamento ao dono: #{e.message}")
   end
 
   # Muda o status só se a condição (avaliada com a linha travada e recarregada)

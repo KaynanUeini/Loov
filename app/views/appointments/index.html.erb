@@ -294,8 +294,16 @@
     if (!isFinite(t)) return false;
     return t + ((Number(a.service && a.service.duration) || 30) + 15) * 60000 < Date.now();
   }
-  // Cancelar: só confirmado, não Last Minute, com mais de 2 h de antecedência.
+  // Last Minute aceito: desistir só nos 2 minutos depois do aceite.
+  function lmDesistivel(a) {
+    return a && a.status === 'confirmed' && a.appointment_type === 'disponivel' &&
+      a.cancelavel_ate && new Date(a.cancelavel_ate).getTime() > Date.now();
+  }
+  function hms(iso) { var d = new Date(iso); return [d.getHours(), d.getMinutes(), d.getSeconds()].map(function (n) { return String(n).padStart(2, '0'); }).join(':'); }
+  // Cancelar: comum confirmado com mais de 2 h de antecedência, ou Last
+  // Minute ainda no prazo de arrependimento.
   function canCancel(a) {
+    if (lmDesistivel(a)) return true;
     if (!a || a.status !== 'confirmed' || a.appointment_type === 'disponivel') return false;
     var t = new Date(a.scheduled_at).getTime();
     return isFinite(t) && (t - Date.now()) / 60000 > 120;
@@ -372,7 +380,15 @@
     if (a.ajuda && !(a.reembolso && a.reembolso.status === 'aguardando')) {
       out += '<div class="ag-foot"><span class="ag-hint">Algo deu errado?</span><button type="button" class="ag-help" data-ajuda="' + a.id + '">Ajuda</button></div>';
     }
-    if (canCancel(a)) out += '<button type="button" class="ag-cancel" data-cancel="' + a.id + '">Cancelar agendamento</button>';
+    if (lmDesistivel(a)) {
+      out += '<button type="button" class="ag-cancel" data-cancel="' + a.id + '">Desistir até ' + hm(a.cancelavel_ate) + ' · sinal volta inteiro</button>';
+    } else if (canCancel(a)) {
+      out += '<button type="button" class="ag-cancel" data-cancel="' + a.id + '">Cancelar agendamento</button>';
+    } else if (a.status === 'confirmed' && a.appointment_type === 'disponivel') {
+      // Passou o prazo: a regra fica escrita no card, em vez de um card mudo.
+      out += '<div class="ag-foot"><span class="ag-hint">Last Minute aceito não cancela mais pelo app' +
+        (a.prepayment ? '. Se não puder ir, o sinal de ' + money2(a.prepayment) + ' fica com o lava-rápido.' : '.') + '</span></div>';
+    }
     return out + '</article>';
   }
 
@@ -388,6 +404,10 @@
   function diaHora(iso) { var d = new Date(iso); return (sameDay(d, new Date()) ? 'hoje' : d.getDate() + '/' + String(d.getMonth() + 1).padStart(2, '0')) + ' às ' + hm(iso); }
 
   function render() {
+    // O botão "Desistir" some sozinho quando o prazo de 2 min acaba.
+    clearTimeout(state.fimPrazoT);
+    var falta = DATA.filter(lmDesistivel).map(function (x) { return new Date(x.cancelavel_ate).getTime() - Date.now(); }).sort(function (p, q) { return p - q; })[0];
+    if (falta) state.fimPrazoT = setTimeout(render, falta + 300);
     var L = lists(), list = state.tab === 'proximos' ? L.up : L.past;
     $('ag-n-up').textContent = L.up.length ? L.up.length : '';
     $('ag-n-past').textContent = L.past.length ? L.past.length : '';
@@ -445,8 +465,11 @@
     $('ag-cancel-shop').textContent = (a.car_wash && a.car_wash.name) || 'Lava-rápido';
     $('ag-cancel-when').textContent = WD[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' · ' + hm(a.scheduled_at);
     // Sinal pago no app (régua de faltas): volta se cancelar dentro do prazo.
-    $('ag-cancel-desc').textContent = 'O horário será liberado e esta ação não pode ser desfeita.' +
-      (a.deposit ? ' O sinal de R$ ' + Number(a.deposit).toFixed(2).replace('.', ',') + ' volta pro seu cartão.' : '');
+    $('ag-cancel-desc').textContent = lmDesistivel(a)
+      ? 'Você tem até ' + hms(a.cancelavel_ate) + ' pra desistir. O lava-rápido é avisado e os ' + money2(a.prepayment) +
+        ' do sinal voltam inteiros pro seu ' + (a.metodo_pagamento === 'pix' ? 'Pix' : 'cartão') + '.'
+      : 'O horário será liberado e esta ação não pode ser desfeita.' +
+        (a.deposit ? ' O sinal de R$ ' + Number(a.deposit).toFixed(2).replace('.', ',') + ' volta pro seu cartão.' : '');
     setCancelErr(null); setCancelBusy(false);
     var s = $('ag-cancel'); s.classList.add('is-on'); s.setAttribute('aria-hidden', 'false');
     $('ag-cancel-back').focus();
@@ -461,7 +484,8 @@
   function confirmCancel() {
     var a = state.pending; if (!a || state.cancelling) return;
     state.cancelling = true; setCancelBusy(true); setCancelErr(null);
-    fetch('/appointments/' + a.id + '/cancel', { method: 'DELETE', credentials: 'same-origin', headers: { Accept: 'application/json', 'X-CSRF-Token': CSRF } })
+    var lm = a.appointment_type === 'disponivel';
+    fetch(lm ? '/disponivel/' + a.id + '/cancel' : '/appointments/' + a.id + '/cancel', { method: lm ? 'PATCH' : 'DELETE', credentials: 'same-origin', headers: { Accept: 'application/json', 'X-CSRF-Token': CSRF } })
       .then(function (r) { return r.text().then(function (t) { var d = {}; try { d = JSON.parse(t); } catch (e) {} return { ok: r.ok, status: r.status, data: d }; }); })
       .then(function (res) {
         state.cancelling = false; setCancelBusy(false);

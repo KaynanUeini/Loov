@@ -348,6 +348,9 @@ class AppointmentsController < ApplicationController
         status_rotulo:     situacao[:rotulo],
         pagamento_texto:   situacao[:texto],
         metodo_pagamento:  a.metodo_pagamento,
+        # Last Minute aceito: até quando o cliente ainda pode desistir com
+        # estorno integral (2 min depois do aceite).
+        cancelavel_ate:    a.arrependimento_ate&.iso8601,
         outro_carro:       a.vehicle_plate.presence && [a.vehicle_model.presence, a.vehicle_plate].compact.join(" · "),
         prepayment:        a.prepayment_amount.to_f,
         expires_at:        (a.acceptance_expires_at&.iso8601 if %w[pending_acceptance awaiting_pix].include?(a.status)),
@@ -410,7 +413,7 @@ class AppointmentsController < ApplicationController
     end
 
     if @appointment.disponivel?
-      message = "Agendamentos Disponíveis não podem ser cancelados por aqui."
+      message = "Last Minute aceito se cancela pela tela do pedido, só nos 2 minutos depois do aceite."
       respond_to do |format|
         format.html { redirect_to appointments_path, alert: message }
         format.json { render json: { error: message }, status: :unprocessable_entity }
@@ -434,7 +437,8 @@ class AppointmentsController < ApplicationController
     cancelou = false
     @appointment.with_lock do
       if @appointment.status == 'confirmed'
-        @appointment.update_columns(status: 'cancelled', updated_at: Time.current)
+        @appointment.update_columns(status: 'cancelled', updated_at: Time.current,
+                                    cancelled_by_role: 'client', cancelled_by_id: current_user.id)
         cancelou = true
       end
     end
@@ -449,6 +453,7 @@ class AppointmentsController < ApplicationController
 
     # Cancelou dentro do prazo: o sinal (quem tinha) volta pro cartão.
     estorno = @appointment.estornar_prepagamento!
+    @appointment.avisar_dono_cancelamento_do_cliente(estorno)
     message = mensagem_de_cancelamento(@appointment, estorno)
     respond_to do |format|
       format.html { redirect_to appointments_path, notice: message }

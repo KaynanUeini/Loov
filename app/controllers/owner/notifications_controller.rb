@@ -109,6 +109,31 @@ module Owner
         end
       end
 
+      # ── 1a'. Cliente cancelou (comum ou desistência do Last Minute) ─────────
+      # Últimas 24h, pra quem não viu o push: a vaga voltou pra agenda.
+      if car_wash
+        car_wash.appointments
+                .where(status: "cancelled", cancelled_by_role: "client")
+                .where("appointments.updated_at > ?", 24.hours.ago)
+                .includes(:user, :service)
+                .order(updated_at: :desc).limit(20).each do |a|
+          key  = "cliente_cancelou-#{a.id}"
+          hora = a.scheduled_at.in_time_zone("America/Sao_Paulo").strftime("%d/%m às %H:%M")
+          lm   = a.disponivel?
+          notifications << {
+            id:         key,
+            type:       "cliente_cancelou",
+            title:      lm ? "Cliente desistiu do Last Minute" : "Cliente cancelou um horário",
+            desc:       "#{a.display_client} · #{a.service&.title} · #{hora}" +
+                        (lm ? " · desistiu no prazo de 2 min, o valor pago voltou pra ele" : " · a vaga voltou pra sua agenda"),
+            route:      "OwnerTabs",
+            params:     { screen: "OwnerAgenda" },
+            created_at: a.updated_at.iso8601,
+            read:       reads.key?(key)
+          }
+        end
+      end
+
       # ── 1b. Ciclo da análise de IA aberto (apenas owner) ─────────────────────
       # Fica na central enquanto o ciclo atual não tiver análise (até 3 dias
       # depois de abrir), pra quem não viu o push.

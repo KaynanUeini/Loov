@@ -107,16 +107,17 @@ class LastMinuteTest < ActionDispatch::IntegrationTest
     assert StripeFake.chamadas(:cancel).any?
   end
 
-  test "dono aceita e o cliente tenta cancelar depois: aceite vale, cliente é avisado" do
+  test "dono aceita e o cliente tenta cancelar depois dos 2 minutos: aceite vale" do
     pede
     a = Appointment.find(json["appointment_id"])
     como_dono do
       patch accept_owner_disponivel_acceptance_path(a), as: :json
       assert_response :success
     end
+    travel 121.seconds
     patch cancel_disponivel_path(a), as: :json
     assert_response :unprocessable_entity
-    assert_match "aceitou", json["error"]
+    assert_equal "prazo_encerrado", json["code"]
     assert_equal "confirmed", a.reload.status
     assert_equal 1, StripeFake.chamadas(:capture).size
   end

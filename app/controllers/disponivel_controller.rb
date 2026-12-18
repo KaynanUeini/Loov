@@ -531,6 +531,26 @@ class DisponivelController < ApplicationController
       return
     end
 
+    # Aceito há menos de 2 minutos: o cliente ainda pode desistir, com o
+    # sinal devolvido inteiro (regra decidida em 18/12). Depois disso o Last
+    # Minute não cancela pelo app.
+    if appointment.status == "confirmed" && appointment.disponivel?
+      estorno = appointment.desistir_apos_aceite!(por: current_user)
+      if estorno
+        valor = format("R$ %.2f", appointment.prepayment_amount.to_f).tr(".", ",")
+        msg = case estorno
+              when :ok then "Pedido cancelado. Os #{valor} do sinal voltam pro seu #{appointment.pix? ? 'Pix' : 'cartão'}; o prazo pra aparecer depende do banco (em geral até 10 dias úteis)."
+              when :failed then "Pedido cancelado. O estorno automático dos #{valor} não foi concluído: a equipe Loov abriu um chamado e devolve manualmente. Acompanhe pelo Suporte."
+              else "Pedido cancelado. Nada foi cobrado."
+              end
+        return render json: { ok: true, status: "cancelled", refund: estorno, message: msg }
+      end
+      return render json: {
+        error: "O prazo de 2 minutos pra desistir acabou. O horário é seu: se não puder ir, o sinal fica com o lava-rápido.",
+        code: "prazo_encerrado", status: appointment.status_para_cliente
+      }, status: :unprocessable_entity
+    end
+
     unless %w[pending_acceptance awaiting_payment awaiting_pix].include?(appointment.status)
       render json: {
         error: appointment.status == "confirmed" ? "O lava-rápido aceitou seu pedido antes do cancelamento. Ele está na sua Agenda." : "Esta reserva não pode mais ser cancelada.",
