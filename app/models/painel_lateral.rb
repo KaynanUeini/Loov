@@ -27,7 +27,10 @@ class PainelLateral
 
   # ── Tempo ──────────────────────────────────────────────────────────────
   def tempo
-    return nil unless @previsao
+    # Sem previsão, o bloco aparece com o motivo em vez de sumir: sem
+    # coordenada o dono precisa conferir o endereço; se a Open-Meteo falhou,
+    # a próxima atualização do painel tenta de novo.
+    return tempo_indisponivel unless @previsao
 
     hoje   = @agora.to_date
     inicio = @agora.beginning_of_hour
@@ -59,6 +62,17 @@ class PainelLateral
   end
 
   # "Chuva a partir das 16h" / "Pode chover às 15h" / "Sem chuva nas próximas horas".
+  def tempo_indisponivel
+    if @car_wash.has_valid_coordinates?
+      { indisponivel: "falhou",
+        mensagem: "A previsão não respondeu agora. O painel tenta de novo em alguns minutos." }
+    else
+      { indisponivel: "sem_local",
+        mensagem: "O lava-rápido está sem localização no mapa, então não dá pra buscar a previsão. Confira o endereço completo (rua, número, bairro e cidade) em Meu negócio e salve.",
+        link: Rails.application.routes.url_helpers.manage_car_wash_path(@car_wash) }
+    end
+  end
+
   def titulo_chuva(horas)
     forte = horas.find { |h| h[:chuva] >= 50 }
     return "Chuva a partir das #{forte[:hora]}" if forte

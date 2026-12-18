@@ -1855,6 +1855,14 @@
 
     function blocoTempo(t) {
       if (!t) return '';
+      // Sem previsão: mostra o motivo (sem localização ou serviço fora do ar).
+      if (t.indisponivel) return `
+      <section class="od-x">
+        <div class="od-rail-eyebrow">Tempo</div>
+        <h2 class="od-rail-h">Previsão indisponível</h2>
+        <div class="od-x-card"><p class="od-x-vazio">${escapeHtml(t.mensagem)}</p>
+          ${t.link ? `<a class="od-rail-all" href="${escapeHtml(t.link)}">Abrir Meu negócio</a>` : ''}</div>
+      </section>`;
       const dias = t.dias.map(d => `
         <div class="od-x-day"><i class="fas ${escapeHtml(d.icone)}"></i>
           <div><b>${escapeHtml(d.nome)}</b><small>${d.max}° · ${d.min}°</small></div>

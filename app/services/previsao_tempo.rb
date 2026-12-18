@@ -27,7 +27,10 @@ class PrevisaoTempo
   ].freeze
 
   def self.para(car_wash)
-    return nil unless car_wash.has_valid_coordinates?
+    unless car_wash.has_valid_coordinates?
+      Rails.logger.info("[PrevisaoTempo] #{car_wash.id}: sem coordenada, previsão não buscada")
+      return nil
+    end
 
     # skip_nil: consulta que falhou não fica guardada, a próxima tenta de novo.
     Rails.cache.fetch(chave(car_wash), expires_in: VALIDADE, skip_nil: true) { buscar(car_wash) }
@@ -59,9 +62,14 @@ class PrevisaoTempo
     resposta = Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: TIMEOUT, read_timeout: TIMEOUT) do |http|
       http.get(uri.request_uri)
     end
-    return nil unless resposta.is_a?(Net::HTTPSuccess)
+    unless resposta.is_a?(Net::HTTPSuccess)
+      Rails.logger.warn("[PrevisaoTempo] #{car_wash.id}: Open-Meteo respondeu #{resposta.code}: #{resposta.body.to_s[0, 200]}")
+      return nil
+    end
 
-    interpretar(JSON.parse(resposta.body))
+    dados = interpretar(JSON.parse(resposta.body))
+    Rails.logger.warn("[PrevisaoTempo] #{car_wash.id}: resposta da Open-Meteo sem os campos esperados") unless dados
+    dados
   end
 
   # Separado da busca pra dar pra testar sem rede.

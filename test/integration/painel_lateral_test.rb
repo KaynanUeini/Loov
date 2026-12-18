@@ -54,8 +54,16 @@ class PainelLateralTest < ActionDispatch::IntegrationTest
     assert_nil PainelLateral.para(@cw, tempo: previsao)[:tempo][:aviso]
   end
 
-  test "tempo: sem previsão o bloco some" do
-    assert_nil PainelLateral.para(@cw, tempo: nil)[:tempo]
+  test "tempo: sem previsão o bloco explica o motivo" do
+    @cw.update_columns(latitude: nil, longitude: nil)
+    t = PainelLateral.para(@cw, tempo: nil)[:tempo]
+    assert_equal "sem_local", t[:indisponivel]
+    assert_equal "/car_washes/#{@cw.id}/manage", t[:link]
+
+    @cw.update_columns(latitude: -23.58, longitude: -46.63)
+    t = PainelLateral.para(@cw, tempo: nil)[:tempo]
+    assert_equal "falhou", t[:indisponivel]
+    assert_nil t[:link]
   end
 
   test "vagas: do próximo horário até fechar, com ocupação, cheio e próximo livre" do
