@@ -46,6 +46,33 @@
 
   .owner-content { margin-left:220px; flex:1; padding:2rem; max-width:760px; }
 
+
+  /* ── Menu lateral recolhível ──
+     Aberto: 220 px com nomes. Recolhido: 68 px só com ícones (o nome aparece
+     ao passar o mouse). De 901 a 1199 px o menu começa recolhido e, aberto,
+     fica por cima do conteúdo (não empurra), pra coluna da direita caber. */
+  .owner-sidebar { transition:width .18s ease; }
+  .owner-content { transition:margin-left .18s ease; }
+  .sb-toggle { position:absolute; top:18px; right:-13px; width:26px; height:26px; border-radius:50%; border:1px solid var(--od-stone); background:var(--od-paper); color:var(--od-graphite); display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0; z-index:12; transition:color .15s, border-color .15s, transform .18s; }
+  .sb-toggle:hover { color:var(--od-ink); border-color:var(--od-ink); }
+  .sb-toggle svg { width:14px; height:14px; display:block; }
+  .sidebar-mono { display:none; }
+  .owner-wrap.sb-min .owner-sidebar { width:68px; }
+  .owner-wrap.sb-min .sb-toggle { transform:rotate(180deg); }
+  .owner-wrap.sb-min .sidebar-brand { display:none; }
+  .owner-wrap.sb-min .sidebar-mono { display:flex; align-items:center; justify-content:center; width:36px; height:36px; margin:0 auto 1rem; border-radius:50%; background:var(--od-ink); color:var(--od-cream); font-family:'Space Grotesk',sans-serif; font-size:.8rem; font-weight:700; letter-spacing:.02em; }
+  .owner-wrap.sb-min .sidebar-nav { padding:0 .625rem; }
+  .owner-wrap.sb-min .snav-item { justify-content:center; padding:.7rem 0; gap:0; position:relative; }
+  .owner-wrap.sb-min .snav-t, .owner-wrap.sb-min .sidebar-footer { display:none; }
+  .owner-wrap.sb-min .snav-badge.visible { position:absolute; top:4px; right:6px; padding:0; width:8px; height:8px; font-size:0; }
+  .owner-wrap.sb-min .owner-content { margin-left:68px; }
+  @media (min-width:901px) and (max-width:1199px) {
+    .owner-content, .owner-wrap.sb-min .owner-content { margin-left:68px; }
+    .owner-wrap:not(.sb-min) .owner-sidebar { box-shadow:12px 0 40px rgba(40,35,28,.22); z-index:30; }
+    .owner-wrap:not(.sb-min)::after { content:''; position:fixed; inset:60px 0 0 0; background:rgba(40,35,28,.18); z-index:25; }
+    .owner-wrap:not(.sb-min) .sb-toggle { z-index:31; }
+  }
+
   /* ── Header (data + nome do shop + sino) ── */
   .owner-dash-topbar { display:flex; align-items:flex-start; gap:1rem; padding-top:.25rem; padding-bottom:1.5rem; }
   .owner-dash-topbar-left { flex:1; min-width:0; }
@@ -674,10 +701,11 @@
   .od-apv-strip-t span { color:var(--graphite); font-size:12.5px; }
   .od-apv-strip-go { font-size:13px; font-weight:600; white-space:nowrap; display:flex; align-items:center; gap:4px; }
   .od-apv-strip svg { display:block; }
-  /* Últimas mudanças: o que saiu da agenda e para onde foi o dinheiro.
-     Tela de 1200 px ou mais: na coluna da direita. Computador mais estreito
-     (ex.: notebook com zoom do Windows em 175-200%, ~960-1100 px): o quadro
-     desce pro meio, antes de Atendimentos. Celular (até 900 px): não mostra. */
+  /* Últimas mudanças: o que saiu da agenda e para onde foi o dinheiro. Fica
+     na coluna da direita do computador (901 px ou mais); no celular não
+     aparece. Cores do painel: rosa = dinheiro/horário perdido (falta,
+     recusa), mint = desfeito, grafite = cancelado/expirou; Last Minute com
+     o mesmo raio preto do card de atendimento. */
   .od-rail-eyebrow { font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:1px; color:var(--ash); text-transform:uppercase; }
   .od-rail-h { margin:6px 0 4px; font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:24px; letter-spacing:-0.6px; line-height:1.1; color:var(--ink); }
   .od-rail-sub { margin:0 0 16px; font-size:13px; line-height:18px; color:var(--graphite); }
@@ -688,19 +716,17 @@
   .od-mud-it:first-child { border-top:0; }
   .od-mud-hr { font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--ash); padding-top:1px; }
   .od-mud-tx { font-size:13.5px; line-height:18px; color:var(--ink); }
-  .od-mud-tx i { color:var(--od-coral-500); font-size:11px; margin-right:4px; }
-  .od-mud-tx small { display:block; margin-top:2px; color:var(--graphite); font-size:12.5px; line-height:17px; }
-  .od-mud-tx small em { font-style:normal; font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--ash); }
-  .od-mud-dot { display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:6px; vertical-align:1px; background:var(--ash); }
-  .od-mud-dot.cliente { background:var(--od-amber-500); }
-  .od-mud-dot.recusa, .od-mud-dot.falta { background:var(--od-rose-500); }
-  .od-mud-dot.desfeito { background:var(--od-mint-500); }
-  .od-mud-dot.expirou { background:var(--stone); }
-  .od-mud-slot .od-mud { margin:0 0 1.75rem; }
-  @media (max-width:900px) { .od-mud-slot { display:none; } }
+  .od-mud-top { display:flex; align-items:center; gap:6px; margin-bottom:3px; }
+  .od-mud-tag { font-family:'JetBrains Mono',monospace; font-size:.6rem; font-weight:400; letter-spacing:.1em; text-transform:uppercase; color:var(--od-graphite); }
+  .od-mud-tag.falta, .od-mud-tag.recusa { color:var(--od-rose-500); }
+  .od-mud-tag.desfeito { color:var(--od-mint-500); }
+  .od-mud-tag.expirou { color:var(--od-ash); }
+  .od-mud-zap { width:16px; height:16px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; background:var(--od-ink); color:var(--od-cream); font-size:8px; }
+  .od-mud-tx small { display:block; margin-top:2px; color:var(--od-graphite); font-size:12.5px; line-height:17px; }
+  .od-mud-tx small em { font-style:normal; font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--od-ash); }
   /* A partir de 1200 px: cobre notebook Full HD com zoom do Windows em 150%
      (sobram ~1265 px de área útil), onde a coluna antes não aparecia. */
-  @media (min-width:1200px) {
+  @media (min-width:901px) {
     .od-apv-strip { display:none !important; }
     .od-rail { display:block; flex:0 0 340px; align-self:flex-start; position:sticky; top:60px; max-height:calc(100vh - 60px); overflow-y:auto; padding:2rem 2rem 2rem 0; }
     .od-rail[hidden] { display:none; }
@@ -710,7 +736,7 @@
     .od-rail-all[hidden] { display:none; }
     .od-rail-all svg { display:block; }
   }
-  @media (min-width:1200px) and (max-width:1439px) {
+  @media (min-width:901px) and (max-width:1439px) {
     .od-rail { flex-basis:300px; padding-right:1.5rem; }
   }
 
@@ -889,7 +915,18 @@
 
 <%# ── LAYOUT PRINCIPAL ──────────────────────────────────────────────── %>
 <div class="owner-wrap">
-  <aside class="owner-sidebar">
+<script>
+  // Menu lateral: aplica o estado antes de desenhar (sem piscar aberto).
+  (function(){ var w=document.currentScript.parentNode; var n=window.innerWidth;
+    if (n>900 && (n<1200 || localStorage.getItem('loov.menu')==='min')) w.classList.add('sb-min'); })();
+</script>
+  <aside class="owner-sidebar" id="owner-sidebar">
+    <%# Recolher/abrir o menu: recolhido fica só com os ícones e libera espaço
+        pra coluna da direita (Últimas mudanças e Aprovações). %>
+    <button type="button" class="sb-toggle" id="sb-toggle" aria-label="Recolher menu" aria-expanded="true" title="Recolher menu">
+      <i data-feather="chevrons-left"></i>
+    </button>
+    <div class="sidebar-mono" aria-hidden="true"><%= (@car_wash&.name || "Loov").split.first(2).map { |w| w[0] }.join.upcase %></div>
     <div class="sidebar-brand">
       <div class="sidebar-cw-name"><%= @car_wash&.name&.upcase || "LOOV" %></div>
       <div class="sidebar-cw-role"><%= current_user.owner? ? "Proprietário" : "Atendente" %></div>
@@ -898,20 +935,20 @@
       <%# Mesmos ícones (feather) e nomes do menu de cima e do Perfil. %>
       <% _cw = current_user.owner? ? @car_wash : current_car_wash %>
       <% if _cw&.persisted? %>
-      <%= link_to manage_car_wash_path(_cw), class: "snav-item" do %><i data-feather="settings"></i> Meu negócio<% end %>
+      <%= link_to manage_car_wash_path(_cw), class: "snav-item", title: "Meu negócio" do %><i data-feather="settings"></i><span class="snav-t">Meu negócio</span><% end %>
       <% end %>
-      <%= link_to owner_car_wash_appointments_path, class: "snav-item" do %><i data-feather="calendar"></i> Agenda<% end %>
-      <%= link_to (current_user.owner? ? owner_monthly_costs_path : edit_owner_monthly_costs_path), class: "snav-item" do %><i data-feather="dollar-sign"></i> Financeiro<% end %>
+      <%= link_to owner_car_wash_appointments_path, class: "snav-item", title: "Agenda" do %><i data-feather="calendar"></i><span class="snav-t">Agenda</span><% end %>
+      <%= link_to (current_user.owner? ? owner_monthly_costs_path : edit_owner_monthly_costs_path), class: "snav-item", title: "Financeiro" do %><i data-feather="dollar-sign"></i><span class="snav-t">Financeiro</span><% end %>
       <% if current_user.owner? %>
-      <%= link_to owner_financial_tracking_path, class: "snav-item" do %><i data-feather="cpu"></i> IA insights<% end %>
+      <%= link_to owner_financial_tracking_path, class: "snav-item", title: "IA insights" do %><i data-feather="cpu"></i><span class="snav-t">IA insights</span><% end %>
       <% end %>
-      <%= link_to owner_messages_path, class: "snav-item" do %><i data-feather="message-square"></i> Mensagens<% end %>
+      <%= link_to owner_messages_path, class: "snav-item", title: "Mensagens" do %><i data-feather="message-square"></i><span class="snav-t">Mensagens</span><% end %>
       <% if current_user.owner? %>
-      <%= link_to owner_loyalty_program_path, class: "snav-item" do %><i data-feather="gift"></i> Programa de fidelidade<% end %>
-      <%= link_to owner_ficha_path, class: "snav-item" do %><i data-feather="clipboard"></i> Ficha do carro<% end %>
-      <%= link_to owner_attendant_invitations_path, class: "snav-item" do %><i data-feather="users"></i> Funcionários<% end %>
+      <%= link_to owner_loyalty_program_path, class: "snav-item", title: "Programa de fidelidade" do %><i data-feather="gift"></i><span class="snav-t">Programa de fidelidade</span><% end %>
+      <%= link_to owner_ficha_path, class: "snav-item", title: "Ficha do carro" do %><i data-feather="clipboard"></i><span class="snav-t">Ficha do carro</span><% end %>
+      <%= link_to owner_attendant_invitations_path, class: "snav-item", title: "Funcionários" do %><i data-feather="users"></i><span class="snav-t">Funcionários</span><% end %>
       <%= link_to owner_pending_changes_path, class: "snav-item", id: "approval-nav-btn", style: "display:none;" do %>
-        <i data-feather="check-square"></i> Aprovações
+        <i data-feather="check-square"></i><span class="snav-t">Aprovações</span>
         <span class="snav-badge yellow" id="snav-approval-badge"></span>
       <% end %>
       <% end %>
@@ -1022,9 +1059,6 @@
     <a class="od-past-strip hidden" id="od-past-banner" href="#" onclick="openPastSheet(); return false;" role="button">
       <i></i><span>Pendências de dias anteriores</span><i data-feather="chevron-right" style="width:18px;height:18px"></i>
     </a>
-
-    <%# Últimas mudanças em computador estreito (abaixo de 1200 px); o JS move o quadro pra cá. %>
-    <% if current_user.owner? %><div class="od-mud-slot" id="od-mud-slot"></div><% end %>
 
     <%# Seção Atendimentos %>
     <div class="owner-dash-section-head">
@@ -1713,6 +1747,33 @@
     }
   }
 
+
+  // ── Menu lateral recolhível ─────────────────────────────────────────
+  // Escolha salva no navegador. Sem escolha: recolhido abaixo de 1200 px.
+  // Abaixo de 1200 px o menu aberto fica por cima; clicar fora recolhe.
+  (function () {
+    const wrap = document.querySelector('.owner-wrap');
+    const btn  = document.getElementById('sb-toggle');
+    if (!wrap || !btn) return;
+    const estreito = () => window.innerWidth < 1200;
+    function aplicar(min) {
+      wrap.classList.toggle('sb-min', min);
+      btn.setAttribute('aria-expanded', String(!min));
+      btn.setAttribute('aria-label', min ? 'Abrir menu' : 'Recolher menu');
+      btn.title = min ? 'Abrir menu' : 'Recolher menu';
+    }
+    const salvo = localStorage.getItem('loov.menu');
+    aplicar(estreito() ? true : salvo === 'min');
+    btn.addEventListener('click', () => {
+      const min = !wrap.classList.contains('sb-min');
+      aplicar(min);
+      if (!estreito()) localStorage.setItem('loov.menu', min ? 'min' : 'max');
+    });
+    document.addEventListener('click', (e) => {
+      if (estreito() && !wrap.classList.contains('sb-min') && !e.target.closest('#owner-sidebar')) aplicar(true);
+    });
+  })();
+
   // ── Últimas mudanças (coluna da direita, só no computador) ─────────────
   // A coluna aparece se houver mudança ou aprovação pendente.
   let railApv = false, railMud = false;
@@ -1720,28 +1781,19 @@
     const rail = document.getElementById('od-rail');
     if (rail) rail.hidden = !railApv && !railMud;
   }
-  // Abaixo de 1200 px a coluna da direita não cabe: o quadro vai pro meio.
-  const mqRail = window.matchMedia('(min-width:1200px)');
-  function posicionarMudancas() {
-    const box = document.getElementById('od-mud');
-    const rail = document.getElementById('od-rail');
-    const slot = document.getElementById('od-mud-slot');
-    if (!box || !rail || !slot) return;
-    if (mqRail.matches) { if (box.parentNode !== rail) rail.prepend(box); }
-    else if (box.parentNode !== slot) slot.appendChild(box);
-  }
-  if (mqRail.addEventListener) mqRail.addEventListener('change', posicionarMudancas);
-  posicionarMudancas();
+  // Etiqueta curta de cada tipo de mudança (mono, como ATENDIDO no card).
+  const MUD_TAG = { falta:'Falta', recusa:'Recusado', cliente:'Cliente cancelou', loja:'Loja cancelou', expirou:'Expirou', desfeito:'Desfeito' };
   function renderMudancas(itens) {
     const box = document.getElementById('od-mud');
     if (!box) return;
-    posicionarMudancas();
     railMud = itens.length > 0;
     box.hidden = !railMud;
     document.getElementById('od-mud-list').innerHTML = itens.map(m => `
       <div class="od-mud-it">
         <div class="od-mud-hr">${escapeHtml(m.hora)}</div>
-        <div class="od-mud-tx"><span class="od-mud-dot ${escapeHtml(m.tipo)}"></span>${m.lm ? '<i class="fas fa-bolt" aria-label="Last Minute"></i>' : ''}${escapeHtml(m.texto)}
+        <div class="od-mud-tx">
+          <div class="od-mud-top"><span class="od-mud-tag ${escapeHtml(m.tipo)}">${escapeHtml(MUD_TAG[m.tipo] || '')}</span>${m.lm ? '<span class="od-mud-zap" title="Last Minute" aria-label="Last Minute"><i class="fas fa-bolt"></i></span>' : ''}</div>
+          ${escapeHtml(m.texto)}
           <small>${escapeHtml(m.detalhe)} · <em>${escapeHtml(m.codigo)}</em></small></div>
       </div>`).join('');
     atualizarRail();
