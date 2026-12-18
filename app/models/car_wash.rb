@@ -21,6 +21,9 @@ class CarWash < ApplicationRecord
   validates :name,              presence: true
   validates :address,           presence: true
   validates :capacity_per_slot, presence: true, numericality: { greater_than: 0 }
+  # Teto de 99 carros por horário, o mesmo da tela (antes 999 virava 99 calado).
+  validates :capacity_per_slot, numericality: { only_integer: true, less_than_or_equal_to: 99,
+                                                message: "vai de 1 a 99 carros por horário" }, if: :capacity_per_slot_changed?
   # Ajuste geral do Last Minute (versão anterior) — agora é por serviço
   # (services.last_minute_pct).
   self.ignored_columns += ["last_minute_pct"]

@@ -1,6 +1,14 @@
 class HomeController < ApplicationController
   def index
-    Rails.logger.info("Renderizando Home#index para usuário: #{current_user&.email}")
+    # Dono e atendente veem o dashboard, que não usa nada da vitrine dos
+    # clientes. Antes, toda abertura do painel montava as listas e as médias
+    # de avaliação de todas as lojas (consultas que crescem com o número de
+    # lojas); com o banco lento isso passava do rack-timeout e virava 500 —
+    # o 500 do dashboard de 17/12, enquanto Agenda e Financeiro funcionavam.
+    if user_signed_in? && (current_user.owner? || current_user.attendant?)
+      carregar_dashboard
+      return
+    end
 
     # ── IDs de lava-rápidos abertos AGORA ─────────────────────────────────
     now       = Time.current.in_time_zone("America/Sao_Paulo")
@@ -61,65 +69,8 @@ class HomeController < ApplicationController
       .sort_by { |cw| @open_car_wash_ids.include?(cw.id) ? 0 : 1 }
       .first(50)
 
-    @top_car_washes = CarWash.where(active: true)
-      .select { |cw| cw.reviews.any? }
-      .sort_by { |cw| [@open_car_wash_ids.include?(cw.id) ? 0 : 1, -cw.reviews.average(:rating).to_f] }
-      .first(20)
 
     @location_name = params[:location_name].presence
-
-    # ── DASHBOARD OWNER/ATTENDANT ──────────────────────────────────────────
-    if user_signed_in? && (current_user.owner? || current_user.attendant?)
-      @car_wash = current_car_wash
-      if @car_wash
-        today_start     = Time.current.beginning_of_day
-        today_end       = Time.current.end_of_day
-        @today_total    = @car_wash.appointments.where(scheduled_at: today_start..today_end).where.not(status: "cancelled").count
-        # Mesma regra do painel (Owner::CheckinsController#index): avulso em
-        # andamento fica em "Em aberto" e fora do faturado até terminar.
-        atendidos_hoje  = @car_wash.appointments
-                            .where(scheduled_at: today_start..today_end, status: "attended")
-                            .includes(:service, :vehicle_check, :car_wash)
-                            .to_a
-        andamento       = atendidos_hoje.select(&:em_andamento?)
-        concluidos      = atendidos_hoje - andamento
-        @today_attended = concluidos.size
-        @today_pending  = @car_wash.appointments.where(scheduled_at: today_start..today_end, status: "confirmed").count + andamento.size
-        @today_revenue  = concluidos.sum { |a| a.effective_price - a.commission_amount.to_f }
-        @upcoming_count = @car_wash.appointments
-                            .where(status: "confirmed")
-                            .where(scheduled_at: Time.current..7.days.from_now)
-                            .count
-
-        # ── CHECKLIST DE ATIVAÇÃO ─────────────────────────────────────────
-        if current_user.owner?
-          step_hours   = @car_wash.operating_hours.any?
-          step_service = @car_wash.services.any?
-          @activation_complete = step_hours && step_service
-
-          unless @activation_complete
-            @activation_steps = [
-              {
-                key:   :hours,
-                done:  step_hours,
-                label: "Cadastre seus horários de funcionamento",
-                cta:   "Configurar",
-                url:   manage_car_wash_path(@car_wash, anchor: "hours"),
-                icon:  "fa-clock"
-              },
-              {
-                key:   :service,
-                done:  step_service,
-                label: "Adicione pelo menos um serviço",
-                cta:   "Adicionar",
-                url:   manage_car_wash_path(@car_wash, anchor: "services"),
-                icon:  "fa-tag"
-              }
-            ]
-          end
-        end
-      end
-    end
 
     # ── ABA DISPONÍVEIS ────────────────────────────────────────────────────
     @disponivel_slots        = []
@@ -163,6 +114,61 @@ class HomeController < ApplicationController
           min_price:   cabem.map { |s| precos.para(s, available_slot, last_minute: true).preco }.min,
           distance_km: cw.distance_to([lat, lon], :km).round(1)
         }
+      end
+    end
+  end
+
+  private
+
+  # Números do dashboard do dono/atendente (home "/").
+  def carregar_dashboard
+    @car_wash = current_car_wash
+    if @car_wash
+      today_start     = Time.current.beginning_of_day
+      today_end       = Time.current.end_of_day
+      @today_total    = @car_wash.appointments.where(scheduled_at: today_start..today_end).where.not(status: "cancelled").count
+      # Mesma regra do painel (Owner::CheckinsController#index): avulso em
+      # andamento fica em "Em aberto" e fora do faturado até terminar.
+      atendidos_hoje  = @car_wash.appointments
+                          .where(scheduled_at: today_start..today_end, status: "attended")
+                          .includes(:service, :vehicle_check, :car_wash)
+                          .to_a
+      andamento       = atendidos_hoje.select(&:em_andamento?)
+      concluidos      = atendidos_hoje - andamento
+      @today_attended = concluidos.size
+      @today_pending  = @car_wash.appointments.where(scheduled_at: today_start..today_end, status: "confirmed").count + andamento.size
+      @today_revenue  = concluidos.sum { |a| a.effective_price - a.commission_amount.to_f }
+      @upcoming_count = @car_wash.appointments
+                          .where(status: "confirmed")
+                          .where(scheduled_at: Time.current..7.days.from_now)
+                          .count
+
+      # ── CHECKLIST DE ATIVAÇÃO ─────────────────────────────────────────
+      if current_user.owner?
+        step_hours   = @car_wash.operating_hours.any?
+        step_service = @car_wash.services.any?
+        @activation_complete = step_hours && step_service
+
+        unless @activation_complete
+          @activation_steps = [
+            {
+              key:   :hours,
+              done:  step_hours,
+              label: "Cadastre seus horários de funcionamento",
+              cta:   "Configurar",
+              url:   manage_car_wash_path(@car_wash, anchor: "hours"),
+              icon:  "fa-clock"
+            },
+            {
+              key:   :service,
+              done:  step_service,
+              label: "Adicione pelo menos um serviço",
+              cta:   "Adicionar",
+              url:   manage_car_wash_path(@car_wash, anchor: "services"),
+              icon:  "fa-tag"
+            }
+          ]
+        end
       end
     end
   end

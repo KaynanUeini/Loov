@@ -6,6 +6,8 @@ class OperatingHour < ApplicationRecord
   validates :closes_at, presence: true
   # Capacidade do dia. Nil = usa o default do lava-rápido (capacity_per_slot).
   validates :capacity, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
+  validates :capacity, numericality: { less_than_or_equal_to: 99, message: "vai de 1 a 99 carros por horário" },
+                       allow_nil: true, if: :capacity_changed?
   validate :closes_after_opens
 
   # Capacidade que a agenda aplica neste dia: a própria, ou o default do

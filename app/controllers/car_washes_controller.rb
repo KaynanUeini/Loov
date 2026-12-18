@@ -105,6 +105,8 @@ class CarWashesController < ApplicationController
           janela = PrecoDinamico::ESCADA.map(&:first).max + 3.hours
           Appointment.with_preloaded_occupancy(com_hora_off.map(&:id), from: now_br - 1.minute, to: now_br + janela) do
             com_hora_off.each do |cw|
+              # Pausada: sem selo de Hora Off até voltar a receber.
+              next if cw.pausado?(now_br)
               motor = PrecoDinamico.new(cw, agora: now_br)
               next unless motor.desconto_em_breve?
               hora_off_ids << cw.id
@@ -131,6 +133,10 @@ class CarWashesController < ApplicationController
           end
           # CarWashClosure ativo bate hoje? Marca como fechado.
           open_now = false if open_now && closed_today_ids.include?(cw.id)
+          # Pausada pelo dono: não recebe agora, então não entra em "Aberto
+          # agora"; o card diz até quando.
+          pausado_ate = (cw.paused_until.in_time_zone("America/Sao_Paulo").strftime("%H:%M") if open_now && cw.pausado?)
+          open_now = false if pausado_ate
 
           rating_info = rating_map[cw.id] || { avg: 0.0, count: 0 }
 
@@ -151,6 +157,7 @@ class CarWashesController < ApplicationController
             latitude:      cw.latitude,
             longitude:     cw.longitude,
             open_now:      open_now,
+            pausado_ate:   pausado_ate,
             hora_off:      hora_off_ids.include?(cw.id),
             hora_off_oferta: hora_off_oferta[cw.id],
             rating_avg:    rating_info[:avg],
@@ -248,6 +255,9 @@ class CarWashesController < ApplicationController
     now_sp     = Time.current.in_time_zone("America/Sao_Paulo")
     today_oh   = cw.operating_hours.find_by(day_of_week: now_sp.wday)
     open_now   = open_at_time?(today_oh, now_sp) && !cw.closed_on?(now_sp.to_date)
+    # Pausa do dono: a loja está no horário, mas não recebe agora. A página
+    # mostra "Pausado" com a volta, em vez de "Aberto agora".
+    pausado    = open_now && cw.pausado?(now_sp)
 
     # Próxima vaga (em minutos a partir de agora) — null se fechado o dia inteiro.
     next_slot_minutes = next_available_slot_minutes(cw, now_sp)
@@ -257,7 +267,9 @@ class CarWashesController < ApplicationController
     tem_posicao  = params[:latitude].present? && params[:longitude].present?
     fora_do_raio = tem_posicao && (dist_exata.nil? || dist_exata > RelevanciaLastMinute::RAIO_KM)
     lm_possivel  = cw.services.any?(&:last_minute?)
-    ofertas = ofertas_hora_off(cw, com_last_minute: tem_posicao && !fora_do_raio)
+    ofertas = ofertas_hora_off(cw, com_last_minute: tem_posicao && !fora_do_raio && !pausado)
+    # Oferta de Hora Off dentro da pausa não é agendável: sai da vitrine.
+    ofertas = ofertas.reject { |_, o| cw.pausado_para?(Time.zone.parse(o[:slot]), now_sp) } if pausado
 
     {
       id:                cw.id,
@@ -285,12 +297,14 @@ class CarWashesController < ApplicationController
       rating_avg:         rating_avg,
       reviews_count:      reviews_count,
       open_now:           open_now,
+      pausado:            pausado,
+      pausado_ate:        (cw.paused_until.in_time_zone("America/Sao_Paulo").strftime("%H:%M") if pausado),
       next_slot_minutes:  next_slot_minutes,
       # Elegível pro Last Minute: aberto agora + vende lavagem. Frontend usa
       # pra liberar slots disponivel_only como link pro fluxo Disponível.
       # Mesma regra da listagem (Service.last_minute) — antes era duração
       # curta, e um lava-rápido só de polimento entrava por engano.
-      disponivel_eligible: open_now && lm_possivel && tem_posicao && !fora_do_raio,
+      disponivel_eligible: open_now && !pausado && lm_possivel && tem_posicao && !fora_do_raio,
       # Teria Last Minute, mas o cliente está longe ou sem localização: a
       # página explica (e, sem localização, oferece ativar).
       lm_fora_do_raio:     !!(open_now && lm_possivel && fora_do_raio),

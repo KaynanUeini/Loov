@@ -889,7 +889,9 @@
         '<div class="cw-logo">' + LoovLogos.logoOf(CW) + '</div>' +
         '<div style="flex:1;min-width:0"><h1 class="cw-title">' + esc(CW.name) + '</h1>' +
           '<div class="cw-hood">' + esc([CW.bairro, CW.cidade].filter(Boolean).join(' · ') || CW.address || '') + '</div></div>' +
-        '<span class="cw-badge ' + (open ? 'is-open' : 'is-closed') + '">' + icon(open ? 'check' : 'moon', 11) + (open ? 'Aberto' : 'Fechado') + '</span>' +
+        (CW.pausado
+          ? '<span class="cw-badge is-closed">' + icon('pause', 11) + 'Pausado' + (CW.pausado_ate ? ' até ' + esc(CW.pausado_ate) : '') + '</span>'
+          : '<span class="cw-badge ' + (open ? 'is-open' : 'is-closed') + '">' + icon(open ? 'check' : 'moon', 11) + (open ? 'Aberto' : 'Fechado') + '</span>') +
       '</div>' +
       '<div class="cw-statrow">' +
         '<div class="cw-stat"><div class="cw-stat-top">' + icon('star', 13, { color: 'var(--graphite)' }) + '<span class="cw-stat-val">' + (n > 0 ? Number(CW.rating_avg).toFixed(1).replace('.', ',') : '—') + '</span></div>' +
@@ -1094,7 +1096,8 @@
     var cap = Number(CW.capacity_per_slot) || 0;
     return '<div class="cw-about">' +
       '<div class="cw-info"><div class="cw-info-head"><span class="cw-info-lab">Horários</span>' +
-        '<span class="cw-now ' + (open ? 'is-open' : 'is-closed') + '"><i></i>' + (open ? 'Aberto agora' : 'Fechado agora') + '</span></div>' + hours +
+        '<span class="cw-now ' + (open && !CW.pausado ? 'is-open' : 'is-closed') + '"><i></i>' +
+          (CW.pausado ? 'Pausado agora' + (CW.pausado_ate ? ' · volta às ' + esc(CW.pausado_ate) : '') : open ? 'Aberto agora' : 'Fechado agora') + '</span></div>' + hours +
         (list.length ? '<button type="button" class="cw-semana" data-semana aria-expanded="false">Ver a semana</button>' : '') + '</div>' +
       '<div class="cw-info"><div class="cw-info-lab">Endereço</div>' +
         '<div class="cw-addr">' + esc(CW.logradouro ? CW.logradouro + (CW.numero ? ', ' + CW.numero : '') : CW.address || '—') + '</div>' +

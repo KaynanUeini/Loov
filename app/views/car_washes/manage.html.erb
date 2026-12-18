@@ -1814,7 +1814,10 @@
   root.addEventListener('focusout', e => {
     // Capacidade vazia ao sair do campo volta pra 1 — o backend exige > 0.
     if (e.target.dataset.f === 'capacity') {
-      st.capacity = String(Math.min(99, Math.max(1, parseInt(st.capacity, 10) || 1)));
+      const digitado = parseInt(st.capacity, 10);
+      st.capacity = String(Math.min(99, Math.max(1, digitado || 1)));
+      // Ajuste avisado: antes 0 virava 1 e 999 virava 99 sem dizer nada.
+      if (String(digitado) !== st.capacity) toast('error', `A capacidade vai de 1 a 99 carros por horário. Ajustamos para ${st.capacity}.`, 4000);
       // Sem re-render aqui: trocar o DOM no meio do clique engoliria o
       // clique no botão que tirou o foco (o "+" do stepper, por exemplo).
       e.target.value = st.capacity;
@@ -1958,6 +1961,7 @@
     if (!category)              return toast('error', 'Selecione uma categoria.');
     if (!title)                 return toast('error', 'Informe o nome do serviço.');
     if (isNaN(p) || p < 0)      return toast('error', 'Informe um preço válido.');
+    if (p === 0)                return toast('error', 'O preço precisa ser maior que zero.');
     if (isNaN(dur) || dur < 1)  return toast('error', 'Informe uma duração válida em minutos.');
     const data = { title, category, description, price: p.toFixed(2), duration: String(dur) };
     if (form.dataset.svcForm === 'new') {

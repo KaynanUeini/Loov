@@ -495,7 +495,12 @@
       ? (pix && pre > 0 ? nome + ' recebe o código Pix e tem 3 minutos pra pagar ' + brl(pre) + '. A vaga só entra na agenda quando o Pix cair.'
         : pre > 0 ? 'Os ' + brl(pre) + ' são cobrados no cartão agora. Depois, desistir só com estorno pro cliente, e a taxa do cartão não volta.'
                  : 'O horário sai da vitrine e entra na agenda do dia. Depois disso, desistir só cancelando com o cliente.')
-      : nome + ' é avisado na hora e não é cobrado. Não dá pra desfazer.';
+      // Recusa: o aviso ao cliente é imediato; a reserva no cartão é desfeita
+      // agora, mas o banco leva um tempo pra devolver o limite. Nada de taxa
+      // Loov: a comissão só existe em pedido aceito.
+      : (!pix && pre > 0
+          ? nome + ' é avisado agora e não é cobrado: a reserva de ' + brl(pre) + ' no cartão é desfeita na hora, e o banco devolve o limite em até alguns dias úteis. Sem taxa Loov. Não dá pra desfazer.'
+          : nome + ' é avisado agora e não paga nada. Sem taxa Loov. Não dá pra desfazer.');
     $('lma-c-ok').textContent = aceitar ? 'Aceitar' : 'Recusar';
     $('lma-confirm').classList.toggle('aceitar', aceitar);
     $('lma-actions').hidden = true; $('lma-result').hidden = true; $('lma-confirm').hidden = false;

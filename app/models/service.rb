@@ -53,6 +53,9 @@ class Service < ApplicationRecord
 
   validates :title, :price, :duration, presence: true
   validates :price, numericality: { greater_than_or_equal_to: 0 }
+  # Preço zero passava calado (QA P2.9). Só vale quando o preço muda, pra não
+  # travar a edição de um serviço antigo que já esteja assim.
+  validates :price, numericality: { greater_than: 0, message: "precisa ser maior que zero" }, if: :price_changed?
   validates :duration, numericality: { greater_than: 0 }
   validates :category, inclusion: { in: CATEGORIES }, allow_blank: true
   # Ajuste do Last Minute em %, por serviço: livre pra cima e pra baixo. Os

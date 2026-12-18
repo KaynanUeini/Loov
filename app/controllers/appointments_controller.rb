@@ -31,6 +31,12 @@ class AppointmentsController < ApplicationController
   def index
     respond_to do |format|
       format.html do
+        # "Meus agendamentos" é do cliente. Dono e atendente têm a Agenda da
+        # loja; antes a página do cliente abria vazia, com o aviso "Acesso não
+        # autorizado" das chamadas de cliente.
+        if current_user.owner? || current_user.attendant?
+          return redirect_to owner_car_wash_appointments_path
+        end
         # A página do site é o porte da aba Agenda do app e lê o mesmo JSON,
         # embutido nela (sem esperar uma segunda requisição).
         @payload = appointments_payload
