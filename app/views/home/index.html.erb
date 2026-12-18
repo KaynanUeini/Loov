@@ -686,6 +686,22 @@
     .od-rail-all:hover { border-color:var(--ink); }
     .od-rail-all[hidden] { display:none; }
     .od-rail-all svg { display:block; }
+    /* Últimas mudanças: o que saiu da agenda e para onde foi o dinheiro. */
+    .od-mud[hidden] { display:none; }
+    .od-mud + .od-rail-apv:not([hidden]) { margin-top:28px; }
+    .od-mud-list { border:1px solid var(--stone); border-radius:18px; background:var(--paper); overflow:hidden; }
+    .od-mud-it { display:grid; grid-template-columns:44px 1fr; gap:8px; padding:12px 14px; border-top:1px solid var(--stone); }
+    .od-mud-it:first-child { border-top:0; }
+    .od-mud-hr { font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--ash); padding-top:1px; }
+    .od-mud-tx { font-size:13.5px; line-height:18px; color:var(--ink); }
+    .od-mud-tx i { color:var(--od-coral-500); font-size:11px; margin-right:4px; }
+    .od-mud-tx small { display:block; margin-top:2px; color:var(--graphite); font-size:12.5px; line-height:17px; }
+    .od-mud-tx small em { font-style:normal; font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--ash); }
+    .od-mud-dot { display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:6px; vertical-align:1px; background:var(--ash); }
+    .od-mud-dot.cliente { background:var(--od-amber-500); }
+    .od-mud-dot.recusa, .od-mud-dot.falta { background:var(--od-rose-500); }
+    .od-mud-dot.desfeito { background:var(--od-mint-500); }
+    .od-mud-dot.expirou { background:var(--stone); }
   }
 
   /* Vale de fidelidade no cartão do atendimento */
@@ -1018,12 +1034,20 @@
 
   <% if current_user.owner? %>
   <%# Aprovações em tela grande: coluna no espaço à direita do conteúdo. %>
-  <aside class="od-rail" id="od-rail" hidden aria-labelledby="od-rail-h">
+  <aside class="od-rail" id="od-rail" hidden aria-label="Últimas mudanças e aprovações">
+    <section class="od-mud" id="od-mud" hidden aria-labelledby="od-mud-h">
+      <div class="od-rail-eyebrow">Últimas 12 horas</div>
+      <h2 class="od-rail-h" id="od-mud-h">Últimas mudanças</h2>
+      <p class="od-rail-sub">O que saiu da agenda e para onde foi o dinheiro.</p>
+      <div class="od-mud-list" id="od-mud-list"></div>
+    </section>
+    <div class="od-rail-apv" id="od-rail-apv" hidden>
     <div class="od-rail-eyebrow">Esperando você</div>
     <h2 class="od-rail-h" id="od-rail-h">Aprovações</h2>
     <p class="od-rail-sub" id="od-rail-sub"></p>
     <div class="od-rail-list" id="od-rail-list"></div>
     <a class="od-rail-all" id="od-rail-all" href="<%= owner_pending_changes_path %>">Ver todas<i data-feather="arrow-right" style="width:14px;height:14px"></i></a>
+    </div>
   </aside>
   <% end %>
 </div>
@@ -1666,6 +1690,7 @@
       document.getElementById('od-kpi-attended').textContent = summary.attended ?? 0;
       document.getElementById('od-kpi-pending').textContent  = summary.pending ?? 0;
       document.getElementById('od-kpi-noshow').textContent   = summary.no_show ?? 0;
+      renderMudancas(data.mudancas || []);
 
 
       render();
@@ -1673,6 +1698,27 @@
       if (!silent) showToast('Não foi possível carregar o painel.', 'error');
       console.error('[loadDashboard]', e);
     }
+  }
+
+  // ── Últimas mudanças (coluna da direita, só no computador) ─────────────
+  // A coluna aparece se houver mudança ou aprovação pendente.
+  let railApv = false, railMud = false;
+  function atualizarRail() {
+    const rail = document.getElementById('od-rail');
+    if (rail) rail.hidden = !railApv && !railMud;
+  }
+  function renderMudancas(itens) {
+    const box = document.getElementById('od-mud');
+    if (!box) return;
+    railMud = itens.length > 0;
+    box.hidden = !railMud;
+    document.getElementById('od-mud-list').innerHTML = itens.map(m => `
+      <div class="od-mud-it">
+        <div class="od-mud-hr">${escapeHtml(m.hora)}</div>
+        <div class="od-mud-tx"><span class="od-mud-dot ${escapeHtml(m.tipo)}"></span>${m.lm ? '<i class="fas fa-bolt" aria-label="Last Minute"></i>' : ''}${escapeHtml(m.texto)}
+          <small>${escapeHtml(m.detalhe)} · <em>${escapeHtml(m.codigo)}</em></small></div>
+      </div>`).join('');
+    atualizarRail();
   }
 
   // ── Modal: edit service ───────────────────────────────────────────────
@@ -2016,7 +2062,9 @@
     }
     const rail = document.getElementById('od-rail');
     if (!rail) return;
-    rail.hidden = !n;
+    railApv = n > 0;
+    document.getElementById('od-rail-apv').hidden = !n;
+    atualizarRail();
     document.getElementById('od-rail-sub').textContent = n + (n === 1 ? ' mudança da equipe' : ' mudanças da equipe') + '. Aprovar aplica na hora.';
     const all = document.getElementById('od-rail-all');
     all.hidden = n <= 3;

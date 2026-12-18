@@ -86,6 +86,9 @@ module Owner
         appointments:    appointments,
         unresolved_past: unresolved_past,
         services:        services,
+        # Últimas mudanças (só o dono: fala de dinheiro). O painel do
+        # computador mostra na coluna da direita.
+        mudancas:        current_user.owner? ? UltimasMudancas.para(car_wash) : [],
         # Ficha do carro: o card do app oferece a ficha de entrada quando ligada.
         vehicle_check: {
           enabled:          car_wash.vehicle_check_enabled,
