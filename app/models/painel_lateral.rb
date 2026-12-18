@@ -151,6 +151,8 @@ class PainelLateral
     fechado = @car_wash.closed_on?(dia) ||
               @car_wash.operating_hours.none? { |h| h.day_of_week == dia.wday && h.opens_at && h.closes_at }
 
+    # Sem contagem de Last Minute: ele só existe pros próximos 30 min
+    # (CarWash::JANELA_LAST_MINUTE), nunca é marcado pro dia seguinte.
     marcados = @car_wash.appointments.occupying_capacity
                         .where(scheduled_at: dia.in_time_zone.all_day)
                         .includes(:service).order(:scheduled_at).to_a
@@ -161,7 +163,6 @@ class PainelLateral
       fechado:   fechado,
       total:     marcados.size,
       valor:     marcados.sum(&:effective_price).round(2),
-      lm:        marcados.count(&:disponivel?),
       primeiro:  marcados.first&.scheduled_at&.strftime("%H:%M"),
       chuva:     chuva
     }

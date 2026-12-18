@@ -92,16 +92,16 @@ class PainelLateralTest < ActionDispatch::IntegrationTest
     assert_equal({ aberto: false, motivo: "Expediente encerrado" }, PainelLateral.para(@cw, tempo: nil)[:vagas])
   end
 
-  test "amanhã: total, valor previsto, last minute e primeiro horário" do
+  test "amanhã: total, valor previsto e primeiro horário" do
     cria_agendamento(@cw, @svc, @cli, Time.zone.local(2026, 12, 19, 10, 0))
-    cria_agendamento(@cw, @svc, @cli, Time.zone.local(2026, 12, 19, 8, 30), tipo: "disponivel", price_override: 32)
+    cria_agendamento(@cw, @svc, @cli, Time.zone.local(2026, 12, 19, 8, 30), price_override: 32)
     cria_agendamento(@cw, @svc, @cli, Time.zone.local(2026, 12, 19, 9, 0), status: "cancelled")
 
     a = PainelLateral.para(@cw, tempo: previsao)[:amanha]
     assert_equal "sáb 19 dez", a[:rotulo]
     assert_equal 2, a[:total]
     assert_equal 72.0, a[:valor]
-    assert_equal 1, a[:lm]
+    refute a.key?(:lm)
     assert_equal "08:30", a[:primeiro]
     assert_equal 85, a[:chuva]
     refute a[:fechado]
