@@ -979,6 +979,7 @@
           voltar: location.pathname + location.search + (bk.service ? '#agendar-' + bk.service.id : ''),
           toast: function (msg, tipo) { window.LoovReservaLM.aviso(msg, tipo); },
           aoReservar: irPraEspera,
+          aoPedidoAtivo: function () { setTimeout(function () { location.href = '/disponivel' + COORDS_QS; }, 1800); },
           aoFalhar: function () { if (bk.service) loadTimes(); if (pn.svc) pnHorarios(); }
         });
       })
@@ -1542,10 +1543,18 @@
     if (bk.submitting) return;
     if (comSinal() && !RULES.has_card) { location.href = cardUrl(); return; }
     bk.submitting = true; bk.error = null; pintarFolha();
+    // Uma chave por escolha (serviço + dia + hora): repetir o clique, perder a
+    // conexão no meio ou reenviar devolve o mesmo agendamento no servidor, em
+    // vez de criar outro. Escolha nova, chave nova.
+    var escolha = [bk.service.id, ymd(dates[bk.dateIdx]), bk.time].join('|');
+    if (!bk.chave || bk.chaveDe !== escolha) {
+      bk.chaveDe = escolha;
+      bk.chave = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2);
+    }
     fetch('/car_washes/' + CW.id + '/appointments', {
       method: 'POST', credentials: 'same-origin',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF },
-      body: JSON.stringify({ appointment: { car_wash_id: CW.id, service_id: bk.service.id, date: ymd(dates[bk.dateIdx]), time: bk.time }, use_reward: usaVale() })
+      body: JSON.stringify({ appointment: { car_wash_id: CW.id, service_id: bk.service.id, date: ymd(dates[bk.dateIdx]), time: bk.time }, use_reward: usaVale(), idempotency_key: bk.chave })
     }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (data) { return { ok: r.ok, data: data }; }); })
       .then(function (res) {
         if (res.data.code === 'card_required') { location.href = cardUrl(); return; }
@@ -1560,11 +1569,14 @@
           });
         }
         bk.submitting = false;
-        if (res.ok) { fecharFolha(); renderDone(res.data); return; }
+        if (res.ok) { bk.chave = null; fecharFolha(); renderDone(res.data); return; }
         bk.error = res.data.error || 'Não foi possível agendar.';
-        // O horário entrou na trava de 45 min enquanto o cliente confirmava:
-        // a folha fecha e a lista volta nova, com o aviso.
-        if (res.data.code === 'slot_locked') {
+        // Recusa definitiva (cartão, regra): a próxima tentativa é outra.
+        if (res.data.code !== 'duplicate') bk.chave = null;
+        // O horário entrou na trava de 45 min ou lotou enquanto o cliente
+        // confirmava, ou ele já tem este horário (outra aba): a folha fecha e
+        // a lista volta nova, com o aviso.
+        if (res.data.code === 'slot_locked' || res.data.code === 'slot_full' || res.data.code === 'duplicate') {
           var aviso = bk.error;
           fecharFolha();
           recarregarHorarios();

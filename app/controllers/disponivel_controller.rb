@@ -291,6 +291,7 @@ class DisponivelController < ApplicationController
     appointment   = nil
     slot_taken    = false
     save_error    = nil
+    ja_ativo      = nil
 
     # Transação + row-level lock na car_wash serializa todas as tentativas
     # de reserva concorrentes para o mesmo lava-rápido. Sem isso, dois
@@ -298,14 +299,30 @@ class DisponivelController < ApplicationController
     # slot_available? simultaneamente e ambos criar agendamento no mesmo
     # slot → overbooking.
     ActiveRecord::Base.transaction do
+      # Trava o cliente e depois a loja (sempre nesta ordem). A do cliente
+      # serializa os pedidos dele em lojas diferentes; a da loja, os pedidos
+      # de todos os clientes nela.
+      current_user.lock!
       car_wash.lock!
+
+      # Um Last Minute em andamento por cliente. Duas abas na mesma vaga
+      # criavam dois pedidos; pedir em várias lojas ao mesmo tempo deixava o
+      # cliente com vários aceites (e várias reservas no cartão) pra uma ida.
+      ja_ativo = current_user.appointments.disponivel.occupying_capacity
+                             .where(status: %w[pending_acceptance awaiting_payment awaiting_pix])
+                             .order(:created_at).last
+      raise ActiveRecord::Rollback if ja_ativo
 
       unless slot_available?(car_wash, slot, service)
         slot_taken = true
         raise ActiveRecord::Rollback
       end
 
-      expires_at  = Time.current + Appointment::ACCEPTANCE_TTL
+      # Cartão com valor a reservar: o pedido nasce esperando o banco e só
+      # vira pending_acceptance (visível e aceitável pelo dono, com os 3 min
+      # contando) depois que os 35% estão reservados. Antes ele nascia
+      # pending_acceptance e o dono podia aceitar sem PaymentIntent, ou ver o
+      # pedido com o relógio já gasto pelo tempo do Stripe.
       appointment = Appointment.new(
         user:                  current_user,
         car_wash:              car_wash,
@@ -313,7 +330,7 @@ class DisponivelController < ApplicationController
         scheduled_at:          slot,
         status:                "pending_acceptance",
         appointment_type:      "disponivel",
-        acceptance_expires_at: expires_at,
+        acceptance_expires_at: Time.current + Appointment::ACCEPTANCE_TTL,
         metodo_pagamento:      pix ? "pix" : "cartao"
       )
       # Preço do Last Minute congelado na reserva: se o dono mudar depois, o
@@ -327,12 +344,34 @@ class DisponivelController < ApplicationController
       # Valores informativos (pré-pagamento teórico, comissão) — úteis para DRE/relatórios
       appointment.calculate_disponivel_amounts!
       appointment.prepayment_amount = 0 if appointment.prepayment_amount.to_f < Appointment::PREPAGO_MINIMO
+      if !pix && appointment.prepayment_amount.to_f >= Appointment::PREPAGO_MINIMO
+        appointment.status = "awaiting_payment"
+        appointment.acceptance_expires_at = Time.current + Appointment::PAYMENT_AUTH_TTL
+      end
 
       unless appointment.save
         save_error = appointment.errors.full_messages.join(", ")
         raise ActiveRecord::Rollback
       end
       vale&.reservar!(appointment)
+    end
+
+    if ja_ativo
+      mesmo = ja_ativo.car_wash_id == car_wash.id && ja_ativo.service_id == service.id && ja_ativo.scheduled_at == slot
+      if mesmo && ja_ativo.status != "awaiting_payment"
+        # A mesma vaga de novo (outra aba, retry): devolve o pedido que já
+        # existe, sem nova reserva no cartão.
+        Rails.logger.info("#{log_tag} repetido appointment_id=#{ja_ativo.id}")
+        render json: request_payload(ja_ativo).merge(repeated: true)
+      else
+        Rails.logger.warn("#{log_tag} ja_tem_ativo appointment_id=#{ja_ativo.id}")
+        render json: {
+          error: "Você já tem um pedido Last Minute em andamento no #{ja_ativo.car_wash.name}. " \
+                 "Espere a resposta ou cancele esse pedido antes de fazer outro.",
+          code: "lm_ativo", appointment_id: ja_ativo.id
+        }, status: :conflict
+      end
+      return
     end
 
     if slot_taken
@@ -408,6 +447,15 @@ class DisponivelController < ApplicationController
                     status: :unprocessable_entity
     end
 
+    # O banco confirmou depois do prazo: a vaga já não estava guardada (outro
+    # cliente pode ter ficado com ela). Libera a reserva em vez de promover
+    # por cima e lotar o horário.
+    if appointment.acceptance_expired?
+      appointment.expire!
+      return render json: { error: "O tempo para confirmar no banco acabou e a vaga foi liberada. Nada foi cobrado.", code: "expired" },
+                    status: :unprocessable_entity
+    end
+
     intent = StripeService.new.retrieve(appointment.stripe_payment_intent_id)
     unless intent.status == "requires_capture"
       release_prepayment(appointment)
@@ -429,10 +477,15 @@ class DisponivelController < ApplicationController
 
     promoted = false
     appointment.with_lock do
-      if appointment.status == "awaiting_payment"
+      if appointment.status == "awaiting_payment" && !appointment.acceptance_expired?
         appointment.update!(status: "pending_acceptance", acceptance_expires_at: Time.current + Appointment::ACCEPTANCE_TTL)
         promoted = true
       end
+    end
+    unless promoted || appointment.reload.status == "pending_acceptance"
+      appointment.expire!
+      return render json: { error: "O tempo para confirmar no banco acabou e a vaga foi liberada. Nada foi cobrado.", code: "expired" },
+                    status: :unprocessable_entity
     end
     start_acceptance!(appointment, log_tag) if promoted
     Rails.logger.info("#{log_tag} OK appointment_id=#{appointment.id} promoted=#{promoted}")
@@ -478,24 +531,45 @@ class DisponivelController < ApplicationController
 
     unless %w[pending_acceptance awaiting_payment awaiting_pix].include?(appointment.status)
       render json: {
-        error: "Esta reserva não pode mais ser cancelada.",
-        status: appointment.status
+        error: appointment.status == "confirmed" ? "O lava-rápido aceitou seu pedido antes do cancelamento. Ele está na sua Agenda." : "Esta reserva não pode mais ser cancelada.",
+        status: appointment.status_para_cliente
       }, status: :unprocessable_entity
       return
     end
 
-    estava_no_pix = appointment.awaiting_pix?
-    appointment.update!(status: "cancelled")
-    release_prepayment(appointment)
-    # O dono já tinha aceito: avisa que a vaga voltou pro Last Minute.
-    appointment.avisar_dono_pix(:desistiu) if estava_no_pix
-    render json: { ok: true, status: appointment.status }
+    # Condicional sob trava: se o dono aceitou no mesmo instante, o aceite
+    # vale e o cliente é avisado, em vez de ficar cancelado com os 35%
+    # capturados. O aviso ao dono (Pix aceito) sai de dentro do desistir!.
+    unless appointment.desistir!
+      appointment.reload
+      return render json: {
+        error: appointment.status == "confirmed" ? "O lava-rápido aceitou seu pedido antes do cancelamento. Ele está na sua Agenda." : "Esta reserva não pode mais ser cancelada.",
+        status: appointment.status_para_cliente
+      }, status: :unprocessable_entity
+    end
+    render json: { ok: true, status: "cancelled" }
 
   rescue ActiveRecord::RecordNotFound
     render json: { error: "Reserva não encontrada." }, status: :not_found
   rescue => e
     Rails.logger.error("Disponivel#cancel error: #{e.class}: #{e.message}")
     render json: { error: e.message }, status: :internal_server_error
+  end
+
+  # GET /disponivel/ativo (JSON)
+  #
+  # O pedido Last Minute em andamento do cliente, vindo do servidor. A tela de
+  # espera (e a do Pix aceito) se reconstrói daqui ao recarregar, voltar,
+  # trocar de aba ou reabrir o site. Antes ela dependia do sessionStorage,
+  # apagado na primeira leitura: atualizar a página perdia o pedido, que
+  # seguia vivo no servidor até expirar sem o cliente conseguir cancelar.
+  def ativo
+    a = current_user.appointments.disponivel
+                    .where(status: %w[pending_acceptance awaiting_pix])
+                    .where("acceptance_expires_at > ?", Time.current)
+                    .includes(:car_wash, :service)
+                    .order(:created_at).last
+    render json: { pedido: a && pedido_para_espera(a) }
   end
 
   # GET /disponivel/:id (JSON polling)
@@ -540,20 +614,34 @@ class DisponivelController < ApplicationController
       amount_cents:      amount_cents,
       customer_id:       current_user.stripe_customer_id,
       payment_method_id: current_user.stripe_payment_method_id,
-      metadata:          { appointment_id: appointment.id, kind: "last_minute_prepayment" }
+      metadata:          { appointment_id: appointment.id, kind: "last_minute_prepayment" },
+      idempotency_key:   "reserva-lm-#{appointment.id}"
     )
 
     case intent.status
     when "requires_capture"
-      appointment.update_columns(stripe_payment_intent_id: intent.id, updated_at: Time.current)
+      # Valor reservado: agora o pedido existe pro dono, e os 3 minutos de
+      # aceite começam a contar daqui (o tempo do Stripe não sai do prazo).
+      promovido = false
+      appointment.with_lock do
+        appointment.update_columns(stripe_payment_intent_id: intent.id, updated_at: Time.current)
+        if appointment.status == "awaiting_payment" && !appointment.acceptance_expired?
+          appointment.update_columns(status: "pending_acceptance",
+                                     acceptance_expires_at: Time.current + Appointment::ACCEPTANCE_TTL)
+          promovido = true
+        end
+      end
+      unless promovido
+        # Prazo vencido ou o cliente desistiu enquanto o banco respondia: a
+        # reserva recém-feita é desfeita aqui (chave idempotente, cancelar
+        # duas vezes não faz mal).
+        appointment.expire!
+        appointment.liberar_reserva!
+        return [:declined, "A reserva demorou demais pra ser confirmada e a vaga foi liberada. Nada foi cobrado."]
+      end
       [:ok]
     when "requires_action"
-      appointment.update_columns(
-        stripe_payment_intent_id: intent.id,
-        status:                   "awaiting_payment",
-        acceptance_expires_at:    Time.current + Appointment::PAYMENT_AUTH_TTL,
-        updated_at:               Time.current
-      )
+      appointment.update_columns(stripe_payment_intent_id: intent.id, updated_at: Time.current)
       [:action, intent.client_secret]
     else
       begin
@@ -582,6 +670,29 @@ class DisponivelController < ApplicationController
     ExpireDisponivelAcceptanceJob.set(wait: Appointment::ACCEPTANCE_TTL).perform_later(appointment.id)
   rescue => job_err
     Rails.logger.warn("#{log_tag} falha ao enfileirar ExpireDisponivelAcceptanceJob: #{job_err.message}")
+  end
+
+  # Mesmo objeto que a folha de reserva monta pra tela de espera.
+  def pedido_para_espera(a)
+    cw = a.car_wash
+    {
+      id:         a.id,
+      status:     a.status_para_cliente,
+      expires_at: a.acceptance_expires_at.iso8601,
+      seconds:    a.seconds_until_expiry,
+      slot:       a.scheduled_at.iso8601,
+      seen_at:    a.acceptance_seen_at&.in_time_zone("America/Sao_Paulo")&.strftime("%H:%M"),
+      prepayment: a.prepayment_amount.to_f,
+      total:      a.effective_price,
+      desconto:   a.reward_discount.to_f,
+      pix:        a.pix?,
+      car_wash: {
+        id: cw.id, name: cw.name, logo_url: cw.logo_url, address: cw.address,
+        logradouro: cw.logradouro, numero: cw.numero, bairro: cw.bairro, cidade: cw.cidade, uf: cw.uf,
+        route_address: cw.endereco_rota, latitude: cw.latitude, longitude: cw.longitude
+      },
+      service: { id: a.service.id, title: a.service.title, duration: a.service.duration, price: a.effective_price }
+    }
   end
 
   def request_payload(appointment)

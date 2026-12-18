@@ -462,16 +462,16 @@ class CarWashesController < ApplicationController
       rescue ArgumentError, TypeError
         render json: [], status: :bad_request and return
       end
-      service = begin
-        Service.find(params[:service_id])
-      rescue ActiveRecord::RecordNotFound
-        render json: [], status: :not_found and return
-      end
+      # Serviço DESTA loja; a duração é a do serviço, não a que o cliente
+      # manda (o parâmetro duration fica aceito só por compatibilidade).
+      service = @car_wash.services.find_by(id: params[:service_id])
+      render json: [], status: :not_found and return unless service
 
-      duration          = params[:duration].to_i
+      duration          = service.duration.to_i
       capacity_per_slot = @car_wash.capacity_for(date)
 
-      if duration <= 0
+      # Dia que já passou ou serviço sem duração: não há horário a oferecer.
+      if duration <= 0 || date < Time.current.in_time_zone("America/Sao_Paulo").to_date
         render json: [] and return
       end
 
@@ -512,21 +512,16 @@ class CarWashesController < ApplicationController
       inicio = (opens_at_min / passo.to_f).ceil * passo
       inicio = [inicio, (now_minutes / passo.to_f).ceil * passo].max if is_today
 
-      appointments = @car_wash.appointments
-      .occupying_capacity
-      .joins(:service)
-      .where(scheduled_at: date.in_time_zone("America/Sao_Paulo").all_day) # dia de Brasília (DATE() dava o dia em UTC)
-      .select("appointments.scheduled_at, services.duration AS svc_duration")
-      .to_a
+      # Ocupação do dia inteiro numa consulta só; cada horário é conferido
+      # pelo PICO de carros simultâneos na janela do serviço, a mesma conta
+      # do create e da validação do model (Appointment.peak_concurrency_during).
+      # Antes a grade contava qualquer sobreposição, com o fim "de tabela" de
+      # cada serviço, e o create usava outra conta: um oferecia o que o outro
+      # negava.
+      dia_ini = date.in_time_zone("America/Sao_Paulo").beginning_of_day
+      dia_fim = dia_ini + 1.day + duration.minutes
 
-      occupied = appointments.map do |appt|
-        s = (appt.scheduled_at.in_time_zone("America/Sao_Paulo").hour * 60) +
-        appt.scheduled_at.in_time_zone("America/Sao_Paulo").min
-        d = appt.svc_duration.to_i
-        next nil if d <= 0
-        { begin: s, end: s + d }
-        end.compact
-
+      Appointment.with_preloaded_occupancy([@car_wash.id], from: dia_ini, to: dia_fim) do
         available = []
         current   = inicio
         # Cada horário com o seu preço (Hora Off / Hora Pico). Sem as duas
@@ -534,14 +529,14 @@ class CarWashesController < ApplicationController
         precos    = PrecoDinamico.new(@car_wash, agora: now)
 
         while current + duration <= closes_at_min
-          time_end    = current + duration
-          overlapping = occupied.count { |i| current < i[:end] && time_end > i[:begin] }
-
           # Horário dentro da janela de pausa não é oferecido: o create vai
           # recusar, e listar o que o checkout nega é o defeito que esta base
           # já corrigiu cinco vezes.
           inicio_slot = Time.zone.local(date.year, date.month, date.day, current / 60, current % 60)
           pausado     = @car_wash.pausado_para?(inicio_slot)
+          overlapping = Appointment.peak_concurrency_during(
+            car_wash: @car_wash, start_at: inicio_slot, end_at: inicio_slot + duration.minutes
+          )
 
           # Dentro da trava de 45 minutos não há agendamento normal. O que
           # existe ali é a vaga de Last Minute, e ela entra depois, por fora
@@ -583,6 +578,7 @@ class CarWashesController < ApplicationController
         available.sort_by! { |a| a[:time] }
 
         render json: available
+      end # with_preloaded_occupancy
       end
     rescue Timeout::Error
       render json: [], status: :request_timeout

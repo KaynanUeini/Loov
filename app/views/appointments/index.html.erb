@@ -87,6 +87,13 @@
   .ag-help { flex: none; min-height: 38px; padding: 0 16px; border-radius: 100px; border: 1.5px solid var(--t); background: transparent; color: var(--t); font-size: 12.5px; font-weight: 600; transition: background .15s; }
   .ag-help:hover { background: var(--sand); }
   .ag-card.is-today .ag-help:hover { background: rgba(255,255,255,.08); }
+  /* Situação do pedido e o que aconteceu com o dinheiro */
+  .ag-sit { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; padding: 9px 0 2px; border-top: 1px solid var(--l); font-size: 12px; line-height: 1.45; color: var(--b); }
+  .ag-sit b { font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 600; letter-spacing: .6px; text-transform: uppercase; }
+  .ag-sit.is-ok b { color: var(--coral-700); }
+  .ag-sit.is-vivo b { color: var(--coral-500); }
+  .ag-sit.is-fim b { color: var(--q); }
+  .ag-card.is-alvo { outline: 2px solid var(--coral-500); outline-offset: 3px; transition: outline-color .6s; }
   .ag-reemb { display: flex; align-items: flex-start; gap: 8px; margin-top: 4px; padding: 12px 0 10px; border-top: 1px solid var(--l); font-size: 12px; line-height: 1.45; color: var(--b); }
   .ag-reemb svg { flex: none; margin-top: 1px; }
   .ag-reemb b { color: var(--t); font-weight: 600; }
@@ -250,12 +257,15 @@
   var MONTHS = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
   var WD = ['dom','seg','ter','qua','qui','sex','sáb'];
   var WD_CAP = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
-  // Próximos = confirmados; Anteriores = só os que o dono marcou "compareceu".
-  // cancelled/no_show/rejected/expired ficam de fora, como no app.
-  var ACTIVE = ['confirmed'], HISTORY = ['attended'];
-  // Falta marcada pelo dono também aparece em Anteriores enquanto o cliente
-  // pode pedir ajuda ou tem um pedido de devolução: é aí que ele contesta.
-  function inHistory(a) { return HISTORY.indexOf(a.status) !== -1 || (a.status === 'no_show' && (a.ajuda || a.reembolso)); }
+  // Próximos = confirmados e os pedidos Last Minute em andamento (esperando o
+  // lava-rápido ou o Pix). Anteriores = o histórico inteiro: concluídos,
+  // faltas, cancelados, recusados e tempo esgotado, cada um com o que
+  // aconteceu com o dinheiro. Antes pendente, cancelado e expirado sumiam: o
+  // cliente não tinha registro do pedido nem do estorno.
+  var ACTIVE = ['confirmed', 'pending_acceptance', 'awaiting_pix'], HISTORY = ['attended', 'no_show', 'cancelled', 'rejected'];
+  var PENDENTE = ['pending_acceptance', 'awaiting_pix'];
+  function emAndamento(a) { return PENDENTE.indexOf(a.status) !== -1 && a.expires_at && new Date(a.expires_at).getTime() > Date.now(); }
+  function inHistory(a) { return HISTORY.indexOf(a.status) !== -1 || (PENDENTE.indexOf(a.status) !== -1 && !emAndamento(a)); }
   var TAGS_BY_RATING = {
     1: ['Demorou muito', 'Serviço ruim', 'Atendimento ruim'],
     2: ['Demorou muito', 'Serviço ruim', 'Atendimento ruim'],
@@ -279,6 +289,7 @@
   }
   // Horário + duração + 15 min de tolerância passou → sai de Próximos.
   function isPast(a) {
+    if (PENDENTE.indexOf(a.status) !== -1) return !emAndamento(a);
     var t = new Date(a.scheduled_at).getTime();
     if (!isFinite(t)) return false;
     return t + ((Number(a.service && a.service.duration) || 30) + 15) * 60000 < Date.now();
@@ -304,7 +315,7 @@
   function lists() {
     var up = DATA.filter(function (a) { return ACTIVE.indexOf(a.status) !== -1 && !isPast(a); })
       .sort(function (a, b) { return new Date(a.scheduled_at) - new Date(b.scheduled_at); });
-    var past = DATA.filter(function (a) { return inHistory(a) || (ACTIVE.indexOf(a.status) !== -1 && isPast(a)); })
+    var past = DATA.filter(function (a) { return inHistory(a) || (a.status === 'confirmed' && isPast(a)); })
       .sort(function (a, b) { return new Date(b.scheduled_at) - new Date(a.scheduled_at); });
     return { up: up, past: past };
   }
@@ -315,7 +326,7 @@
     var today = sameDay(d, new Date()) && !isPast(a);
     var active = a.status === 'confirmed' && !isPast(a);
     var route = routeUrl(cw), out = '';
-    out += '<article class="ag-card' + (today ? ' is-today' : '') + '">' +
+    out += '<article class="ag-card' + (today ? ' is-today' : '') + '" id="lv-' + a.id + '">' +
       '<div class="ag-top">' +
         '<div class="ag-time"><b>' + hm(a.scheduled_at) + '</b>' + (s.duration ? '<small>' + s.duration + 'MIN</small>' : '') + '</div>' +
         '<div class="ag-mid"><div class="ag-shoprow"><a class="ag-shop" href="/car_washes/' + cw.id + location.search + '">' + esc(cw.name || 'Lava-rápido') + '</a>' +
@@ -324,10 +335,25 @@
           (a.reward ? '<div class="ag-vale">' + icon('gift', 11) + 'Vale: ' + esc(a.reward.short) + '</div>' : '') + '</div>' +
         '<div class="ag-money"><div class="ag-price">' + money2(s.price) + '</div><div class="ag-id">LV-' + String(a.id).padStart(4, '0') + '</div></div>' +
       '</div>';
-    // Código de chegada: a frase de instrução só quando é hoje (é quando age).
-    if (active && a.phone_last4) {
+    // Situação e dinheiro: status como o cliente entende e a divisão entre o
+    // que foi pago/reservado no app e o que fica pro lava-rápido.
+    if (a.status_rotulo) {
+      var tom = ['confirmed', 'attended'].indexOf(a.status) !== -1 ? 'ok' : PENDENTE.indexOf(a.status) !== -1 && emAndamento(a) ? 'vivo' : 'fim';
+      out += '<div class="ag-sit is-' + tom + '"><b>' + esc(a.status_rotulo) + '</b>' + (a.pagamento_texto ? '<span>' + esc(a.pagamento_texto) + '</span>' : '') + '</div>';
+    }
+    // Pedido Last Minute em andamento: volta pra tela de espera (ou do Pix).
+    if (emAndamento(a)) {
+      out += '<div class="ag-foot"><span class="ag-hint">' + (a.status === 'awaiting_pix' ? 'Pix até ' : 'Resposta até ') + hm(a.expires_at) + '</span>' +
+        '<a class="ag-help" href="/disponivel' + location.search + '">' + (a.status === 'awaiting_pix' ? 'Pagar o Pix' : 'Acompanhar pedido') + '</a></div>';
+    }
+    // Código de chegada: aparece 15 min antes do horário (show_code do
+    // servidor), como a tela de agendado promete. Antes disso, só a rota.
+    if (active && a.phone_last4 && a.show_code) {
       out += '<div class="ag-foot"><span class="ag-code">' + icon('shield', 12) + esc(a.phone_last4) + '</span>' +
-        '<span class="ag-hint">' + (today ? 'Passe na chegada' : 'Código de chegada') + '</span>' +
+        '<span class="ag-hint">Passe na chegada</span>' +
+        (route ? '<a class="ag-route" target="_blank" rel="noopener" href="' + route + '">' + icon('navigation', 12) + 'Rota</a>' : '') + '</div>';
+    } else if (active) {
+      out += '<div class="ag-foot"><span class="ag-hint">' + (today ? 'Código de chegada aparece 15 min antes' : 'Código de chegada no dia, 15 min antes') + '</span>' +
         (route ? '<a class="ag-route" target="_blank" rel="noopener" href="' + route + '">' + icon('navigation', 12) + 'Rota</a>' : '') + '</div>';
     }
     if (a.status === 'attended' && a.reviewed && a.review && a.review.rating) {
@@ -391,7 +417,7 @@
   // ── Dados: polling de 20 s com recuo (até 2 min) se falhar ───────────────
   var wait = 20000, timer = null;
   function poll() {
-    fetch('/appointments.json', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+    fetch('/appointments.json?todos=1', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
       .then(function (r) { if (!r.ok) throw 0; return r.json(); })
       .then(function (d) { if (Array.isArray(d)) { DATA = d; if (!state.review) render(); } wait = 20000; })
       .catch(function () { wait = Math.min(120000, wait * 2); })
@@ -438,7 +464,11 @@
       .then(function (res) {
         state.cancelling = false; setCancelBusy(false);
         if (!res.ok) { setCancelErr(res.data.error || 'Não foi possível cancelar (erro ' + res.status + ').'); return; }
-        a.status = 'cancelled'; closeCancel(); render(); toast('Agendamento cancelado. O horário foi liberado.');
+        a.status = 'cancelled'; a.status_rotulo = 'Cancelado';
+        a.pagamento_texto = res.data.refund === 'ok' ? 'Sinal estornado ao cartão · o banco leva até 10 dias úteis pra mostrar na fatura'
+          : res.data.refund === 'failed' ? 'Estorno do sinal em andamento com a equipe Loov (veja o Suporte)' : 'Nada foi cobrado';
+        closeCancel(); render(); toast(res.data.message || 'Agendamento cancelado. O horário foi liberado.');
+        clearTimeout(timer); poll();
       })
       .catch(function () { state.cancelling = false; setCancelBusy(false); setCancelErr('Erro de conexão. Tente novamente.'); });
   }
@@ -603,13 +633,26 @@
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeCancel(); closeAjuda(); } });
 
+  function destaca(id) {
+    var a = DATA.filter(function (x) { return x.id === id; })[0];
+    if (!a) { toast('Esse pedido não está mais na sua Agenda.', true); return; }
+    var L = lists();
+    state.tab = L.up.indexOf(a) !== -1 ? 'proximos' : 'passados';
+    render();
+    var el = document.getElementById('lv-' + id);
+    if (el) { el.classList.add('is-alvo'); el.scrollIntoView({ block: 'center' }); setTimeout(function () { el.classList.remove('is-alvo'); }, 2600); }
+  }
+
   function boot() {
     if (window.feather) feather.replace();
     render();
     if (FLASH.notice) toast(FLASH.notice); else if (FLASH.alert) toast(FLASH.alert, true);
     var m = location.hash.match(/^#avaliar-(\d+)/);
+    // Veio de uma notificação: abre a aba do pedido e destaca o card dele.
+    var lv = location.hash.match(/^#lv-(\d+)/);
     history.replaceState({ v: 'list' }, '', location.pathname + location.search);
     if (m) openReview(Number(m[1]), 0, true);
+    if (lv) destaca(Number(lv[1]));
     timer = setTimeout(poll, 20000);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();

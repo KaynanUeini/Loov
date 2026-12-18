@@ -864,6 +864,7 @@
     window.LoovReservaLM.abrir(it, {
       toast: toast,
       aoReservar: startWaiting,
+      aoPedidoAtivo: function () { recuperaPedido(); },
       aoFalhar: function () { load(true); }
     });
   }
@@ -1440,12 +1441,35 @@
   function boot() {
     if (window.feather) feather.replace(); $('dp-maptoggle-ic').innerHTML = icon('map', 16); render(); initLocation();
     // Pedido feito na página do lava-rápido (a folha abre lá, no horário com
-    // raio): ele já reservou e vem pra cá só a espera do aceite, a mesma de
-    // sempre. Lido uma vez e apagado, senão recarregar reabriria a espera.
+    // raio): ele já reservou e vem pra cá só a espera do aceite. O
+    // sessionStorage só adianta o primeiro desenho (tem distância e logo da
+    // lista); quem diz se ainda há pedido em andamento é o servidor.
     var esp = null;
     try { esp = JSON.parse(sessionStorage.getItem('loov_lm_espera') || 'null'); sessionStorage.removeItem('loov_lm_espera'); } catch (e) {}
     if (esp && esp.id && esp.expires_at) startWaiting(esp);
+    recuperaPedido();
   }
+  // Recarregou, voltou, reabriu o site: busca no servidor o pedido em
+  // andamento (esperando o aceite ou o Pix) e reabre a espera com o tempo
+  // real que falta, o status e o botão de cancelar.
+  function recuperaPedido() {
+    api('/disponivel/ativo').then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      var p = d && d.pedido;
+      if (!p || !p.id || (state.appt && state.appt.id === p.id)) return;
+      if (state.appt && state.outcome) return; // já mostrando um desfecho
+      startWaiting(p);
+      // Pix já aceito: o código, o QR e o prazo vêm na hora, sem esperar o
+      // próximo ciclo do polling.
+      if (p.status === 'awaiting_pix') {
+        api('/disponivel/' + p.id).then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (x) { if (x && x.pix) mostrarPix(x.pix); }).catch(function () {});
+      }
+    }).catch(function () {});
+  }
+  // Voltar/avançar pelo histórico (página restaurada do cache) e voltar pra
+  // aba também conferem.
+  window.addEventListener('pageshow', function (e) { if (e.persisted) recuperaPedido(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && !state.appt) recuperaPedido(); });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
 </script>

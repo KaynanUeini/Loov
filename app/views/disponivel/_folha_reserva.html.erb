@@ -509,6 +509,9 @@
         // A vaga saiu do Last Minute (tela parada, horário passou): fecha a
         // folha e recarrega a lista, em vez de deixar o cliente tentar de novo.
         if (x.d.code === 'slot_gone') { st.reserving = false; fechar(); falhou(x.d.error); return; }
+        // Já há um pedido em andamento (outra aba, outro lava-rápido): avisa
+        // e, na página do Last Minute, reabre a espera dele.
+        if (x.d.code === 'lm_ativo') { st.reserving = false; fechar(); falhou(x.d.error); if (st.op.aoPedidoAtivo) st.op.aoPedidoAtivo(); return; }
         if (!x.r.ok || !x.d.ok) { toast(x.d.error || ('Erro ' + x.r.status + ': não foi possível reservar.'), 'error'); return; }
         return (x.d.requires_action ? confirmarNoBanco(x.d) : Promise.resolve(x.d)).then(function (d) {
           if (!d) return; // banco não confirmou: já avisado, vaga liberada

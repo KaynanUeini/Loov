@@ -147,16 +147,14 @@ class Appointment < ApplicationRecord
               .where("status = 'awaiting_payment' OR appointment_type = 'disponivel'")
               .where("acceptance_expires_at < ?", Time.current)
 
-    # O update_all não passa pelo expire!, então solta aqui o valor reservado
-    # no cartão. Sem isto a pré-autorização ficava presa até o Stripe derrubar
-    # sozinho (dias depois), com o cliente vendo o valor na fatura.
-    stale.where.not(stripe_payment_intent_id: nil).pluck(:stripe_payment_intent_id).each do |pi|
-      StripeService.new.cancel(pi)
-    rescue => e
-      Rails.logger.warn("expire_stale: falha ao liberar #{pi}: #{e.message}")
+    # Um a um, pelo expire!: ele trava a linha e confere status e prazo de
+    # novo antes de cancelar. O update_all de antes podia derrubar um pedido
+    # que o dono aceitou entre a consulta e a gravação (já cobrado), e
+    # liberava a reserva no cartão antes de saber se o cancelamento valeria.
+    count = 0
+    stale.order(:acceptance_expires_at).limit(100).each do |a|
+      count += 1 if a.expire!
     end
-
-    count = stale.update_all(status: "cancelled", updated_at: Time.current)
 
     # Pix vencido: um a um, porque o Pix pode ter caído no último segundo (aí
     # confirma em vez de cancelar) e o dono é avisado de que a vaga voltou.
@@ -311,6 +309,71 @@ class Appointment < ApplicationRecord
     status
   end
 
+  # Tentativa de agendamento comum que nunca chegou a existir: o banco recusou
+  # o sinal ou o cliente não concluiu a confirmação (3DS). Não aparece na
+  # Agenda nem nas notificações (confirmar_sinal! zera acceptance_expires_at;
+  # recusar_sinal! mantém).
+  def tentativa_sem_efeito?
+    regular? && cancelled? && acceptance_expires_at.present? && stripe_payment_intent_id.present?
+  end
+
+  # O que a Agenda do cliente mostra sobre a situação e o dinheiro deste
+  # pedido: { rotulo:, texto: }. Texto separado pra cartão e Pix: antes do
+  # aceite o Pix não pagou nem reservou nada.
+  def situacao_para_cliente
+    brl = ->(v) { format("R$ %.2f", v.to_f).tr(".", ",") }
+    pago   = prepayment_amount.to_f
+    total  = effective_price
+    resto  = [total - pago, 0].max
+    meio   = pix? ? "Pix" : "cartão"
+    pagou  = stripe_payment_intent_id.present? && pago.positive?
+    st     = status_para_cliente
+    hora   = ->(t) { t&.in_time_zone("America/Sao_Paulo")&.strftime("%H:%M") }
+    por_loja = %w[owner attendant agent closure admin].include?(cancelled_by_role.to_s)
+
+    if regular?
+      return { rotulo: "Confirmado", texto: pagou ? "Sinal de #{brl.(pago)} pago no cartão · #{brl.(resto)} no lava-rápido" : "#{brl.(total)} no lava-rápido" } if confirmed?
+      return { rotulo: "Concluído", texto: pagou ? "Sinal de #{brl.(pago)} no cartão · #{brl.(resto)} no lava-rápido" : "#{brl.(total)} no lava-rápido" } if attended?
+      return { rotulo: "Falta registrada", texto: pagou ? "Sinal de #{brl.(pago)} não volta em caso de falta" : nil } if status == "no_show"
+      if cancelled?
+        quem = por_loja ? "Cancelado pelo lava-rápido" : "Cancelado"
+        texto = pagou ? "Sinal de #{brl.(pago)} estornado ao cartão · o banco leva até 10 dias úteis pra mostrar na fatura" : "Nada foi cobrado"
+        return { rotulo: quem, texto: texto }
+      end
+      return { rotulo: status.humanize, texto: nil }
+    end
+
+    # Last Minute
+    case st
+    when "pending_acceptance"
+      { rotulo: "Esperando o lava-rápido", texto: pix? ? "Nada pago ainda · se ele aceitar, você paga #{brl.(pago)} no Pix até #{hora.(acceptance_expires_at)}" :
+                                                         "#{brl.(pago)} reservados no cartão até a resposta (às #{hora.(acceptance_expires_at)})" }
+    when "awaiting_pix"
+      { rotulo: "Aceito · pague o Pix", texto: "Pague #{brl.(pago)} no Pix até #{hora.(acceptance_expires_at)} pra garantir a vaga · #{brl.(resto)} no lava-rápido" }
+    when "confirmed"
+      { rotulo: "Confirmado", texto: pago.positive? ? "#{brl.(pago)} pagos no #{meio} · #{brl.(resto)} no lava-rápido" : "#{brl.(total)} no lava-rápido" }
+    when "attended"
+      { rotulo: "Concluído", texto: pago.positive? ? "#{brl.(pago)} pagos no #{meio} · #{brl.(resto)} no lava-rápido" : nil }
+    when "no_show"
+      { rotulo: "Falta registrada", texto: pago.positive? ? "#{brl.(pago)} pagos no #{meio} não voltam em caso de falta" : nil }
+    when "rejected"
+      { rotulo: "Recusado", texto: pix? ? "Nada foi pago" : "A reserva de #{brl.(pago)} no cartão foi liberada · some da fatura em alguns dias" }
+    when "expired"
+      { rotulo: "Tempo esgotado", texto: pix? ? "O lava-rápido não respondeu a tempo · nada foi pago" : "O lava-rápido não respondeu a tempo · a reserva de #{brl.(pago)} no cartão foi liberada" }
+    when "pix_expired"
+      { rotulo: "Pix não pago", texto: "O Pix venceu antes do pagamento · nada foi cobrado" }
+    when "cancelled"
+      if acceptance_expires_at.nil? && pagou
+        # Já estava confirmado (aceito) e foi cancelado: só a loja cancela.
+        { rotulo: "Cancelado pelo lava-rápido", texto: "#{brl.(pago)} devolvidos ao #{meio} · o banco leva até 10 dias úteis pra mostrar" }
+      else
+        { rotulo: "Você cancelou", texto: pix? || !pagou ? "Nada foi pago" : "A reserva de #{brl.(pago)} no cartão foi liberada · some da fatura em alguns dias" }
+      end
+    else
+      { rotulo: st.to_s.humanize, texto: nil }
+    end
+  end
+
   # ── VALORES ───────────────────────────────────────────────────────────────
   def effective_price
     price_override.present? ? price_override.to_f : service.price.to_f
@@ -435,30 +498,47 @@ class Appointment < ApplicationRecord
 
   # ── TRANSIÇÕES DE STATUS (DISPONÍVEL) ────────────────────────────────────
 
-  # Dono aceita → captura o pré-pagamento e confirma
+  # Por que o último accept! recusou (pro painel do dono mostrar).
+  attr_reader :erro_aceite
+
+  # Dono aceita → captura o pré-pagamento e confirma (cartão) ou gera o Pix.
+  #
+  # Tudo sob a trava da linha: aceitar, recusar, cancelar e expirar disputam
+  # o mesmo pedido, e cada transição confere o status e o prazo DENTRO da
+  # trava. Antes o último a gravar vencia: um aceite no mesmo segundo do
+  # cancelamento capturava os 35% e deixava o pedido cancelado sem estorno.
   def accept!(stripe_service = nil)
-    return false unless pending_acceptance? && disponivel?
-    return false if acceptance_expired?
-    return false if horario_passou?
-
-    # Pix: o aceite gera o código e a vaga espera o pagamento (PIX_TTL).
-    return gerar_pix!(stripe_service || StripeService.new) if pix? && prepayment_amount.to_f >= PREPAGO_MINIMO
-
-    ActiveRecord::Base.transaction do
-      # Captura o PaymentIntent no Stripe (de autorizado para capturado)
-      if stripe_payment_intent_id.present? && stripe_service.present?
-        stripe_service.capture(stripe_payment_intent_id)
+    stripe_service ||= StripeService.new
+    @erro_aceite = nil
+    aceito = false
+    gerou_pix = false
+    with_lock do
+      if !(pending_acceptance? && disponivel?)
+        @erro_aceite = "Este pedido não está mais esperando aceite."
+      elsif acceptance_expired?
+        @erro_aceite = "O tempo de aceite expirou."
+      elsif horario_passou?
+        @erro_aceite = "O horário deste pedido já passou."
+      elsif pix? && prepayment_amount.to_f >= PREPAGO_MINIMO
+        # Pix: o aceite gera o código e a vaga espera o pagamento (PIX_TTL).
+        gerou_pix = aceito = gerar_pix_na_trava!(stripe_service)
+        @erro_aceite = "Não conseguimos gerar o Pix pro cliente agora. Tente aceitar de novo." unless aceito
+      elsif !pix? && prepayment_amount.to_f >= PREPAGO_MINIMO && stripe_payment_intent_id.blank?
+        # Cartão sem a reserva dos 35% feita: aceitar confirmaria sem cobrar.
+        @erro_aceite = "O pagamento do cliente ainda não foi reservado. Aguarde alguns segundos."
+      else
+        # Captura antes de gravar: se o Stripe falhar, o pedido continua
+        # pendente (o dono tenta de novo) em vez de confirmado sem cobrança.
+        stripe_service.capture(stripe_payment_intent_id) if stripe_payment_intent_id.present?
+        update!(status: "confirmed", acceptance_expires_at: nil)
+        aceito = true
       end
-
-      update!(
-        status:               "confirmed",
-        acceptance_expires_at: nil  # limpa o timer
-      )
     end
-
-    true
+    agendar_expiracao_pix if gerou_pix
+    aceito
   rescue => e
-    Rails.logger.error("Appointment#accept! failed: #{e.message}")
+    Rails.logger.error("Appointment#accept! failed: #{e.class}: #{e.message}")
+    @erro_aceite ||= "Não foi possível aceitar o agendamento."
     false
   end
 
@@ -467,7 +547,17 @@ class Appointment < ApplicationRecord
   # Se o Stripe não gerar o código, o pedido continua esperando o aceite e o
   # dono vê o erro.
   def gerar_pix!(stripe_service = StripeService.new)
+    ok = with_lock { awaiting_pix? || (pending_acceptance? && gerar_pix_na_trava!(stripe_service)) }
+    agendar_expiracao_pix if ok
+    ok
+  end
+
+  # Chamado com a linha já travada (accept!). A chave de idempotência por
+  # agendamento faz dois aceites quase juntos receberem o MESMO código Pix do
+  # Stripe, em vez de dois códigos em que pagar um não confirma o pedido.
+  def gerar_pix_na_trava!(stripe_service)
     intent = stripe_service.create_pix_intent(
+      idempotency_key: "pix-#{id}",
       amount_cents: (prepayment_amount.to_f * 100).round,
       cliente:      user,
       expira_em:    PIX_TTL.to_i,
@@ -486,15 +576,16 @@ class Appointment < ApplicationRecord
       pix_qr_url:               qr.image_url_png,
       acceptance_expires_at:    Time.current + PIX_TTL
     )
-    begin
-      ExpireDisponivelAcceptanceJob.set(wait: PIX_TTL + 5.seconds).perform_later(id)
-    rescue => e
-      Rails.logger.warn("[Appointment##{id}] não agendou a expiração do Pix: #{e.message}")
-    end
     true
   rescue => e
     Rails.logger.error("[Appointment##{id}] gerar_pix! falhou: #{e.class}: #{e.message}")
     false
+  end
+
+  def agendar_expiracao_pix
+    ExpireDisponivelAcceptanceJob.set(wait: PIX_TTL + 5.seconds).perform_later(id)
+  rescue => e
+    Rails.logger.warn("[Appointment##{id}] não agendou a expiração do Pix: #{e.message}")
   end
 
   # Pix caiu: a vaga vira reserva. Idempotente (webhook e polling chamam).
@@ -616,7 +707,8 @@ class Appointment < ApplicationRecord
       amount_cents:      (prepayment_amount.to_f * 100).round,
       customer_id:       user.stripe_customer_id,
       payment_method_id: user.stripe_payment_method_id,
-      metadata:          { appointment_id: id, kind: "regular_deposit" }
+      metadata:          { appointment_id: id, kind: "regular_deposit" },
+      idempotency_key:   "sinal-#{id}"
     )
     update_columns(stripe_payment_intent_id: intent.id, updated_at: Time.current)
     case intent.status
@@ -650,9 +742,22 @@ class Appointment < ApplicationRecord
   # Estorno automático falhou: abre um chamado no nome do cliente, já com a
   # explicação da Loov. Ele vê no Suporte que o caso está com a equipe, e o
   # admin vê na fila de chamados o que precisa estornar à mão.
-  def abrir_chamado_de_estorno_manual
+  def abrir_chamado_de_estorno_manual(tipo = :estorno)
     return unless user
     codigo = "LV-#{id.to_s.rjust(4, '0')}"
+    if tipo == :liberacao
+      ticket = user.support_tickets.create!(
+        category: "financeiro", status: "open", car_wash: car_wash,
+        description: "Liberação manual da reserva #{codigo}"
+      )
+      ticket.messages.create!(
+        user: User.find_by(role: "admin") || user, from_admin: true,
+        body: "A reserva #{codigo} foi encerrada, mas o Stripe não confirmou a liberação do valor reservado " \
+              "no seu cartão. Nada foi cobrado; a equipe Loov confere e te avisa por aqui. Se o valor " \
+              "continuar aparecendo como reservado, ele cai sozinho em até 7 dias."
+      )
+      return
+    end
     ticket = user.support_tickets.create!(
       category: "financeiro", status: "open", car_wash: car_wash,
       description: "Estorno manual da reserva #{codigo}"
@@ -667,40 +772,73 @@ class Appointment < ApplicationRecord
     Rails.logger.error("[Appointment##{id}] não abriu chamado de estorno manual: #{e.message}")
   end
 
-  # Dono rejeita → cancela o PaymentIntent (sem cobrança) e rejeita
+  # Dono rejeita → libera a reserva no cartão (sem cobrança) e rejeita.
+  # Condicional sob trava: só recusa o que ainda espera aceite.
   def reject!(stripe_service = nil)
-    return false unless pending_acceptance? && disponivel?
+    mudou = transicionar!("rejected") { pending_acceptance? && disponivel? }
+    liberar_reserva!(stripe_service) if mudou
+    mudou
+  end
 
-    ActiveRecord::Base.transaction do
-      if stripe_payment_intent_id.present? && stripe_service.present?
-        stripe_service.cancel(stripe_payment_intent_id)
-      end
-
-      update!(status: "rejected")
+  # Timeout expirou → cancela sem cobrança. Só se o prazo de fato acabou e o
+  # pedido ainda está esperando (aceite do dono ou confirmação do banco): a
+  # limpeza nunca derruba uma reserva já aceita ou cobrada.
+  def expire!(stripe_service = nil)
+    mudou = transicionar!("cancelled") do
+      (awaiting_payment? || (pending_acceptance? && disponivel?)) && acceptance_expired?
     end
+    liberar_reserva!(stripe_service) if mudou
+    mudou
+  end
 
+  # Cliente desiste do Last Minute antes do aceite (ou do Pix aceito e não
+  # pago). Devolve true se cancelou.
+  def desistir!(stripe_service = nil)
+    estava_no_pix = false
+    mudou = transicionar!("cancelled") do
+      estava_no_pix = awaiting_pix?
+      %w[pending_acceptance awaiting_payment awaiting_pix].include?(status)
+    end
+    return false unless mudou
+    liberar_reserva!(stripe_service)
+    avisar_dono_pix(:desistiu) if estava_no_pix
     true
+  end
+
+  # Muda o status só se a condição (avaliada com a linha travada e recarregada)
+  # ainda vale. Devolve true se mudou.
+  def transicionar!(novo_status)
+    mudou = false
+    with_lock do
+      if yield
+        update_columns(status: novo_status, updated_at: Time.current)
+        mudou = true
+      end
+    end
+    mudou
   rescue => e
-    Rails.logger.error("Appointment#reject! failed: #{e.message}")
+    Rails.logger.error("[Appointment##{id}] transição para #{novo_status} falhou: #{e.class}: #{e.message}")
     false
   end
 
-  # Timeout expirou → cancela sem cobrança
-  def expire!(stripe_service = nil)
-    return false unless awaiting_payment? || (pending_acceptance? && disponivel?)
-
-    ActiveRecord::Base.transaction do
-      if stripe_payment_intent_id.present? && stripe_service.present?
-        stripe_service.cancel(stripe_payment_intent_id)
-      end
-
-      update!(status: "cancelled")
-    end
-
-    true
+  # Desfaz a reserva no Stripe (pré-autorização do cartão ou Pix não pago).
+  # Se o Stripe falhar, a falha não some no log: abre um chamado que o
+  # cliente vê no Suporte e o admin vê na fila, com o caso pra resolver.
+  def liberar_reserva!(stripe_service = nil)
+    return :none if stripe_payment_intent_id.blank?
+    (stripe_service || StripeService.new).cancel(stripe_payment_intent_id)
+    :ok
+  rescue Stripe::InvalidRequestError => e
+    # Já cancelado/capturado do lado do Stripe: confere antes de chamar de falha.
+    intent = (StripeService.new.retrieve(stripe_payment_intent_id) rescue nil)
+    return :ok if intent&.status == "canceled"
+    Rails.logger.error("[Appointment##{id}] liberar reserva: #{e.message}")
+    abrir_chamado_de_estorno_manual(:liberacao)
+    :failed
   rescue => e
-    Rails.logger.error("Appointment#expire! failed: #{e.message}")
-    false
+    Rails.logger.error("[Appointment##{id}] liberar reserva: #{e.class}: #{e.message}")
+    abrir_chamado_de_estorno_manual(:liberacao)
+    :failed
   end
 
   # ── VALIDAÇÕES PRIVADAS ───────────────────────────────────────────────────

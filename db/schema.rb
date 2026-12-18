@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_11_230000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_18_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -86,6 +86,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_11_230000) do
     t.string "metodo_pagamento", default: "cartao", null: false
     t.text "pix_codigo"
     t.string "pix_qr_url"
+    t.string "idempotency_key"
     t.index ["acceptance_expires_at"], name: "index_appointments_on_acceptance_expires_at"
     t.index ["appointment_type"], name: "index_appointments_on_appointment_type"
     t.index ["attended_at"], name: "index_appointments_on_attended_at"
@@ -94,6 +95,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_11_230000) do
     t.index ["car_wash_id"], name: "index_appointments_on_car_wash_id"
     t.index ["service_id"], name: "index_appointments_on_service_id"
     t.index ["stripe_payment_intent_id"], name: "index_appointments_on_stripe_payment_intent_id", unique: true, where: "(stripe_payment_intent_id IS NOT NULL)"
+    t.index ["user_id", "idempotency_key"], name: "index_appointments_on_user_and_idempotency_key", unique: true, where: "(idempotency_key IS NOT NULL)"
     t.index ["user_id"], name: "index_appointments_on_user_id"
   end
 
@@ -430,6 +432,15 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_11_230000) do
     t.integer "last_minute_pct", default: 0, null: false
     t.boolean "hora_off_incluido"
     t.index ["car_wash_id"], name: "index_services_on_car_wash_id"
+  end
+
+  create_table "stripe_eventos", force: :cascade do |t|
+    t.string "event_id", null: false
+    t.string "tipo"
+    t.string "payment_intent_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["event_id"], name: "index_stripe_eventos_on_event_id", unique: true
   end
 
   create_table "support_ticket_messages", force: :cascade do |t|

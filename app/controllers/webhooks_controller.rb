@@ -20,6 +20,21 @@ class WebhooksController < ApplicationController
       return
     end
 
+    # Evento de outro modo (teste x produção) não mexe em nada: uma chave de
+    # teste nunca confirma reserva real, e vice-versa.
+    if event.respond_to?(:livemode) && event.livemode == StripeService.teste?
+      Rails.logger.error("Stripe webhook: evento #{event.id} livemode=#{event.livemode} com chave em modo #{StripeService.modo}; ignorado")
+      render json: { received: true, ignored: "modo" }
+      return
+    end
+
+    # Reenvio do mesmo evento: já tratado, responde 200 pro Stripe parar.
+    unless StripeEvento.registrar!(event)
+      Rails.logger.info("Stripe webhook: evento #{event.id} repetido; ignorado")
+      render json: { received: true, duplicate: true }
+      return
+    end
+
     case event.type
 
     # PaymentIntent autorizado com sucesso pelo cliente
@@ -44,6 +59,11 @@ class WebhooksController < ApplicationController
     end
 
     render json: { received: true }
+  rescue => e
+    # Falhou no meio: tira o registro pra o reenvio do Stripe tratar de novo.
+    StripeEvento.where(event_id: event.id).delete_all if defined?(event) && event
+    Rails.logger.error("Stripe webhook: erro ao tratar #{event&.id}: #{e.class}: #{e.message}")
+    render json: { error: "erro interno" }, status: :internal_server_error
   end
 
   private
@@ -63,6 +83,11 @@ class WebhooksController < ApplicationController
 
     Rails.logger.info("Stripe: PaymentIntent #{intent.id} pago — appointment ##{appointment.id} (#{appointment.status})")
     return unless appointment.pix?
+    unless valor_confere?(intent, appointment)
+      Rails.logger.error("Stripe: Pix #{intent.id} com valor/moeda diferente do pedido ##{appointment.id} " \
+                         "(#{intent.amount} #{intent.currency}); não confirmado — conferir à mão")
+      return
+    end
     if appointment.awaiting_pix?
       # Pix caiu dentro do prazo: a vaga vira reserva.
       appointment.confirmar_pix!
@@ -89,9 +114,14 @@ class WebhooksController < ApplicationController
     # Pix cancelado do lado do Stripe: devolve a vaga como Pix vencido.
     return appointment.expirar_pix! if appointment.awaiting_pix?
 
-    # Se ainda está pending, marca como cancelado
-    if appointment.pending_acceptance?
-      appointment.update!(status: "cancelled")
-    end
+    # Reserva derrubada do lado do Stripe com o pedido ainda esperando: o
+    # pedido cai junto (condicional, sob trava — não mexe em aceito).
+    appointment.transicionar!("cancelled") { appointment.pending_acceptance? || appointment.awaiting_payment? }
+  end
+
+  # O valor pago é o sinal do pedido, em reais.
+  def valor_confere?(intent, appointment)
+    esperado = (appointment.prepayment_amount.to_f * 100).round
+    intent.amount.to_i == esperado && intent.currency.to_s.downcase == "brl"
   end
 end

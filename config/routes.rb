@@ -50,7 +50,10 @@ Rails.application.routes.draw do
       post  :authorized
       post  :simular_pix
     end
-    collection { get :checkout }
+    collection do
+      get :checkout
+      get :ativo
+    end
   end
 
   # ── STRIPE WEBHOOK ────────────────────────────────────────────────────────

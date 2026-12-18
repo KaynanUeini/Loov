@@ -103,7 +103,8 @@ window.LoovNotif = window.LoovNotif || (function () {
     if (n.href) return n.href;
     var m = /-(\d+)$/.exec(n.id || ''), id = n.appointment_id || (m && m[1]);
     if (n.type === 'review_available') return '/appointments' + qs() + (id ? '#avaliar-' + id : '');
-    if (/^appointment_/.test(n.type || '')) return '/appointments' + qs();
+    // Abre a Agenda já no pedido da notificação (aba certa e card em destaque).
+    if (/^appointment_/.test(n.type || '')) return '/appointments' + qs() + (id ? '#lv-' + id : '');
     if (n.loja && n.loja.id) return '/car_washes/' + n.loja.id + qs();
     return '/client/notifications' + qs();
   }

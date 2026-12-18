@@ -124,7 +124,7 @@ module Owner
       # existe mais. O pedido sai como tempo esgotado e a reserva no cartão é
       # desfeita.
       if @appointment.horario_passou?
-        @appointment.update_columns(acceptance_expires_at: Time.current)
+        @appointment.update_columns(acceptance_expires_at: Time.current - 1.second)
         @appointment.expire!(StripeService.new)
         render json: { error: "O horário deste pedido já passou. Ele foi cancelado e nada foi cobrado do cliente." }, status: :unprocessable_entity
         return
@@ -140,10 +140,8 @@ module Owner
           message: @appointment.awaiting_pix? ? "Aceito. Esperando o Pix do cliente." : "Agendamento aceito e pagamento capturado.",
           appointment: serialize(@appointment)
         }
-      elsif @appointment.pix?
-        render json: { error: "Não conseguimos gerar o Pix pro cliente agora. Tente aceitar de novo." }, status: :unprocessable_entity
       else
-        render json: { error: "Não foi possível aceitar o agendamento." }, status: :unprocessable_entity
+        render json: { error: @appointment.erro_aceite || "Não foi possível aceitar o agendamento." }, status: :unprocessable_entity
       end
     end
 
@@ -168,7 +166,9 @@ module Owner
           message: "Agendamento recusado. Pagamento não realizado."
         }
       else
-        render json: { error: "Não foi possível recusar o agendamento." }, status: :unprocessable_entity
+        @appointment.reload
+        msg = @appointment.status == "cancelled" ? "O cliente desistiu ou o tempo acabou antes da recusa." : "Não foi possível recusar o agendamento."
+        render json: { error: msg, status: @appointment.status }, status: :unprocessable_entity
       end
     end
 

@@ -45,53 +45,59 @@ class AppointmentsController < ApplicationController
     render json: { error: "Erro interno: #{e.message}" }, status: :internal_server_error
   end
 
+  # Status em que um agendamento comum já existe pro cliente (ocupando vaga).
+  ATIVOS_COMUM = %w[confirmed awaiting_payment].freeze
+
   def create
-    @appointment      = Appointment.new(appointment_params.except(:date, :time))
-    @appointment.user = current_user
-    # status é setado para 'confirmed' dentro da transação (linha ~237)
-    # após o lock e o check de overlap — evita persistir em estado inválido.
+    # Loja da URL, ativa, e serviço DESTA loja. Antes o agendamento era
+    # montado com o car_wash_id do corpo do pedido e o service_id de qualquer
+    # loja, enquanto a capacidade era conferida na loja da URL.
+    if @car_wash.nil?
+      return responder_erro("Lava-rápido não encontrado.", :not_found)
+    end
+    service = @car_wash.services.find_by(id: params.dig(:appointment, :service_id))
+    if params.dig(:appointment, :service_id).blank?
+      return responder_erro("Selecione um serviço.", :unprocessable_entity)
+    end
+    return responder_erro("Serviço não encontrado neste lava-rápido.", :not_found) unless service
+
+    @appointment = @car_wash.appointments.new(service: service, user: current_user, appointment_type: "regular")
+
+    # Idempotência: o site manda uma chave por tentativa de confirmação. A
+    # mesma chave de novo (retry, timeout, duplo clique) devolve o agendamento
+    # já criado, sem criar outro nem cobrar de novo.
+    chave = chave_idempotencia
+    if chave && (anterior = current_user.appointments.find_by(idempotency_key: chave))
+      if ATIVOS_COMUM.include?(anterior.status)
+        return responder_criado(anterior, repetido: true)
+      end
+      # A tentativa anterior com esta chave não vingou (cartão recusado, 3DS
+      # abandonado): a chave fica livre pra esta.
+      anterior.update_columns(idempotency_key: nil)
+    end
+    @appointment.idempotency_key = chave
 
     scheduled_date = params[:appointment][:date]
     scheduled_time = params[:appointment][:time]
 
     unless scheduled_date.present? && scheduled_time.present?
-      respond_to do |format|
-        format.html { redirect_to car_wash_path(@car_wash, anchor: 'booking'), alert: "Data e horário são obrigatórios." }
-        format.json { render json: { error: "Data e horário são obrigatórios." }, status: :unprocessable_entity }
-      end
-      return
+      return responder_erro("Data e horário são obrigatórios.", :unprocessable_entity)
     end
 
     begin
       date_parts = scheduled_date.split('-').map(&:to_i)
       time_parts = scheduled_time.split(':').map(&:to_i)
-      @appointment.scheduled_at = DateTime.new(
-        date_parts[0], date_parts[1], date_parts[2],
-        time_parts[0], time_parts[1], 0, '-03:00'
-      )
-    rescue
-      respond_to do |format|
-        format.html { redirect_to car_wash_path(@car_wash, anchor: 'booking'), alert: "Data ou horário inválidos." }
-        format.json { render json: { error: "Data ou horário inválidos." }, status: :unprocessable_entity }
-      end
-      return
+      @appointment.scheduled_at = Time.zone.local(date_parts[0], date_parts[1], date_parts[2], time_parts[0], time_parts[1], 0)
+      raise ArgumentError if @appointment.scheduled_at.nil?
+    rescue StandardError
+      return responder_erro("Data ou horário inválidos.", :unprocessable_entity)
     end
 
-    unless params[:appointment][:service_id].present?
-      respond_to do |format|
-        format.html { redirect_to car_wash_path(@car_wash, anchor: 'booking'), alert: "Por favor, selecione um serviço." }
-        format.json { render json: { error: "Selecione um serviço." }, status: :unprocessable_entity }
-      end
-      return
-    end
-
-    current_time_with_tolerance = DateTime.now.in_time_zone("America/Sao_Paulo") - 5.minutes
-    if @appointment.scheduled_at < current_time_with_tolerance
-      respond_to do |format|
-        format.html { redirect_to car_wash_path(@car_wash, anchor: 'booking'), alert: "Não é possível agendar para um horário no passado." }
-        format.json { render json: { error: "Não é possível agendar para um horário no passado." }, status: :unprocessable_entity }
-      end
-      return
+    # Horário que já começou não é agendável. A folga de 5 min de antes só
+    # valia pra quem passou pela confirmação no limite; a trava de 45 min
+    # abaixo já cobre esse caso, então aqui não há tolerância.
+    if @appointment.scheduled_at < Time.current
+      return responder_erro("Não é possível agendar para um horário no passado.", :unprocessable_entity)
     end
 
     # Trava de 45 min do agendamento comum (abaixo disso a vaga é do Last
@@ -99,26 +105,17 @@ class AppointmentsController < ApplicationController
     # folga, o tempo de passar pela confirmação. Sem a folga, quem escolhia um
     # horário no limite sempre o perdia no último clique.
     faltam = @appointment.scheduled_at - Time.current
-    if @appointment.regular? && faltam >= 0 && faltam < PrecoDinamico::TRAVA_AGENDAMENTO - FOLGA_CONFIRMACAO
-      msg = "Esse horário ficou a menos de 45 minutos e não pode mais ser agendado. Escolha outro horário."
-      respond_to do |format|
-        format.html { redirect_to car_wash_path(@car_wash, anchor: 'booking'), alert: msg }
-        format.json { render json: { error: msg, code: "slot_locked" }, status: :unprocessable_entity }
-      end
-      return
+    if faltam >= 0 && faltam < PrecoDinamico::TRAVA_AGENDAMENTO - FOLGA_CONFIRMACAO
+      return responder_erro("Esse horário ficou a menos de 45 minutos e não pode mais ser agendado. Escolha outro horário.",
+                            :unprocessable_entity, code: "slot_locked")
     end
 
-    service    = Service.find(params[:appointment][:service_id])
     start_time = @appointment.scheduled_at
     end_time   = start_time + service.duration.minutes
 
     operating_hours = @car_wash.operating_hours.where(day_of_week: start_time.wday)
     unless operating_hours.any?
-      respond_to do |format|
-        format.html { redirect_to car_wash_path(@car_wash, anchor: 'booking'), alert: "O lava-rápido não está disponível no dia selecionado." }
-        format.json { render json: { error: "O lava-rápido não está disponível no dia selecionado." }, status: :unprocessable_entity }
-      end
-      return
+      return responder_erro("O lava-rápido não está disponível no dia selecionado.", :unprocessable_entity)
     end
 
     within_operating_hours = operating_hours.any? do |oh|
@@ -130,64 +127,55 @@ class AppointmentsController < ApplicationController
     end
 
     unless within_operating_hours
-      respond_to do |format|
-        format.html { redirect_to car_wash_path(@car_wash, anchor: 'booking'), alert: "O horário selecionado está fora do horário de funcionamento." }
-        format.json { render json: { error: "Horário fora do funcionamento." }, status: :unprocessable_entity }
-      end
-      return
+      return responder_erro("O horário selecionado está fora do horário de funcionamento.", :unprocessable_entity)
     end
 
-    # Pausa do dono. Vale aqui e não só na listagem: listar e criar sempre
-    # precisam concordar, e nesta base já custou cinco correções descobrir isso
-    # do jeito difícil. A mensagem diz até quando, senão o cliente só sabe que
-    # não pode e não sabe quando poderá.
     # Limite e faltas (User#restricao_agendamento). Vem antes da pausa e da
     # disponibilidade: se a pessoa não pode agendar, o motivo é este, não o
     # horário.
-    if @appointment.regular?
-      erro = regra_de_agendamento(start_time)
-      if erro
-        status = erro[:code] == "card_required" ? :payment_required : :unprocessable_entity
-        respond_to do |format|
-          format.html { redirect_to car_wash_path(@car_wash, anchor: 'booking'), alert: erro[:error] }
-          format.json { render json: erro, status: status }
-        end
-        return
-      end
-    end
-    com_sinal = @appointment.regular? && current_user.restricao_agendamento&.dig(:tipo) == :sinal
-
-    if @car_wash.pausado_para?(start_time)
-      volta = @car_wash.paused_until.in_time_zone("America/Sao_Paulo").strftime("%H:%M")
-      msg   = "O lava-rápido pausou os agendamentos até #{volta}. Escolha um horário depois disso."
+    erro = regra_de_agendamento(start_time)
+    if erro
+      status = erro[:code] == "card_required" ? :payment_required : :unprocessable_entity
       respond_to do |format|
-        format.html { redirect_to car_wash_path(@car_wash, anchor: 'booking'), alert: msg }
-        format.json { render json: { error: msg }, status: :unprocessable_entity }
+        format.html { redirect_to car_wash_path(@car_wash, anchor: 'booking'), alert: erro[:error] }
+        format.json { render json: erro, status: status }
       end
       return
     end
+    com_sinal = current_user.restricao_agendamento&.dig(:tipo) == :sinal
 
-    saved    = false
-    conflict = false
+    # Pausa do dono. Vale aqui e não só na listagem: listar e criar sempre
+    # precisam concordar. A mensagem diz até quando, senão o cliente só sabe
+    # que não pode e não sabe quando poderá.
+    if @car_wash.pausado_para?(start_time)
+      volta = @car_wash.paused_until.in_time_zone("America/Sao_Paulo").strftime("%H:%M")
+      return responder_erro("O lava-rápido pausou os agendamentos até #{volta}. Escolha um horário depois disso.", :unprocessable_entity)
+    end
 
+    saved     = false
+    conflict  = false
+    duplicado = nil
+
+    # A trava na linha do lava-rápido serializa toda criação nele (comum e
+    # Last Minute): duas abas, dois clientes ou um retry só passam um de cada
+    # vez, e cada um confere a capacidade e a duplicidade já vendo o outro.
     ActiveRecord::Base.transaction do
       @car_wash.lock!
 
-      # Inclui pending_acceptance (reserva Disponível em trânsito) e attended
-      # (slot já foi usado) — sem eles, dois fluxos paralelos (regular vs
-      # disponível, ou um attended histórico) colidiriam no mesmo horário.
-      overlapping = Appointment
-        .occupying_capacity
-        .joins(:service)
-        .where(car_wash_id: @car_wash.id)
-        .where(
-          # Mesmo fim efetivo da agenda: atrasado que não começou segura a vaga.
-          "appointments.scheduled_at < ? AND #{Appointment.effective_end_sql} > ?",
-          end_time, start_time
-        )
-        .count
+      # Mesmo cliente, mesma loja, mesmo serviço, mesmo horário, ainda ativo:
+      # é a mesma reserva de novo (duas abas, voltar e reconfirmar). Não existe
+      # fluxo de "mais um carro", então isto não cria uma segunda.
+      duplicado = Appointment.occupying_capacity
+        .where(user_id: current_user.id, car_wash_id: @car_wash.id, service_id: service.id, scheduled_at: start_time)
+        .first
+      raise ActiveRecord::Rollback if duplicado
 
-      if overlapping >= @car_wash.capacity_for(start_time)
+      # Capacidade pelo PICO de carros simultâneos na janela do serviço, a
+      # mesma regra da grade (available_times) e da validação do model.
+      # Antes contava qualquer sobreposição: dois serviços que só se
+      # encostavam somavam como simultâneos.
+      pico = Appointment.peak_concurrency_during(car_wash: @car_wash, start_at: start_time, end_at: end_time)
+      if pico >= @car_wash.capacity_for(start_time)
         conflict = true
         raise ActiveRecord::Rollback
       end
@@ -196,8 +184,7 @@ class AppointmentsController < ApplicationController
       # use_reward=false). Com o vale cobrindo quase tudo, não há sinal pra
       # cobrar — o Stripe não cobra abaixo de R$ 0,50.
       # Preço do horário (Hora Off / Hora Pico), recalculado aqui: o servidor
-      # não confia no preço que o app mostrou. Ele só pode ter ficado igual ou
-      # mais barato desde a listagem, porque o desconto cresce com o tempo.
+      # não confia no preço que o app mostrou.
       preco = PrecoDinamico.new(@car_wash).para(service, start_time)
       @appointment.aplicar_preco(preco)
       vale = usar_vale? ? @appointment.aplicar_vale_disponivel(preco.preco) : nil
@@ -216,20 +203,18 @@ class AppointmentsController < ApplicationController
       vale&.reservar!(@appointment)
     end
 
+    if duplicado
+      codigo = "LV-#{duplicado.id.to_s.rjust(4, '0')}"
+      return responder_erro("Você já tem este horário marcado (#{codigo}). Ele está na sua Agenda; nada foi cobrado de novo.",
+                            :conflict, code: "duplicate", appointment_id: duplicado.id)
+    end
+
     if conflict
-      respond_to do |format|
-        format.html { redirect_to car_wash_path(@car_wash, anchor: 'booking'), alert: "Horário indisponível. Por favor, escolha outro." }
-        format.json { render json: { error: "Horário indisponível. Escolha outro." }, status: :conflict }
-      end
-      return
+      return responder_erro("Este horário acabou de lotar. Escolha outro.", :conflict, code: "slot_full")
     end
 
     unless saved
-      respond_to do |format|
-        format.html { redirect_to car_wash_path(@car_wash, anchor: 'booking'), alert: "Erro ao criar o agendamento." }
-        format.json { render json: { error: @appointment.errors.full_messages.join(', ') }, status: :unprocessable_entity }
-      end
-      return
+      return responder_erro(@appointment.errors.full_messages.join(', ').presence || "Erro ao criar o agendamento.", :unprocessable_entity)
     end
 
     if com_sinal
@@ -254,16 +239,7 @@ class AppointmentsController < ApplicationController
     end
 
     enviar_confirmacao(@appointment)
-
-    respond_to do |format|
-      format.html { redirect_to appointments_path, notice: "Agendamento criado com sucesso!" }
-      format.json { render json: { message: "Agendamento confirmado!", appointment_id: @appointment.id,
-                                   deposit: @appointment.stripe_payment_intent_id.present? ? @appointment.prepayment_amount.to_f : nil,
-                                   total: @appointment.effective_price,
-                                   reward: vale_do(@appointment),
-                                   agenda_url: agenda_link(@appointment) },
-                           status: :created }
-    end
+    responder_criado(@appointment)
   end
 
   # POST /appointments/:id/authorized — o banco confirmou o sinal (3DS). O
@@ -276,14 +252,28 @@ class AppointmentsController < ApplicationController
                     status: :unprocessable_entity
     end
 
+    # O banco confirmou depois do prazo: o horário já não estava guardado pra
+    # este cliente (outro pode ter ficado com ele). Libera a reserva no cartão
+    # em vez de confirmar por cima e lotar o horário.
+    if a.acceptance_expired?
+      a.recusar_sinal!(a.stripe_payment_intent_id)
+      return render json: { error: "O tempo para confirmar no banco acabou e o horário foi liberado. Nada foi cobrado.", code: "expired" },
+                    status: :unprocessable_entity
+    end
+
     intent = StripeService.new.retrieve(a.stripe_payment_intent_id)
     unless intent.status == "requires_capture"
       _, msg = a.recusar_sinal!(a.stripe_payment_intent_id, "O banco não confirmou o sinal. Nada foi cobrado; tente de novo ou use outro cartão.")
       return render json: { error: msg, code: "card_declined" }, status: :payment_required
     end
 
-    a.with_lock { a.confirmar_sinal! if a.status == "awaiting_payment" }
-    enviar_confirmacao(a.reload)
+    a.with_lock { a.confirmar_sinal! if a.status == "awaiting_payment" && !a.acceptance_expired? }
+    a.reload
+    unless a.status == "confirmed"
+      return render json: { error: "O tempo para confirmar no banco acabou e o horário foi liberado. Nada foi cobrado.", code: "expired" },
+                    status: :unprocessable_entity
+    end
+    enviar_confirmacao(a)
     render json: { ok: true, appointment_id: a.id, deposit: a.prepayment_amount.to_f, agenda_url: agenda_link(a) }
   rescue Stripe::StripeError => e
     Rails.logger.error("[Appointments#authorized] #{e.class}: #{e.message}")
@@ -296,10 +286,16 @@ class AppointmentsController < ApplicationController
     NaoAtendido.vencer!(NaoAtendido.where(user_id: current_user.id))
     # awaiting_payment é a reserva ainda na janela do banco (3DS): não é
     # agendamento até o banco confirmar.
+    #
+    # O site (todos=1, e a página HTML) também recebe o Pix aceito esperando
+    # pagamento: ele aparece em Próximos com o prazo. O app segue recebendo o
+    # conjunto de antes até ser atualizado pra mostrar esse status.
+    fora = request.format.html? || params[:todos].present? ? %w[awaiting_payment] : %w[awaiting_payment awaiting_pix]
     all = current_user.appointments
-      .where.not(status: %w[awaiting_payment awaiting_pix])
+      .where.not(status: fora)
       .includes(:service, :car_wash, :review, :vale_aplicado, :nao_atendido)
       .order(scheduled_at: :desc)
+      .reject(&:tentativa_sem_efeito?)
 
     # Último 4 dígitos do próprio telefone do cliente — usado no card do
     # app pro cliente ver qual código dizer ao lava-rápido quando chegar.
@@ -321,9 +317,19 @@ class AppointmentsController < ApplicationController
         comment: a.review.comment
       } : nil
 
+      situacao = a.situacao_para_cliente
       {
         id:               a.id,
         status:            a.status,
+        # Status como o cliente entende (tempo esgotado ≠ cancelado) e o que
+        # aconteceu com o dinheiro (sinal, reserva, estorno, Pix).
+        status_cliente:    a.status_para_cliente,
+        status_rotulo:     situacao[:rotulo],
+        pagamento_texto:   situacao[:texto],
+        metodo_pagamento:  a.metodo_pagamento,
+        prepayment:        a.prepayment_amount.to_f,
+        expires_at:        (a.acceptance_expires_at&.iso8601 if %w[pending_acceptance awaiting_pix].include?(a.status)),
+        cancelled_by_loja: %w[owner attendant agent closure admin].include?(a.cancelled_by_role.to_s),
         appointment_type:  a.appointment_type,
         scheduled_at:      a.scheduled_at,
         reviewed:          a.review.present?,
@@ -401,12 +407,31 @@ class AppointmentsController < ApplicationController
       return
     end
 
-    @appointment.update_columns(status: 'cancelled')
+    # Transição condicional: só cancela se ainda estiver confirmado no momento
+    # da trava (o dono pode ter marcado compareceu no mesmo segundo).
+    cancelou = false
+    @appointment.with_lock do
+      if @appointment.status == 'confirmed'
+        @appointment.update_columns(status: 'cancelled', updated_at: Time.current)
+        cancelou = true
+      end
+    end
+    unless cancelou
+      message = "Este agendamento mudou de situação e não pode mais ser cancelado."
+      respond_to do |format|
+        format.html { redirect_to appointments_path, alert: message }
+        format.json { render json: { error: message }, status: :unprocessable_entity }
+      end
+      return
+    end
+
     # Cancelou dentro do prazo: o sinal (quem tinha) volta pro cartão.
     estorno = @appointment.estornar_prepagamento!
+    message = mensagem_de_cancelamento(@appointment, estorno)
     respond_to do |format|
-      format.html { redirect_to appointments_path, notice: "Agendamento cancelado. O horário foi liberado." }
-      format.json { render json: { ok: true, status: 'cancelled', refund: estorno } }
+      format.html { redirect_to appointments_path, notice: message }
+      format.json { render json: { ok: true, status: 'cancelled', refund: estorno, message: message,
+                                   deposit: estorno == :none ? nil : @appointment.prepayment_amount.to_f } }
     end
   end
 
@@ -444,6 +469,48 @@ class AppointmentsController < ApplicationController
   end
 
   private
+
+  # Erro da criação no formato de cada canal (HTML redireciona, JSON traz o
+  # code que o site e o app usam pra escolher a tela).
+  def responder_erro(msg, status, **extra)
+    respond_to do |format|
+      format.html { redirect_to(@car_wash ? car_wash_path(@car_wash, anchor: 'booking') : car_washes_path, alert: msg) }
+      format.json { render json: { error: msg }.merge(extra), status: status }
+    end
+  end
+
+  def responder_criado(a, repetido: false)
+    respond_to do |format|
+      format.html { redirect_to appointments_path, notice: "Agendamento criado com sucesso!" }
+      format.json { render json: { message: "Agendamento confirmado!", appointment_id: a.id,
+                                   deposit: a.stripe_payment_intent_id.present? ? a.prepayment_amount.to_f : nil,
+                                   total: a.effective_price,
+                                   reward: vale_do(a),
+                                   repeated: repetido,
+                                   agenda_url: agenda_link(a) },
+                           status: :created }
+    end
+  end
+
+  # O que o cliente lê depois de cancelar: o horário e o destino do sinal.
+  def mensagem_de_cancelamento(a, estorno)
+    base = "Agendamento cancelado. O horário foi liberado."
+    valor = format("R$ %.2f", a.prepayment_amount.to_f).tr(".", ",")
+    case estorno
+    when :ok
+      "#{base} O sinal de #{valor} foi estornado pro seu cartão; o prazo pra aparecer na fatura depende do banco (em geral até 10 dias úteis)."
+    when :failed
+      "#{base} O estorno automático do sinal de #{valor} não foi concluído: a equipe Loov abriu um chamado e faz o estorno manualmente. Acompanhe pelo Suporte."
+    else
+      "#{base} Nada foi cobrado."
+    end
+  end
+
+  # Chave de idempotência mandada pelo cliente (site), limitada e limpa.
+  def chave_idempotencia
+    k = params[:idempotency_key].to_s.strip
+    k.present? ? k.first(80) : nil
+  end
 
   # Link do .ics pro "Adicionar à agenda" da confirmação (AgendaController).
   # Vale até 60 dias, mais que a antecedência máxima de um agendamento.
@@ -534,11 +601,11 @@ class AppointmentsController < ApplicationController
     end
   end
 
+  # Só lava-rápido ativo recebe agendamento: o desativado some das listas e
+  # não pode ser reservado por um link antigo.
   def set_car_wash
     car_wash_id = params[:car_wash_id] || params[:appointment]&.dig(:car_wash_id)
-    @car_wash   = CarWash.find(car_wash_id) if car_wash_id.present?
-  rescue ActiveRecord::RecordNotFound
-    @car_wash = nil
+    @car_wash   = CarWash.where(active: true).find_by(id: car_wash_id) if car_wash_id.present?
   end
 
   def appointment_params

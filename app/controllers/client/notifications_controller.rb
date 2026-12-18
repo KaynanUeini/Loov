@@ -74,6 +74,8 @@ module Client
           shop     = a.car_wash&.name || "Lava-rápido"
           svc      = a.service&.title || "Serviço"
           when_str = a.scheduled_at.in_time_zone("America/Sao_Paulo").strftime("%d/%m · %H:%M")
+          # Sinal recusado pelo banco ou 3DS abandonado: nunca foi agendamento.
+          next if a.tentativa_sem_efeito?
 
           case a.status
           when "confirmed"
@@ -117,9 +119,14 @@ module Client
               desc  = "#{svc} em #{when_str}."
               desc << " #{reason}." if reason.present?
               desc << " Reagende quando quiser."
+            elsif a.disponivel? && %w[expired pix_expired].include?(a.status_para_cliente)
+              # Ninguém cancelou: o tempo acabou. O texto diz o que houve com
+              # o dinheiro, separado pra cartão e Pix.
+              title = a.status_para_cliente == "pix_expired" ? "Pix não pago a tempo" : "Tempo esgotado"
+              desc  = "#{shop} · #{svc} · #{when_str}. #{a.situacao_para_cliente[:texto]}"
             else
               title = "Reserva cancelada"
-              desc  = "#{svc} em #{when_str} · #{shop}"
+              desc  = "#{svc} em #{when_str} · #{shop}. #{a.situacao_para_cliente[:texto]}"
             end
 
             list << {
