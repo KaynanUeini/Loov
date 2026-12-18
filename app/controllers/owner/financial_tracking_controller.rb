@@ -520,6 +520,10 @@ module Owner
       lm      = base.where(appointment_type: "disponivel")
       lm_count = count.zero? ? 0 : lm.count
       lm_rev   = lm_count.zero? ? 0.0 : lm.sum(Appointment::NET_REVENUE_SQL).to_f
+      # Taxa Loov: 5% do total de cada Last Minute, descontada da parte que o
+      # cliente pagou no app. Agendamento comum não paga taxa.
+      taxa     = lm_count.zero? ? 0.0 : lm.sum(:commission_amount).to_f
+      pago_app = lm_count.zero? ? 0.0 : lm.sum(:prepayment_amount).to_f
       {
         attended:   count,
         avg_ticket: count.positive? ? (revenue / count).round(2) : nil,
@@ -532,6 +536,12 @@ module Owner
           count:   lm_count,
           revenue: lm_rev.round(2),
           share:   revenue.positive? ? (lm_rev / revenue * 100).round(1) : nil
+        },
+        loov_fee: {
+          pct:      (Appointment::COMMISSION_PCT * 100).round,
+          total:    taxa.round(2),
+          prepaid:  pago_app.round(2),
+          net_app:  (pago_app - taxa).round(2)
         }
       }
     end

@@ -176,7 +176,7 @@
   .ag-sm { color: var(--ash); font-size: 12px; }
   .ag-vr { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 0; gap: 12px; }
   .ag-vr span { color: var(--graphite); font-size: 13px; }
-  .ag-vr b { color: var(--graphite); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .ag-vr b { color: var(--graphite); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .ag-vr.total b { color: var(--ink); font-size: 16px; }
   .ag-vr.due { border-top: 1px solid var(--stone); margin-top: 6px; padding-top: 10px; }
   .ag-vr.due span { color: var(--ink); font-weight: 600; }
@@ -386,8 +386,9 @@
       <div class="ag-block">
         <div class="ag-fl">${ic('dollar-sign', 11)}VALORES ${loading ? ic('loader', 11) : ''}</div>
         <div class="ag-vr total"><span>Valor total</span><b>${brl(d.price)}</b></div>
-        ${d.prepayment_amount ? `<div class="ag-vr"><span>Pré-pago no app</span><b>${brl(d.prepayment_amount)}</b></div>` : ''}
-        ${d.commission_amount ? `<div class="ag-vr"><span>Comissão Loov</span><b>− ${brl(d.commission_amount)}</b></div>` : ''}
+        ${d.prepayment_amount ? `<div class="ag-vr"><span>Pago no app pelo cliente</span><b>${brl(d.prepayment_amount)}</b></div>` : ''}
+        ${d.commission_amount ? `<div class="ag-vr"><span>Taxa Loov · 5% do total</span><b>− ${brl(d.commission_amount)}</b></div>
+        <div class="ag-vr"><span>Fica com você do app</span><b>${brl(Math.max(0, Number(d.prepayment_amount || 0) - Number(d.commission_amount)))}</b></div>` : ''}
         ${due != null ? `<div class="ag-vr due"><span>A receber na loja</span><b>${brl(due)}</b></div>` : ''}
       </div>
       <div class="ag-block">
