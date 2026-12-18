@@ -1,0 +1,33 @@
+name: Testes
+
+# Roda a suíte (rede mínima de dinheiro, vaga e conta) em todo push e PR.
+on:
+  push:
+  pull_request:
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      RAILS_ENV: test
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/car_wash_app_test
+      JWT_SECRET_KEY: chave-de-teste
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+      - name: Banco
+        run: bin/rails db:create db:schema:load
+      - name: Suíte
+        run: bin/rails test

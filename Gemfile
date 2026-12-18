@@ -38,6 +38,8 @@ end
 group :test do
   gem 'capybara'
   gem 'selenium-webdriver'
+  # Rails 7.1 não roda com o minitest 6 (rails test quebra no line_filtering)
+  gem 'minitest', '~> 5.25'
 end
 
 
