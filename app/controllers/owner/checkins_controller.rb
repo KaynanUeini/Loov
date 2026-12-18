@@ -124,6 +124,7 @@ module Owner
         }, status: :unprocessable_entity
       end
 
+      era_falta = @appointment.status == "no_show"
       ActiveRecord::Base.transaction do
         # attended_at marca o fim REAL do serviço — usado pelo cálculo de
         # capacidade pra liberar o slot mesmo quando o serviço terminou
@@ -141,6 +142,7 @@ module Owner
         end
       end
 
+      avisar_falta_retirada(@appointment) if era_falta
       render json: { ok: true }.merge(serialize_appointment(@appointment))
     rescue Stripe::StripeError => e
       Rails.logger.error("Checkins#attend Stripe capture error: #{e.message}")
@@ -155,6 +157,16 @@ module Owner
       unless %w[confirmed attended].include?(@appointment.status)
         return render json: { error: "Só um agendamento confirmado pode ser marcado como falta." }, status: :unprocessable_entity
       end
+      # Regra de 18/12: falta só a partir de 15 min depois do horário marcado.
+      # Antes disso o cliente ainda está dentro da tolerância de atraso.
+      libera = @appointment.falta_liberada_em
+      if Time.current < libera
+        hora = libera.in_time_zone("America/Sao_Paulo").strftime("%H:%M")
+        return render json: { error: "Falta só pode ser marcada a partir das #{hora}, 15 minutos depois do horário.", code: "cedo_pra_falta",
+                              falta_liberada_em: libera.iso8601 }, status: :unprocessable_entity
+      end
+      # O sinal (comum) ou os 35% (Last Minute) já foram pagos e ficam com o
+      # lava-rápido: falta não estorna nada.
       @appointment.update!(status: "no_show")
       avisar_falta(@appointment)
       render json: { ok: true }.merge(serialize_appointment(@appointment))
@@ -169,7 +181,23 @@ module Owner
       unless %w[attended no_show].include?(@appointment.status)
         return render json: { error: "Só dá pra desfazer \"compareceu\" ou \"falta\"." }, status: :unprocessable_entity
       end
-      @appointment.update!(status: "confirmed", attended_at: nil)
+      # Regra de 18/12: desfazer pede motivo. O app antigo (JWT) ainda não
+      # manda; registra assim mesmo, marcado, até a versão nova sair.
+      motivo = params[:motivo].to_s.strip
+      if motivo.length < 3
+        if request.headers["Authorization"].present?
+          motivo = "(sem motivo: app)"
+        else
+          return render json: { error: "Conte em poucas palavras por que está desfazendo.", code: "motivo_obrigatorio" },
+                        status: :unprocessable_entity
+        end
+      end
+      era = @appointment.status
+      unless @appointment.reverter_status!(motivo: motivo.first(200), por: current_user)
+        return render json: { error: "Não dá pra desfazer: o horário já está lotado com outros carros. Cancele ou remarque um deles antes.",
+                              code: "sem_capacidade" }, status: :unprocessable_entity
+      end
+      avisar_falta_retirada(@appointment) if era == "no_show"
       render json: { ok: true }.merge(serialize_appointment(@appointment))
     rescue => e
       render json: { error: e.message }, status: :unprocessable_entity
@@ -410,6 +438,19 @@ module Owner
       )
     rescue => e
       Rails.logger.error("[CheckinsController#no_show] aviso de falta falhou: #{e.message}")
+    end
+
+    # Falta desfeita sai da régua do cliente: ele precisa saber.
+    def avisar_falta_retirada(appointment)
+      return unless appointment.regular? && appointment.user.present?
+      ExpoPushNotifier.new.notify_user(
+        appointment.user,
+        title: "Falta retirada",
+        body:  "#{appointment.car_wash.name} retirou a falta do horário das #{appointment.scheduled_at.in_time_zone('America/Sao_Paulo').strftime('%H:%M de %d/%m')}. Ela não conta mais pra você.",
+        data:  { type: "appointment_no_show_revertido", appointment_id: appointment.id }
+      )
+    rescue => e
+      Rails.logger.error("[CheckinsController#revert] aviso de falta retirada falhou: #{e.message}")
     end
 
     def ensure_owner_or_attendant

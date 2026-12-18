@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_18_200000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_18_210000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -90,6 +90,9 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_18_200000) do
     t.string "vehicle_plate"
     t.string "vehicle_model"
     t.datetime "confirmado_em"
+    t.string "correcao_motivo"
+    t.datetime "correcao_em"
+    t.bigint "correcao_por_id"
     t.index ["acceptance_expires_at"], name: "index_appointments_on_acceptance_expires_at"
     t.index ["appointment_type"], name: "index_appointments_on_appointment_type"
     t.index ["attended_at"], name: "index_appointments_on_attended_at"

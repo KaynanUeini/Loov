@@ -866,6 +866,34 @@ class Appointment < ApplicationRecord
     Rails.logger.warn("[Appointment##{id}] aviso de cancelamento ao dono: #{e.message}")
   end
 
+  # Falta só depois de 15 min da hora marcada (regra de 18/12).
+  TOLERANCIA_FALTA = 15.minutes
+  def falta_liberada_em
+    scheduled_at + TOLERANCIA_FALTA
+  end
+
+  # Desfaz "compareceu"/"falta" (engano do lavador). Volta a confirmado só se
+  # o carro couber de novo na capacidade: enquanto estava marcado como falta a
+  # vaga pode ter sido vendida a outro. Devolve false se não couber.
+  def reverter_status!(motivo:, por:)
+    ok = false
+    self.class.transaction do
+      lock!
+      raise ActiveRecord::Rollback unless %w[attended no_show].include?(status)
+      update_columns(status: "confirmed", attended_at: nil, correcao_motivo: motivo,
+                     correcao_em: Time.current, correcao_por_id: por&.id, updated_at: Time.current)
+      # Com ele de volta, o pico na janela que ele ainda ocupa não pode passar
+      # da capacidade. Se a janela já passou, ele não ocupa nada e cabe.
+      inicio = [scheduled_at, Time.current].max
+      fim    = inicio + (service&.duration.to_i.positive? ? service.duration.to_i : 30).minutes
+      pico   = self.class.peak_concurrency_during(car_wash: car_wash, start_at: inicio, end_at: fim)
+      raise ActiveRecord::Rollback if pico > car_wash.capacity_for(inicio)
+      ok = true
+    end
+    reload unless ok
+    ok
+  end
+
   # Muda o status só se a condição (avaliada com a linha travada e recarregada)
   # ainda vale. Devolve true se mudou.
   def transicionar!(novo_status)

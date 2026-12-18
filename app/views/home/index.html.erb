@@ -794,6 +794,25 @@
   </div>
 </div>
 
+<%# ── DESFAZER COMPARECEU/FALTA (com motivo) ── %>
+<div class="owner-dash-modal-overlay" id="od-revert-overlay">
+  <div class="owner-dash-sheet" role="dialog" aria-modal="true" aria-labelledby="od-revert-title">
+    <div class="owner-dash-sheet-handle"></div>
+    <div class="owner-dash-sheet-header">
+      <div class="owner-dash-sheet-title" id="od-revert-title">Desfazer?</div>
+      <button class="owner-dash-sheet-close" data-od-close="revert" aria-label="Fechar"><i class="fas fa-xmark"></i></button>
+    </div>
+    <div class="owner-dash-sheet-sub" id="od-revert-sub"></div>
+    <div class="owner-dash-cancel-body" id="od-revert-body"></div>
+    <input class="owner-dash-cancel-input" id="od-revert-reason" maxlength="200" placeholder="Motivo (obrigatório). Ex.: marquei o carro errado" />
+    <div class="owner-dash-error" id="od-revert-error"></div>
+    <button class="owner-dash-btn-primary" id="od-revert-confirm" style="width:100%">
+      <i class="fas fa-rotate-left"></i> Desfazer
+    </button>
+    <button class="owner-dash-btn-link" data-od-close="revert">Voltar</button>
+  </div>
+</div>
+
 <%# ── FOLHA DO ••• DO CARD ── %>
 <div class="owner-dash-modal-overlay" id="od-menu-overlay">
   <div class="owner-dash-sheet" role="dialog" aria-modal="true" aria-labelledby="od-menu-title">
@@ -1189,17 +1208,19 @@
     const marcadoMs = new Date(appt.scheduled_at).getTime();
     const passouDaHora = isConfirmed && (isPast || Date.now() >= marcadoMs);
     const chegando = isConfirmed && !isPast && Date.now() >= marcadoMs - 30 * 60000;
+    // Ausente só 15 min depois do horário (tolerância de atraso do cliente).
+    const podeAusente = isPast || Date.now() >= marcadoMs + 15 * 60000;
     let acoes = null; // 'ficha' | 'ausente+ficha' | 'finalizar' | 'ausente+finalizar'
     if (!isFinalized) {
       if (semFicha) {
         if (isWalkIn) acoes = 'ficha';
-        else if (passouDaHora) acoes = 'ausente+ficha';
+        else if (passouDaHora) acoes = podeAusente ? 'ausente+ficha' : 'ficha';
         else if (chegando) acoes = 'ficha';
       } else {
         // Avulso nasce atendido e não tem Finalizado; revertido, ele volta a
         // "confirmed" e precisa do Finalizado pra voltar a ficar verde.
         const podeFinalizar = (inService && (!isWalkIn || isConfirmed)) || (isPast && isConfirmed);
-        if (podeFinalizar) acoes = (isWalkIn || (fichaObrigatoria && !isPast)) ? 'finalizar' : 'ausente+finalizar';
+        if (podeFinalizar) acoes = (isWalkIn || (fichaObrigatoria && !isPast) || !podeAusente) ? 'finalizar' : 'ausente+finalizar';
       }
     }
     const comAusente = acoes === 'ausente+ficha' || acoes === 'ausente+finalizar';
@@ -1390,7 +1411,7 @@
       return doAction(appt, 'attend', btn);
     }
     if (act === 'noshow')   return doAction(appt, 'no_show', btn);
-    if (act === 'revert')   return doAction(appt, 'revert',  btn);
+    if (act === 'revert')   return openRevertSheet(appt);
     if (act === 'edit')     return openEditSheet(appt);
     if (act === 'cancel')   return openCancelSheet(appt);
     if (act === 'reward')   return doAction(appt, 'apply_reward', btn);
@@ -1704,6 +1725,51 @@
   }
 
   // ── Modal: cancel ─────────────────────────────────────────────────────
+  // ── Desfazer compareceu/falta: pede motivo (regra de 18/12) ──────────
+  let revertTarget = null;
+  function openRevertSheet(appt) {
+    revertTarget = appt;
+    const falta = appt.status === 'no_show';
+    document.getElementById('od-revert-title').textContent = falta ? 'Desfazer a falta?' : 'Desfazer o compareceu?';
+    document.getElementById('od-revert-sub').textContent = `${appt.client} · ${appt.service} · ${appt.time}`;
+    document.getElementById('od-revert-body').textContent = falta
+      ? 'O agendamento volta a confirmado e a falta sai da conta do cliente, que é avisado. Só volta se ainda couber na capacidade do horário.'
+      : 'O agendamento volta a confirmado, sem finalizar. Só volta se ainda couber na capacidade do horário.';
+    document.getElementById('od-revert-reason').value = '';
+    document.getElementById('od-revert-error').style.display = 'none';
+    const btn = document.getElementById('od-revert-confirm');
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fas fa-rotate-left"></i> Desfazer';
+    document.getElementById('od-revert-overlay').classList.add('open');
+    setTimeout(() => document.getElementById('od-revert-reason').focus(), 50);
+  }
+  document.getElementById('od-revert-confirm').addEventListener('click', async () => {
+    if (!revertTarget) return;
+    const btn = document.getElementById('od-revert-confirm');
+    const errEl = document.getElementById('od-revert-error');
+    const motivo = document.getElementById('od-revert-reason').value.trim();
+    if (motivo.length < 3) {
+      errEl.textContent = 'Conte em poucas palavras por que está desfazendo.';
+      errEl.style.display = 'block';
+      return;
+    }
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Desfazendo...';
+    errEl.style.display = 'none';
+    const { ok, data } = await patchJson(`/owner/checkins/${revertTarget.id}/revert`, { motivo });
+    if (!ok) {
+      errEl.textContent = data.error || 'Não deu pra desfazer.';
+      errEl.style.display = 'block';
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-rotate-left"></i> Desfazer';
+      return;
+    }
+    showToast('Desfeito. O agendamento voltou a confirmado.', 'info');
+    closeOverlay('revert');
+    revertTarget = null;
+    await loadDashboard(true);
+  });
+
   function openCancelSheet(appt) {
     cancelTarget = appt;
     document.getElementById('od-cancel-sub').textContent =
@@ -1899,7 +1965,7 @@
 
   // ── Overlay close (genérico) ──────────────────────────────────────────
   function closeOverlay(kind) {
-    const map = { edit:'od-edit-overlay', cancel:'od-cancel-overlay', walkin:'od-walkin-overlay', past:'od-past-overlay', menu:'od-menu-overlay' };
+    const map = { edit:'od-edit-overlay', cancel:'od-cancel-overlay', revert:'od-revert-overlay', walkin:'od-walkin-overlay', past:'od-past-overlay', menu:'od-menu-overlay' };
     const el = document.getElementById(map[kind]);
     if (!el) return;
     // O avulso encolhe de volta pro "+ Avulso" antes de sumir.
