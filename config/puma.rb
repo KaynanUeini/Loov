@@ -24,8 +24,13 @@ if ENV["RAILS_ENV"] == "production"
   # Não coloque WEB_CONCURRENCY=2 no Render free (512 MB, CPU pequena): em
   # 11/12/2026, com 2 processos e o envio das Cartas pro R2 rodando junto, o
   # site inteiro parou de responder (pedidos de 30 ms passaram a levar minutos).
+  #
+  # Com 1 processo o Puma roda em modo simples (workers 0): sem processo mestre
+  # extra, sobra memória pra instância. O `workers 0` precisa ser explícito
+  # porque o Puma 6 lê WEB_CONCURRENCY sozinho e, com o valor 1, subia em modo
+  # cluster com 1 worker (mestre + filho, só gastando memória).
   worker_count = Integer(ENV.fetch("WEB_CONCURRENCY") { 1 })
-  workers worker_count if worker_count > 1
+  workers(worker_count > 1 ? worker_count : 0)
 end
 
 # Specifies the `worker_timeout` threshold that Puma will use to wait before
