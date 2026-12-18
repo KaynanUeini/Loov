@@ -72,6 +72,8 @@
   .ag-card.is-today .ag-code { background: var(--cream); color: var(--ink); }
   .ag-hint { flex: 1; min-width: 0; font-size: 11.5px; color: var(--b); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ag-hint.is-quiet { color: var(--q); }
+  /* Regra escrita no card (prazo encerrado): texto inteiro, em várias linhas. */
+  .ag-hint.is-regra { white-space: normal; line-height: 1.45; }
   .ag-route { display: inline-flex; align-items: center; gap: 5px; padding: 11px 13px; border-radius: 100px; border: 1px solid var(--l); color: var(--coral-700) !important; font-size: 11.5px; font-weight: 600; transition: background .15s; }
   .ag-route:hover { background: var(--coral-50); }
   .ag-card.is-today .ag-route { color: var(--cream) !important; }
@@ -384,9 +386,15 @@
       out += '<button type="button" class="ag-cancel" data-cancel="' + a.id + '">Desistir até ' + hm(a.cancelavel_ate) + ' · sinal volta inteiro</button>';
     } else if (canCancel(a)) {
       out += '<button type="button" class="ag-cancel" data-cancel="' + a.id + '">Cancelar agendamento</button>';
+    } else if (a.status === 'confirmed' && a.appointment_type !== 'disponivel' && new Date(a.scheduled_at).getTime() > Date.now()) {
+      // Comum a menos de 2 h: o botão some, então o card diz por quê (com
+      // sinal, também o que acontece com ele).
+      var limite = new Date(new Date(a.scheduled_at).getTime() - 2 * 3600000);
+      out += '<div class="ag-foot"><span class="ag-hint is-regra">O cancelamento pelo app vai até 2 horas antes (encerrou às ' + hm(limite.toISOString()) + '). ' +
+        (a.deposit ? 'Se não puder ir, avise o lava-rápido: faltando, o sinal de ' + money2(a.deposit) + ' fica com ele.' : 'Se não puder ir, avise o lava-rápido.') + '</span></div>';
     } else if (a.status === 'confirmed' && a.appointment_type === 'disponivel') {
       // Passou o prazo: a regra fica escrita no card, em vez de um card mudo.
-      out += '<div class="ag-foot"><span class="ag-hint">Last Minute aceito não cancela mais pelo app' +
+      out += '<div class="ag-foot"><span class="ag-hint is-regra">Last Minute aceito não cancela mais pelo app' +
         (a.prepayment ? '. Se não puder ir, o sinal de ' + money2(a.prepayment) + ' fica com o lava-rápido.' : '.') + '</span></div>';
     }
     return out + '</article>';
@@ -406,7 +414,12 @@
   function render() {
     // O botão "Desistir" some sozinho quando o prazo de 2 min acaba.
     clearTimeout(state.fimPrazoT);
-    var falta = DATA.filter(lmDesistivel).map(function (x) { return new Date(x.cancelavel_ate).getTime() - Date.now(); }).sort(function (p, q) { return p - q; })[0];
+    // E o "Cancelar" do comum some sozinho quando faltar 2 h.
+    var falta = DATA.filter(lmDesistivel).map(function (x) { return new Date(x.cancelavel_ate).getTime() - Date.now(); })
+      .concat(DATA.filter(function (x) { return x.appointment_type !== 'disponivel' && canCancel(x); })
+        .map(function (x) { return new Date(x.scheduled_at).getTime() - 2 * 3600000 - Date.now(); }))
+      .filter(function (ms) { return ms < 2147483647; })
+      .sort(function (p, q) { return p - q; })[0];
     if (falta) state.fimPrazoT = setTimeout(render, falta + 300);
     var L = lists(), list = state.tab === 'proximos' ? L.up : L.past;
     $('ag-n-up').textContent = L.up.length ? L.up.length : '';
