@@ -144,8 +144,8 @@ module Owner
         appointment:   @appointment,
         recorded_by:   current_user,
         mode:          mode,
-        plate:         params[:plate].presence || @appointment.user&.vehicle_plate,
-        vehicle_model: params[:vehicle_model].presence || @appointment.user&.vehicle_model,
+        plate:         params[:plate].presence || @appointment.placa_do_carro,
+        vehicle_model: params[:vehicle_model].presence || @appointment.modelo_do_carro,
         notes:         params[:notes],
         photos:        photos,
         marks:         marks

@@ -339,6 +339,8 @@
     .dw-esp .dw-fim-baixo.on { display: flex; align-items: center; gap: 24px; width: min(1120px, 100% - 64px); margin: 0 auto; padding-block: clamp(14px, 3vh, 26px); }
     .dw-esp .dw-fim-baixo .dw-lp { flex: 1; border-top: 0; padding-left: 0; }
     .dw-esp .dw-fim-baixo .dw-cta { width: auto; margin-top: 0; padding: 0 28px; }
+    .dw-esp .dw-fim-baixo.on { flex-wrap: wrap; }
+    .dw-esp .dw-fim-baixo .dw-alt { flex: 1 0 100%; order: -1; margin-top: 0; }
   }
   @keyframes dw-bolha { 0% { opacity: 0; transform: scale(.2); } 30% { opacity: .9; } 100% { opacity: 0; transform: scale(1.3) translateY(-6px); } }
 
@@ -423,6 +425,18 @@
   .dw-fim .dw-frase.riscada { color: var(--ash); text-decoration: line-through; text-decoration-thickness: 2px; font-size: clamp(19px, min(6.4vw, 3.4vh), 26px); }
   .dw-fim-txt { margin: 12px 0 0; max-width: 36ch; font-size: 14.5px; line-height: 21px; color: var(--graphite); }
   .dw-fim-baixo { display: none; }
+  /* Plano B: lojas livres agora, perto, quando a escolhida recusa ou não
+     responde a tempo. */
+  .dw-alt { margin-top: clamp(14px, 2.6vh, 20px); }
+  .dw-alt:empty { display: none; }
+  .dw-alt-t { margin: 0 0 6px; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--graphite); }
+  .dw-alt-i { width: 100%; display: flex; align-items: center; gap: 12px; padding: 11px 0; border: 0; border-top: 1px solid var(--stone); background: none; color: var(--ink); text-align: left; cursor: pointer; }
+  .dw-alt-i:last-child { border-bottom: 1px solid var(--stone); }
+  .dw-alt-i span { flex: 1; min-width: 0; }
+  .dw-alt-i b { display: block; font-size: 14.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dw-alt-i small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--graphite); }
+  .dw-alt-i em { flex-shrink: 0; font-style: normal; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; color: var(--coral-700, #b85a36); }
+  .dw-alt-i:hover b { text-decoration: underline; }
   /* Aceite: o Agendado fica por baixo e a espera, opaca, sobe como cortina. */
   .dw-ag { position: absolute; top: 0; left: 0; right: 0; z-index: 0; }
   #dw-in-velho { background: var(--cream); }
@@ -1118,6 +1132,7 @@
       var linhas = document.querySelector('#dw-in .dw-linhas'), fb = $('dw-fim-baixo');
       if (linhas) linhas.style.display = 'none';
       if (fb) { fb.classList.add('on'); anima(fb, [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], 480, CALMA, 260); }
+      mostraAlternativas();
       var b = document.querySelector('#dw-in .dw-cta'); if (b) b.focus({ preventScroll: true });
     });
   }
@@ -1163,6 +1178,7 @@
         '<div class="dw-canc" id="dw-canc">' + cancHtml(false) + '</div>' +
       '</div>' +
       '<div class="dw-fim-baixo" id="dw-fim-baixo"><div class="dw-lp"><span>' + esc(a.service.title || 'Lavagem') + '</span><b>' + fmtTime(a.slot) + ' · R$ ' + money(v.total, 2) + '</b></div>' +
+        '<div class="dw-alt" id="dw-alt"></div>' +
         '<button type="button" class="dw-cta" data-result="list">Buscar outro lava-rápido' + icon('arrow-right', 15) + '</button></div>' +
       '</div>';
     $('dw').scrollTop = 0;
@@ -1303,10 +1319,38 @@
       '<p class="dw-frase">' + palavra + '</p>' +
       '<p class="dw-fim-txt">' + esc(motivo + dinheiro) + '</p>' +
       '<div class="dw-lp"><span>' + esc((a.service && a.service.title) || 'Lavagem') + '</span><b>' + fmtTime(a.slot) + ' · R$ ' + money(v.total, 2) + '</b></div>' +
+      '<div class="dw-alt" id="dw-alt"></div>' +
       '<button type="button" class="dw-cta" data-result="list">Buscar outro lava-rápido' + icon('arrow-right', 15) + '</button>' +
     '</div>';
     $('dw').scrollTop = 0;
     var b = document.querySelector('.dw-cta'); if (b) b.focus({ preventScroll: true });
+    mostraAlternativas();
+  }
+
+  // Plano B: a loja recusou ou não respondeu nos 3 minutos. Em vez de só
+  // mandar de volta pra lista, mostra na hora até 3 lojas livres agora, perto,
+  // sem a que acabou de falhar. Um toque abre a reserva dela (o cartão salvo
+  // é o mesmo; a reserva anterior já foi liberada).
+  function mostraAlternativas() {
+    var o = state.outcome, a = state.appt || {};
+    if (o !== 'rejected' && o !== 'expired') return;
+    if (!state.coords) return;
+    var falhou = a.car_wash && String(a.car_wash.id);
+    var q = '?latitude=' + state.coords.latitude + '&longitude=' + state.coords.longitude;
+    api('/disponivel' + q).then(function (r) { return r.json(); }).then(function (data) {
+      var lista = (Array.isArray(data) ? data : []).filter(function (it) { return it.car_wash && String(it.car_wash.id) !== falhou; });
+      state.items = (Array.isArray(data) ? data : state.items);
+      var box = $('dw-alt');
+      if (!box || state.outcome !== o) return;
+      if (!lista.length) { box.innerHTML = '<p class="dw-alt-t">Nenhum outro lava-rápido livre agora por perto</p>'; return; }
+      state.alternativas = lista.slice(0, 3);
+      box.innerHTML = '<p class="dw-alt-t">Livres agora, perto de você</p>' + state.alternativas.map(function (it, i) {
+        var cw = it.car_wash, km = cw.distance_km != null ? Number(cw.distance_km).toFixed(1).replace('.', ',') + ' km · ' : '';
+        return '<button type="button" class="dw-alt-i" data-alt="' + i + '"><span><b>' + esc(cw.name) + '</b><small>' + km +
+          (it.slots && it.slots[0] ? fmtTime(it.slots[0]) + ' · ' : '') + 'a partir de R$ ' + money(it.min_price, 2) + '</small></span>' +
+          '<em>Pedir aqui' + icon('arrow-right', 14) + '</em></button>';
+      }).join('');
+    }).catch(function () {});
   }
   function cancHtml(perguntando) {
     return perguntando
@@ -1397,6 +1441,12 @@
       var perg = t.dataset.canc === 'perguntar';
       c.innerHTML = cancHtml(perg);
       var f = c.querySelector(perg ? '[data-canc="manter"]' : '[data-canc="perguntar"]'); if (f) f.focus();
+      return;
+    }
+    if ((t = e.target.closest('[data-alt]'))) {
+      var alt = (state.alternativas || [])[Number(t.dataset.alt)];
+      closeWaiting(); render();
+      if (alt) setTimeout(function () { openSheet(alt); }, 60);
       return;
     }
     if ((t = e.target.closest('[data-result]'))) {

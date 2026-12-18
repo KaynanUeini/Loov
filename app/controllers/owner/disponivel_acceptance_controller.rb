@@ -288,8 +288,8 @@ module Owner
         # O dono não recebe um nome, recebe um carro. Modelo e placa são como
         # ele confere que quem encostou é quem pediu — e a placa é o único
         # dado do pedido que não depende do cliente se identificar.
-        vehicle_model:  appointment.user&.vehicle_model.presence,
-        vehicle_plate:  appointment.user&.vehicle_plate.presence,
+        vehicle_model:  appointment.modelo_do_carro,
+        vehicle_plate:  appointment.placa_do_carro,
         # Qual unidade recebeu o pedido: sem isso, o dono com mais de um
         # lava-rápido não sabe pra onde o cliente está indo.
         car_wash_id:    appointment.car_wash_id,

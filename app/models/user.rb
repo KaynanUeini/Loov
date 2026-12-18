@@ -26,7 +26,15 @@ class User < ApplicationRecord
   validate :telefone_valido, if: -> { phone.present? && will_save_change_to_phone? }
   # Um regex cobre os dois padrões brasileiros: antigo ABC1234 e Mercosul
   # ABC1D23 (a 5ª posição aceita letra ou dígito).
-  validates :vehicle_plate, format: { with: /\A[A-Z]{3}[0-9][A-Z0-9][0-9]{2}\z/, message: "placa inválida (ex: ABC1D23 ou ABC1234)" }, allow_blank: true
+  # Placa antiga (ABC1234) ou Mercosul (ABC1D23), já normalizada.
+  FORMATO_PLACA = /\A[A-Z]{3}[0-9][A-Z0-9][0-9]{2}\z/
+
+  # Maiúsculas, só letras e números; nil quando vazia.
+  def self.normalizar_placa(valor)
+    valor.to_s.upcase.gsub(/[^A-Z0-9]/, "").presence
+  end
+
+  validates :vehicle_plate, format: { with: FORMATO_PLACA, message: "placa inválida (ex: ABC1D23 ou ABC1234)" }, allow_blank: true
 
   # before_validation, não before_save: a normalização precisa acontecer ANTES
   # do regex acima, senão "abc-1234" seria rejeitado sem nunca ser normalizado.

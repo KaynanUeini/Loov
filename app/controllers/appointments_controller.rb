@@ -77,6 +77,19 @@ class AppointmentsController < ApplicationController
     end
     @appointment.idempotency_key = chave
 
+    # "Agendar outro carro": o cliente informa a placa do outro veículo. Sem
+    # placa, vale o carro do perfil (o fluxo de sempre).
+    placa_outro = User.normalizar_placa(params.dig(:appointment, :vehicle_plate))
+    if placa_outro
+      unless placa_outro.match?(User::FORMATO_PLACA)
+        return responder_erro("Placa inválida (ex: ABC1D23 ou ABC1234).", :unprocessable_entity, code: "invalid_plate")
+      end
+      if placa_outro != current_user.vehicle_plate
+        @appointment.vehicle_plate = placa_outro
+        @appointment.vehicle_model = params.dig(:appointment, :vehicle_model).to_s.strip.first(60).presence
+      end
+    end
+
     scheduled_date = params[:appointment][:date]
     scheduled_time = params[:appointment][:time]
 
@@ -162,12 +175,14 @@ class AppointmentsController < ApplicationController
     ActiveRecord::Base.transaction do
       @car_wash.lock!
 
-      # Mesmo cliente, mesma loja, mesmo serviço, mesmo horário, ainda ativo:
-      # é a mesma reserva de novo (duas abas, voltar e reconfirmar). Não existe
-      # fluxo de "mais um carro", então isto não cria uma segunda.
+      # Mesmo cliente, mesma loja, mesmo serviço, mesmo horário, ainda ativo
+      # e MESMO CARRO: é a mesma reserva de novo (duas abas, voltar e
+      # reconfirmar). Um segundo carro só entra pelo "Agendar outro carro",
+      # com outra placa; o limite do dia e a capacidade continuam valendo.
+      placa_nova = @appointment.vehicle_plate.presence || current_user.vehicle_plate.presence
       duplicado = Appointment.occupying_capacity
         .where(user_id: current_user.id, car_wash_id: @car_wash.id, service_id: service.id, scheduled_at: start_time)
-        .first
+        .detect { |a| (a.vehicle_plate.presence || current_user.vehicle_plate.presence) == placa_nova }
       raise ActiveRecord::Rollback if duplicado
 
       # Capacidade pelo PICO de carros simultâneos na janela do serviço, a
@@ -206,7 +221,7 @@ class AppointmentsController < ApplicationController
     if duplicado
       codigo = "LV-#{duplicado.id.to_s.rjust(4, '0')}"
       return responder_erro("Você já tem este horário marcado (#{codigo}). Ele está na sua Agenda; nada foi cobrado de novo.",
-                            :conflict, code: "duplicate", appointment_id: duplicado.id)
+                            :conflict, code: "duplicate", appointment_id: duplicado.id, outro_carro: true)
     end
 
     if conflict
@@ -327,6 +342,7 @@ class AppointmentsController < ApplicationController
         status_rotulo:     situacao[:rotulo],
         pagamento_texto:   situacao[:texto],
         metodo_pagamento:  a.metodo_pagamento,
+        outro_carro:       a.vehicle_plate.presence && [a.vehicle_model.presence, a.vehicle_plate].compact.join(" · "),
         prepayment:        a.prepayment_amount.to_f,
         expires_at:        (a.acceptance_expires_at&.iso8601 if %w[pending_acceptance awaiting_pix].include?(a.status)),
         cancelled_by_loja: %w[owner attendant agent closure admin].include?(a.cancelled_by_role.to_s),

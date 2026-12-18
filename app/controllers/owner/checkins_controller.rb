@@ -518,8 +518,8 @@ module Owner
         status_color:     status_color(a.status),
         phone_last4:      phone_last4,
         vehicle:          vehicle,
-        plate:            a.user&.vehicle_plate,
-        vehicle_model:    a.user&.vehicle_model,
+        plate:            a.placa_do_carro,
+        vehicle_model:    a.modelo_do_carro,
         vehicle_check:    a.vehicle_check && { id: a.vehicle_check.id, mode: a.vehicle_check.mode },
         # Ficha obrigatória: o tempo do painel espera a ficha e conta dela.
         # Avulso nasce "attended", então entra pelo walk_in (cancelado não).

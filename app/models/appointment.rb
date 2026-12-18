@@ -10,6 +10,16 @@ class Appointment < ApplicationRecord
   # some junto com o atendimento quando a conta do lava-rápido é apagada.
   has_one :vehicle_check, dependent: :delete
 
+  # Carro deste agendamento: o informado no "Agendar outro carro" ou, sem ele,
+  # o do perfil do cliente.
+  def placa_do_carro
+    vehicle_plate.presence || user&.vehicle_plate.presence
+  end
+
+  def modelo_do_carro
+    vehicle_plate.present? ? vehicle_model.presence : user&.vehicle_model.presence
+  end
+
   # Fidelidade acompanha o status: concluir marca o vale aplicado como usado e,
   # se esta visita completou o cartão, dá um vale novo pra próxima; desfazer o
   # "compareceu" desfaz os dois. after_commit: o aviso de vale novo só sai com
