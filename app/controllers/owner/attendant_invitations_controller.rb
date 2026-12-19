@@ -37,20 +37,23 @@ module Owner
 
     # GET /owner/attendant_invitations/:token/accept
     def accept
-      @invitation = AttendantInvitation.find_by(token: params[:token], status: "pending")
-      redirect_to root_path, alert: "Convite inválido ou já utilizado." unless @invitation
+      @invitation = AttendantInvitation.find_by(token: params[:token])
+      return redirect_to root_path, alert: erro_do_convite(@invitation) unless @invitation&.utilizavel?
+
+      @existing_user = User.find_by(email: @invitation.email)
     end
 
     # POST /owner/attendant_invitations/:token/accept
     def do_accept
       Rails.logger.info("[do_accept] hit token=#{params[:token].to_s[0,8]}... ip=#{request.remote_ip}")
-      @invitation = AttendantInvitation.find_by(token: params[:token], status: "pending")
-      unless @invitation
+      @invitation = AttendantInvitation.find_by(token: params[:token])
+      unless @invitation&.utilizavel?
         Rails.logger.warn("[do_accept] convite inválido/já usado — token=#{params[:token].to_s[0,8]}...")
-        redirect_to root_path, alert: "Convite inválido ou já utilizado." and return
+        redirect_to root_path, alert: erro_do_convite(@invitation) and return
       end
 
       user = User.find_by(email: @invitation.email)
+      @existing_user = user
 
       if user
         # Bloqueia auto-convite (dono tentou se convidar). Sem isso o
@@ -59,6 +62,11 @@ module Owner
           Rails.logger.warn("[do_accept] tentativa de aceitar convite por dono user_id=#{user.id} email=#{user.email}")
           redirect_to root_path, alert: "Esse e-mail já é dono — não dá pra aceitar como atendente." and return
         end
+        unless current_user == user || user.valid_password?(params[:password].to_s)
+          flash.now[:alert] = "Senha incorreta. Confirme a senha da sua conta para aceitar o convite."
+          return render :accept, status: :unprocessable_entity
+        end
+
         @invitation.accept!(user)
         Rails.logger.info("[do_accept] aceito por user existente id=#{user.id}")
         sign_in(user)
@@ -89,6 +97,14 @@ module Owner
     end
 
     private
+
+    def erro_do_convite(invitation)
+      return "Convite inválido." if invitation.nil?
+      return "Convite já utilizado. Peça um novo convite ao dono." if invitation.used_at.present? || invitation.accepted?
+      return "Convite expirado. Peça um novo convite ao dono (vale 48h, uso único)." if invitation.expirado?
+
+      "Convite inválido."
+    end
 
     def ensure_owner
       redirect_to root_path, alert: "Acesso não autorizado." unless current_user&.owner?
