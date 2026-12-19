@@ -93,6 +93,7 @@
   .sx-input:focus { background: var(--cream) !important; box-shadow: 0 0 0 4px rgba(221,120,82,.16); }
   .sx-input.is-err { border-color: var(--rose-500, #c0392b) !important; }
   .sx-ferr { margin-top: 6px; font-size: 12.5px; font-weight: 600; color: var(--rose-500, #c0392b); }
+  .sx-phone-dica { margin-top: 6px; font-size: 12.5px; color: var(--ash, #8a8478); }
   .sx-ferr:empty { display: none; }
   .sx-pass { position: relative; }
   .sx-pass .sx-input { padding-right: 52px; }
@@ -211,9 +212,12 @@
             <div class="sx-ferr" data-for="sx-email"><%= err.(:email) %></div>
           </div>
 
-          <div class="sx-field" data-only="client">
-            <%= f.label :phone, "Telefone", class: "sx-label" %>
+          <%# Dono também informa: é o WhatsApp que a Loov usa pra ajudar na
+              configuração. Cliente nunca vê o número do dono. %>
+          <div class="sx-field">
+            <%= f.label :phone, "Telefone", class: "sx-label", id: "sx-phone-lab" %>
             <%= f.telephone_field :phone, class: "sx-input#{' is-err' if err.(:phone)}", id: "sx-phone", placeholder: "(11) 99999-9999", autocomplete: "tel", inputmode: "tel", maxlength: 15 %>
+            <div class="sx-phone-dica" data-only="owner">A Loov usa só pra te ajudar a configurar. Cliente não vê.</div>
             <div class="sx-ferr" data-for="sx-phone"><%= err.(:phone) %></div>
           </div>
 
@@ -308,6 +312,7 @@
     $('sx-step2-sub').textContent = c.sub; $('sx-note').textContent = c.note;
     document.querySelector('.sx-submit-label').textContent = c.btn;
     document.querySelectorAll('[data-only]').forEach(function (el) { el.classList.toggle('sx-hidden', el.dataset.only !== r); });
+    $('sx-phone-lab').textContent = r === 'owner' ? 'WhatsApp' : 'Telefone';
     paintStage(r);
     show(2);
     if (focus) setTimeout(function () { var f = r === 'owner' ? $('sx-cwname') : $('sx-name'); if (f && !f.value) f.focus(); }, 60);
@@ -378,7 +383,7 @@
     if (!name) e['sx-name'] = 'Informe seu nome.';
     if (!email) e['sx-email'] = 'Informe seu e-mail.';
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) e['sx-email'] = 'Esse e-mail parece incompleto.';
-    if (role === 'client' && $('sx-phone').value.replace(/\D/g, '').length < 10) e['sx-phone'] = 'Informe um telefone com DDD.';
+    if ($('sx-phone').value.replace(/\D/g, '').length < 10) e['sx-phone'] = role === 'owner' ? 'Informe seu WhatsApp com DDD.' : 'Informe um telefone com DDD.';
     var cpf = $('sx-cpf').value.replace(/\D/g, '');
     if (role === 'client' && cpf && cpf.length !== 11) e['sx-cpf'] = 'CPF incompleto.';
     if (pass.value.length < MIN) e['sx-pass'] = 'A senha precisa de pelo menos ' + MIN + ' caracteres.';
@@ -400,8 +405,8 @@
     var first = Object.keys(e)[0];
     if (first) { ev.preventDefault(); $(first).focus(); return; }
     $('sx-pass2').value = pass.value;
-    // Campos do outro perfil não vão junto (dono não informa telefone aqui).
-    if (role === 'owner') { $('sx-phone').disabled = true; $('sx-cpf').disabled = true; }
+    // CPF é só do cliente: no cadastro do dono não vai junto.
+    if (role === 'owner') { $('sx-cpf').disabled = true; }
     // Nome do lava-rápido: o assistente de configuração do dono já abre com ele.
     if (role === 'owner') { try { localStorage.setItem('loov_pending_car_wash_name', $('sx-cwname').value.trim()); } catch (x) {} }
     btn.classList.add('is-loading');

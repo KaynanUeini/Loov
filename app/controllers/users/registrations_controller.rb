@@ -40,6 +40,11 @@ class Users::RegistrationsController < Devise::RegistrationsController
     edit_user_registration_path
   end
 
+  def build_resource(hash = {})
+    super
+    resource.exige_whatsapp = true if resource.owner?
+  end
+
   def sign_up_params
     super.tap do |p|
       p[:role] = "client" unless SELF_SERVICE_ROLES.include?(p[:role])

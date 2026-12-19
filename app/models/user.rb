@@ -18,6 +18,11 @@ class User < ApplicationRecord
   validates :role, presence: true, inclusion: { in: %w(client owner attendant admin), message: "deve ser 'client', 'owner', 'attendant' ou 'admin'" }
   validates :full_name, presence: { message: "é obrigatório" }, if: :client?
   validates :phone,     presence: { message: "é obrigatório" }, if: :client?
+  # No cadastro do dono pelo site ou app o WhatsApp é obrigatório (a Loov usa
+  # pra ajudar na configuração). Só ali: donos antigos, seeds e testes seguem
+  # salvando sem telefone.
+  attr_accessor :exige_whatsapp
+  validates :phone,     presence: { message: "é obrigatório" }, if: -> { owner? && exige_whatsapp }
   validates :cpf, format: { with: /\A\d{3}\.\d{3}\.\d{3}-\d{2}\z/, message: "formato inválido (ex: 000.000.000-00)" }, allow_blank: true
   # Dígito verificador do CPF e telefone brasileiro plausível. Só quando o
   # campo muda: cadastro antigo com dado ruim não trava o salvamento de outra
