@@ -45,7 +45,17 @@ module Internal
         Rails.logger.error("[Internal::Reminders] foto da grade falhou: #{e.message}")
         { grades_fotografadas: "erro" }
       end
-      render json: AppointmentReminders.run!.merge(ia).merge(vales).merge(fotos)
+      lembretes = AppointmentReminders.run!
+      # Por último e com tempo contado (no máximo ~15 s): a chuva medida de
+      # ontem em cada ponto com lava-rápido (WeatherAPI.com), pro histórico
+      # que a análise de IA usa. O que não couber hoje a análise completa.
+      chuva = begin
+        { chuva_registrada: HistoricoChuva.registrar_ontem! }
+      rescue => e
+        Rails.logger.error("[Internal::Reminders] histórico de chuva falhou: #{e.message}")
+        { chuva_registrada: "erro" }
+      end
+      render json: lembretes.merge(ia).merge(vales).merge(fotos).merge(chuva)
     end
   end
 end

@@ -5,6 +5,7 @@ require_relative "../support/weatherapi_fixture"
 # chuva da Hora Off (PrevisaoChuva), que usa a mesma previsão.
 class PrevisaoTempoTest < ActiveSupport::TestCase
   include WeatherapiFixture
+  include ActiveSupport::Testing::TimeHelpers
 
   Resposta = Struct.new(:code, :body) do
     def is_a?(klass) = (klass == Net::HTTPSuccess ? code == "200" : super)
@@ -35,7 +36,7 @@ class PrevisaoTempoTest < ActiveSupport::TestCase
     assert_equal 70, p[:horas]["2026-12-18T16:00"]
     assert_equal 10, p[:horas]["2026-12-19T16:00"]
     assert_equal %w[2026-12-18 2026-12-19 2026-12-20], p[:dias].map { |d| d[:data] }
-    assert_equal({ data: "2026-12-19", codigo: 1189, max: 22, min: 17, chuva: 85 }, p[:dias][1])
+    assert_equal({ data: "2026-12-19", codigo: 1189, max: 22, min: 17, chuva: 85, mm: 12.5 }, p[:dias][1])
   end
 
   test "resposta sem os campos esperados vira nil" do
@@ -73,6 +74,14 @@ class PrevisaoTempoTest < ActiveSupport::TestCase
       assert PrevisaoChuva.provavel?(@cw, Date.new(2026, 12, 19))
       refute PrevisaoChuva.provavel?(@cw, Date.new(2026, 12, 25)) # fora da previsão
     end
+  end
+
+  test "a previsão guarda o total de chuva do dia pro histórico da IA" do
+    travel_to Time.zone.local(2026, 12, 18, 13, 10) do
+      com_weatherapi(Resposta.new("200", weatherapi_json.to_json)) { PrevisaoTempo.para(@cw) }
+    end
+    linha = ChuvaDiaria.find_by(latitude: -23.59, longitude: -46.63, data: Date.new(2026, 12, 18))
+    assert_equal [3.2, "previsao"], [linha.chuva_mm.to_f, linha.fonte]
   end
 
   test "Hora Off: sem previsão, nunca soma o extra" do

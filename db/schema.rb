@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_18_210000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_19_010000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -177,6 +177,17 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_18_210000) do
     t.boolean "active", default: true, null: false
     t.index ["active"], name: "index_car_washes_on_active"
     t.index ["user_id"], name: "index_car_washes_on_user_id"
+  end
+
+  create_table "chuva_diaria", force: :cascade do |t|
+    t.decimal "latitude", precision: 6, scale: 2, null: false
+    t.decimal "longitude", precision: 6, scale: 2, null: false
+    t.date "data", null: false
+    t.decimal "chuva_mm", precision: 6, scale: 1, default: "0.0", null: false
+    t.string "fonte", default: "previsao", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["latitude", "longitude", "data"], name: "index_chuva_diaria_no_ponto_e_dia", unique: true
   end
 
   create_table "custom_cost_lines", force: :cascade do |t|

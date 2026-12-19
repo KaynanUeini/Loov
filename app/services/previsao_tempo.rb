@@ -87,10 +87,23 @@ class PrevisaoTempo
     dados = interpretar(JSON.parse(resposta.body))
     if dados
       Rails.logger.info("[PrevisaoTempo] #{car_wash.id}: previsão ok (#{dados[:dias].size} dias, #{dados[:horas].size} horas)")
+      guardar_chuva_de_hoje(car_wash, dados)
     else
       Rails.logger.warn("[PrevisaoTempo] #{car_wash.id}: resposta da WeatherAPI sem os campos esperados")
     end
     dados
+  end
+
+  # O total previsto pro dia entra no histórico da análise de IA (ChuvaDiaria)
+  # até o medido daquele dia chegar pelo gatilho diário.
+  def self.guardar_chuva_de_hoje(car_wash, dados)
+    hoje = dados[:dias].find { |d| d[:data] == Date.current.iso8601 }
+    return unless hoje && !hoje[:mm].nil?
+
+    lat, lng = ChuvaDiaria.ponto(car_wash)
+    ChuvaDiaria.registrar!(lat, lng, Date.current, hoje[:mm], "previsao")
+  rescue => e
+    Rails.logger.warn("[PrevisaoTempo] #{car_wash.id}: não guardou a chuva do dia: #{e.message}")
   end
 
   # Separado da busca pra dar pra testar sem rede. As horas da WeatherAPI vêm
@@ -117,7 +130,8 @@ class PrevisaoTempo
           codigo: dia.dig("condition", "code").to_i,
           max:    dia["maxtemp_c"].to_f.round,
           min:    dia["mintemp_c"].to_f.round,
-          chuva:  dia["daily_chance_of_rain"].to_i }
+          chuva:  dia["daily_chance_of_rain"].to_i,
+          mm:     dia["totalprecip_mm"]&.to_f }
       end
     }
   end

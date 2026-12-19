@@ -128,28 +128,21 @@ class AiInsightsService
 
   # ── CLIMA ─────────────────────────────────────────────────────────────────────
 
-  def fetch_climate(lat, lon)
-    return nil unless lat.present? && lon.present?
+  # Dias de chuva no último mês, do histórico próprio da Loov (HistoricoChuva,
+  # WeatherAPI.com). Enquanto o histórico tem menos de 30 dias, a contagem vale
+  # pros dias que temos e o perfil é proporcional (18 de 30 = 60% chuvoso).
+  def fetch_climate(car_wash)
+    h = HistoricoChuva.ultimos_30_dias(car_wash)
+    return nil unless h
 
-    today      = Date.current
-    start_date = (today - 30).strftime("%Y-%m-%d")
-    end_date   = today.strftime("%Y-%m-%d")
-
-    uri  = URI("https://archive-api.open-meteo.com/v1/archive?latitude=#{lat}&longitude=#{lon}&start_date=#{start_date}&end_date=#{end_date}&daily=precipitation_sum&timezone=America%2FSao_Paulo")
-    http = Net::HTTP.new(uri.host, uri.port)
-    http.use_ssl = true; http.read_timeout = 10
-
-    data           = JSON.parse(http.get(uri.request_uri).body)
-    precipitations = data.dig("daily", "precipitation_sum") || []
-    rainy_days     = precipitations.count { |p| p.to_f > 5 }
-    total_rain_mm  = precipitations.sum(&:to_f).round(1)
-
+    equivalente = (h[:dias_de_chuva] * 30.0 / h[:dias_com_dado]).round
     {
-      dias_de_chuva_ultimos_30_dias: rainy_days,
-      total_chuva_mm:                total_rain_mm,
-      periodo:                       "#{start_date} a #{end_date}",
-      avaliacao_clima:               clima_label(rainy_days),
-      perfil_clima:                  clima_perfil(rainy_days)
+      dias_de_chuva_ultimos_30_dias: h[:dias_de_chuva],
+      dias_com_dado:                 h[:dias_com_dado],
+      total_chuva_mm:                h[:total_chuva_mm],
+      periodo:                       "#{h[:inicio].strftime('%Y-%m-%d')} a #{h[:fim].strftime('%Y-%m-%d')}",
+      avaliacao_clima:               clima_label(equivalente),
+      perfil_clima:                  clima_perfil(equivalente)
     }
   rescue => e
     Rails.logger.warn("Climate fetch failed: #{e.message}")
@@ -1000,7 +993,7 @@ class AiInsightsService
       bairro:                           car_wash.bairro,
       cidade:                           car_wash.cidade,
       uf:                               car_wash.uf,
-      clima_ultimos_30_dias:            fetch_climate(car_wash.latitude, car_wash.longitude),
+      clima_ultimos_30_dias:            fetch_climate(car_wash),
       feriados_proximos_15_dias:        upcoming_holidays,
       saude_financeira:                 fetch_margin_context,
       ociosidade:                       calc_idle_loss(base, ticket_medio),
@@ -1191,13 +1184,14 @@ class AiInsightsService
 
     climate_instruction = if ctx[:clima_ultimos_30_dias]
       c = ctx[:clima_ultimos_30_dias]
+      janela = c[:dias_com_dado].to_i >= 30 ? "nos últimos 30 dias" : "em #{c[:dias_com_dado]} dias com registro"
       case c[:perfil_clima]
       when "muito_chuvoso"
-        "ATENÇÃO CLIMA: #{c[:dias_de_chuva_ultimos_30_dias]} dias de chuva nos últimos 30 dias (#{c[:periodo]}, #{c[:total_chuva_mm]}mm). Período cruza dois meses — não atribua toda a chuva a um único mês."
+        "ATENÇÃO CLIMA: #{c[:dias_de_chuva_ultimos_30_dias]} dias de chuva #{janela} (#{c[:periodo]}, #{c[:total_chuva_mm]}mm). Período cruza dois meses — não atribua toda a chuva a um único mês."
       when "chuvoso"
-        "CLIMA: #{c[:dias_de_chuva_ultimos_30_dias]} dias de chuva (#{c[:periodo]}, #{c[:total_chuva_mm]}mm)."
+        "CLIMA: #{c[:dias_de_chuva_ultimos_30_dias]} dias de chuva #{janela} (#{c[:periodo]}, #{c[:total_chuva_mm]}mm)."
       else
-        "CLIMA: favorável (#{c[:dias_de_chuva_ultimos_30_dias]} dias de chuva). Queda de movimento não tem justificativa climática."
+        "CLIMA: favorável (#{c[:dias_de_chuva_ultimos_30_dias]} dias de chuva #{janela}). Queda de movimento não tem justificativa climática."
       end
     else; ""; end
 
