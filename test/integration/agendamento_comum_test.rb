@@ -128,6 +128,18 @@ class AgendamentoComumTest < ActionDispatch::IntegrationTest
     assert_not_includes json.map { |h| h["time"] }, "23:59"
   end
 
+  test "horários livres aparecem pra quem ainda não entrou" do
+    # Antes a grade pedia login e a página de quem não entrou dizia
+    # "Sem horários livres hoje" com a agenda aberta.
+    sign_out @cliente
+    get available_times_car_wash_path(@cw), params: { date: @dia.iso8601, service_id: @servico.id }, as: :json
+    assert_response :success
+    assert_includes json.map { |h| h["time"] }, "10:00"
+    # Agendar continua pedindo login.
+    agenda
+    assert_response :unauthorized
+  end
+
   test "cancelar agendamento comum diz o que aconteceu com o sinal" do
     agenda
     a = Appointment.last

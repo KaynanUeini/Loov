@@ -295,6 +295,7 @@
   .bk-lmnote span { flex: 0 0 18px; height: 18px; border-radius: 50%; background: var(--coral-500); color: var(--cream); display: flex; align-items: center; justify-content: center; }
   .bk-closed { display: flex; align-items: center; gap: 10px; margin: 0 20px; padding: 14px; border-radius: 14px; background: var(--coral-50); border: 1px solid var(--coral-100); color: var(--coral-700); font-size: 13px; font-weight: 600; line-height: 18px; }
   .bk-msg { padding: 40px 20px; text-align: center; font-size: 13px; color: var(--graphite); }
+  .bk-retry { margin-top: 12px; height: 36px; padding: 0 18px; border: 1px solid var(--ink); border-radius: 18px; background: transparent; color: var(--ink); font: 600 13px 'Inter', sans-serif; cursor: pointer; }
   .bk-spin { width: 22px; height: 22px; margin: 40px auto; border-radius: 50%; border: 2.5px solid var(--coral-100); border-top-color: var(--coral-500); animation: bkspin .8s linear infinite; }
   @keyframes bkspin { to { transform: rotate(360deg); } }
   .bk-break { margin: 0 20px; padding: 18px; background: var(--paper); border: 1px solid var(--stone); border-radius: 20px; }
@@ -1244,15 +1245,18 @@
   }
   function pnHorarios() {
     var s = pn.svc, my = ++pn.seq;
-    pn.times = []; pn.time = null;
+    pn.times = []; pn.time = null; pn.erro = false;
     if (closedOn(dates[0])) { pn.loading = false; renderPainel(); return; }
     pn.loading = true; renderPainel();
+    // Falha na busca não vira "sem horários": o cliente vê que não carregou
+    // e pode tentar de novo.
     fetch('/car_washes/' + CW.id + '/available_times?date=' + ymd(dates[0]) + '&service_id=' + s.id + '&duration=' + (s.duration || 30), { credentials: 'same-origin', headers: { Accept: 'application/json' } })
-      .then(function (r) { return r.ok ? r.json() : []; })
-      .catch(function () { return []; })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .catch(function () { return null; })
       .then(function (list) {
         if (my !== pn.seq) return;
-        pn.times = Array.isArray(list) ? list : []; pn.loading = false;
+        pn.erro = !Array.isArray(list);
+        pn.times = pn.erro ? [] : list; pn.loading = false;
         renderPainel();
       });
   }
@@ -1275,6 +1279,7 @@
     if (!s) corpo = '<p class="cw-pn-vazio">' + (services.length === 1 ? 'Escolha o serviço ao lado' : 'Escolha um dos serviços ao lado') + ' para ver os horários de hoje.</p>';
     else if (closedOn(hoje)) corpo = '<p class="cw-pn-vazio">Fechado hoje.</p><div class="cw-pn-horas">' + outro + '</div>';
     else if (pn.loading) corpo = '<p class="cw-pn-vazio">Buscando os horários de hoje…</p>';
+    else if (pn.erro) corpo = '<p class="cw-pn-vazio">Não deu pra carregar os horários de hoje.</p><div class="cw-pn-horas"><button type="button" class="cw-pn-h is-outro" data-pn-recarrega>tentar de novo</button>' + outro + '</div>';
     else {
       var livres = pn.times.filter(function (t) { return t.available !== false && !(t.disponivel_only && !CW.disponivel_eligible); });
       var lm = livres.filter(function (t) { return t.disponivel_only; })[0];
@@ -1294,7 +1299,7 @@
       // liberado nos dois casos.
       if (travado) corpo += regraHtml();
       else {
-      if (!livres.length) corpo += '<p class="cw-pn-vazio">Sem horários livres hoje.</p>';
+      if (!livres.length) corpo += '<p class="cw-pn-vazio">' + (CW.pausado ? 'Agenda de hoje pausada' + (CW.pausado_ate ? ' até ' + esc(CW.pausado_ate) : '') + '.' : 'Sem horários livres hoje.') + '</p>';
       corpo += '<div class="cw-pn-horas">' + comuns.map(function (t) {
         var ts = t.time || t, p = precoPn(t), difere = p !== tabela;
         if (p < tabela) temOff = true;
@@ -1426,6 +1431,7 @@
         ? '<div class="bk-closed">' + icon('moon', 18) + '<span>O lava-rápido estará fechado neste dia. Escolha outro dia.</span></div>'
         : '<div class="bk-closed">' + icon('moon', 18) + '<span>O lava-rápido não atende ' + label + '. Escolha outro dia.</span></div>';
     }
+    else if (bk.erroHoras) body = '<div class="bk-msg">Não deu pra carregar os horários desse dia.<br><button type="button" class="bk-retry" data-bk-recarrega>Tentar de novo</button></div>';
     else if (!bk.times.length) body = '<div class="bk-msg">Sem horários disponíveis nesse dia.</div>';
     else {
       var anyLm = false;
@@ -1461,15 +1467,16 @@
 
   function loadTimes() {
     var s = bk.service, d = dates[bk.dateIdx], my = ++bk.seq;
-    bk.time = null; bk.times = [];
+    bk.time = null; bk.times = []; bk.erroHoras = false;
     if (closedOn(d)) { bk.loading = false; renderBooking(); return; }
     bk.loading = true; renderBooking();
     fetch('/car_washes/' + CW.id + '/available_times?date=' + ymd(d) + '&service_id=' + s.id + '&duration=' + (s.duration || 30), { credentials: 'same-origin', headers: { Accept: 'application/json' } })
-      .then(function (r) { return r.ok ? r.json() : []; })
-      .catch(function () { return []; })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .catch(function () { return null; })
       .then(function (list) {
         if (my !== bk.seq) return; // trocou de dia no meio do caminho
-        bk.times = Array.isArray(list) ? list : []; bk.loading = false;
+        bk.erroHoras = !Array.isArray(list);
+        bk.times = bk.erroHoras ? [] : list; bk.loading = false;
         if (bk.pref) {
           var pref = bk.pref; bk.pref = null;
           if (bk.times.some(function (t) { return t.time === pref && !t.disponivel_only; })) bk.time = pref;
@@ -1719,6 +1726,8 @@
       return;
     }
     if (e.target.closest('[data-pn-outro]')) { openBooking(pn.svc.id, true); return; }
+    if (e.target.closest('[data-pn-recarrega]')) { pnHorarios(); return; }
+    if (e.target.closest('[data-bk-recarrega]')) { loadTimes(); return; }
     if ((t = e.target.closest('[data-semana]'))) {
       var aberta = $('cw-aside').classList.toggle('semana');
       t.textContent = aberta ? 'Só hoje' : 'Ver a semana'; t.setAttribute('aria-expanded', String(aberta));
