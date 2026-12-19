@@ -436,9 +436,8 @@
   // three.js desenha o modelo (public/modelos/hatch.glb ou esportivo.glb, feitos no Blender)
   // dentro do próprio mapa, numa camada personalizada do MapLibre. O carro
   // tem ~40 px na tela em qualquer zoom (no tamanho real, numa rota
-  // inteira, ele sumiria). A frente fica na ponta da linha e a traseira num
-  // ponto da própria rota, atrás: o carro inteiro fica sempre em cima da
-  // linha, nas curvas e no fim (para com a frente no lava-rápido).
+  // inteira, ele sumiria). O meio do carro anda sempre em cima da linha e
+  // ele vira aos poucos nas curvas; no fim, para com a frente no lava-rápido.
   var TRES = '/vendor/three-r128/';
   function carregaJS(src) {
     return new Promise(function (ok, erro) { var sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = erro; document.head.appendChild(sc); });
@@ -476,20 +475,28 @@
       var mpp = 40075016.686 * Math.cos(lat * Math.PI / 180) / (512 * Math.pow(2, map.getZoom()));
       return Math.max(COMPR, PX * mpp);
     };
-    // Frente na ponta, traseira na rota um carro atrás: o centro fica no
-    // meio dos dois e o rumo vai da traseira pra frente.
+    // O meio do carro fica sempre num ponto da linha (meio carro atrás da
+    // frente); a direção vem da traseira pra frente e gira aos poucos, pra
+    // o carro fazer a curva em vez de virar de uma vez.
+    var visto = null;
     var assenta = function () {
       if (!trilho) return;
-      var frente = trilho.ponto(trilho.e).p;
-      var tras = trilho.ponto(Math.max(0, trilho.e - compr(frente[1]) / 111320)).p;
+      var agora = performance.now(), dt = visto == null ? 0 : Math.min(0.1, (agora - visto) / 1000); visto = agora;
+      var frente = trilho.ponto(trilho.e).p, L = compr(frente[1]) / 111320;
+      var tras = trilho.ponto(Math.max(0, trilho.e - L)).p;
       var a = maplibregl.MercatorCoordinate.fromLngLat(tras), b = maplibregl.MercatorCoordinate.fromLngLat(frente);
-      if (b.x !== a.x || b.y !== a.y) rumo = -Math.atan2(b.y - a.y, b.x - a.x);
-      // Bem no começo a traseira ainda não tem rota atrás: o centro recua
-      // pela direção do carro.
-      var falta = Math.hypot(b.x - a.x, b.y - a.y), meio = b.meterInMercatorCoordinateUnits() * compr(frente[1]) / 2;
-      var dx = Math.cos(-rumo), dy = Math.sin(-rumo);
-      var cx = falta >= 2 * meio * 0.98 ? (a.x + b.x) / 2 : b.x - dx * meio, cy = falta >= 2 * meio * 0.98 ? (a.y + b.y) / 2 : b.y - dy * meio;
-      pos = new maplibregl.MercatorCoordinate(cx, cy, 0).toLngLat().toArray();
+      if (b.x !== a.x || b.y !== a.y) {
+        var alvo = -Math.atan2(b.y - a.y, b.x - a.x);
+        if (dt === 0) rumo = alvo;
+        else {
+          var dif = Math.atan2(Math.sin(alvo - rumo), Math.cos(alvo - rumo));
+          rumo += dif * (1 - Math.exp(-dt / 0.18));
+        }
+      }
+      if (trilho.e >= L / 2) { pos = trilho.ponto(trilho.e - L / 2).p; return; }
+      // Bem no começo ainda não há rota atrás: o meio recua pela direção do carro.
+      var meio = b.meterInMercatorCoordinateUnits() * compr(frente[1]) / 2;
+      pos = new maplibregl.MercatorCoordinate(b.x - Math.cos(-rumo) * meio, b.y - Math.sin(-rumo) * meio, 0).toLngLat().toArray();
     };
     var camada = {
       id: 'carrinho', type: 'custom', renderingMode: '3d',
