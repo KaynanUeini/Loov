@@ -809,38 +809,22 @@
   }
 
 
-  /* ── Colunas da direita: trocar de lado, escolher uma e "Mais abaixo" ──
-     Cada coluna tem uma barrinha no topo: a alça (arrastar até a outra
-     coluna) e o botão "Trocar de lado". Quando só cabe uma coluna, a barra
-     vira a escolha "Mudanças | Tempo e vagas". Embaixo, se a coluna tiver
-     mais conteúdo que a tela, aparece o degradê com "Mais abaixo". */
+  /* ── Colunas da direita: qual aparece e "Mais abaixo" ──────────────────
+     Quando só cabe uma coluna (menu aberto), a barra do topo é a escolha
+     "Mudanças | Tempo e vagas". Ao recolher o menu, a escolhida fica colada
+     no meio e a outra aparece ao lado dela. Embaixo, se a coluna tiver mais
+     conteúdo que a tela, aparece o degradê com "Mais abaixo". */
   .owner-content { order:1; } .od-rail { order:2; } .od-rail2 { order:3; }
   .owner-wrap.col-invertida .od-rail { order:3; } .owner-wrap.col-invertida .od-rail2 { order:2; }
-  .od-col-bar { display:flex; align-items:center; gap:8px; margin:0 0 18px; min-height:30px; }
-  .od-col-grip { width:26px; height:30px; border-radius:8px; display:flex; align-items:center; justify-content:center; color:var(--od-ash); cursor:grab; font-size:13px; }
-  .od-col-grip:hover { background:var(--od-sand); color:var(--od-ink); }
-  .od-col-grip:active { cursor:grabbing; }
-  .od-col-nome { white-space:nowrap; font-family:'JetBrains Mono',monospace; font-size:10.5px; letter-spacing:1px; text-transform:uppercase; color:var(--od-ash); }
-  .od-col-swap { margin-left:auto; flex:0 0 32px; height:32px; display:inline-flex; align-items:center; justify-content:center; border:1px solid var(--od-stone); border-radius:50%; background:var(--od-paper); color:var(--od-ink); cursor:pointer; }
-  .od-col-swap:hover { border-color:var(--od-ink); }
-  .od-col-swap i { font-size:11px; }
-  .od-col-seg { display:none; width:100%; padding:3px; border:1px solid var(--od-stone); border-radius:100px; background:var(--od-paper); }
+  .od-col-bar { display:none; margin:0 0 18px; }
+  .od-col-seg { display:flex; width:100%; padding:3px; border:1px solid var(--od-stone); border-radius:100px; background:var(--od-paper); }
   .od-col-seg button { flex:1; border:0; background:transparent; border-radius:100px; padding:7px 10px; font-size:12.5px; font-weight:600; color:var(--od-graphite); cursor:pointer; white-space:nowrap; }
   .od-col-seg button[aria-selected="true"] { background:var(--od-ink); color:var(--od-cream); }
-  /* Só uma coluna cabe: some a alça e o botão, entra a escolha. */
-  .owner-wrap.uma-col .od-col-grip, .owner-wrap.uma-col .od-col-nome, .owner-wrap.uma-col .od-col-swap { display:none; }
-  .owner-wrap.uma-col .od-col-seg { display:flex; }
-  /* Sem mudanças nem aprovações a coluna delas some: não há com quem trocar. */
-  .od-rail[hidden] ~ .od-rail2 .od-col-grip, .od-rail[hidden] ~ .od-rail2 .od-col-swap { display:none; }
+  .owner-wrap.uma-col .od-col-bar { display:block; }
   @media (min-width:901px) {
     .owner-wrap.uma-col.mostra-tempo .od-rail { display:none !important; }
     .owner-wrap.uma-col.mostra-tempo .od-rail2 { display:block; flex-basis:clamp(300px, 21vw, 400px); }
   }
-  /* Arrastando: a coluna que sai fica apagada; a outra mostra onde soltar. */
-  .od-rail.od-arrastando, .od-rail2.od-arrastando { opacity:.45; }
-  .od-col-alvo { position:relative; }
-  .od-col-alvo::before { content:""; position:absolute; inset:8px 1.25rem 8px 0; z-index:5; border:2px dashed var(--od-ink); border-radius:18px; background:rgba(244,240,232,.93); pointer-events:none; }
-  .od-col-alvo::after { content:"Solte aqui para trocar de lado"; position:absolute; top:160px; left:0; right:1.25rem; margin:0 auto; width:max-content; z-index:6; padding:9px 16px; border-radius:100px; background:var(--od-ink); color:var(--od-cream); font-weight:600; font-size:13px; pointer-events:none; }
   /* "Mais abaixo": degradê preso ao pé da coluna, com o botão no meio. */
   .od-rail, .od-rail2 { scrollbar-width:thin; scrollbar-color:var(--od-stone) transparent; }
   .od-col-mais { position:sticky; bottom:-2rem; margin:0 0 -2rem; height:96px; display:flex; align-items:flex-end; justify-content:center; padding-bottom:22px; background:linear-gradient(to bottom, rgba(250,249,246,0), var(--bg, #faf9f6) 62%); pointer-events:none; z-index:4; }
@@ -1191,9 +1175,6 @@
   <%# Aprovações em tela grande: coluna no espaço à direita do conteúdo. %>
   <aside class="od-rail" id="od-rail" hidden aria-label="Últimas mudanças e aprovações">
     <div class="od-col-bar">
-      <span class="od-col-grip" draggable="true" title="Arraste para trocar de lado" aria-hidden="true"><i class="fas fa-grip-vertical"></i></span>
-      <span class="od-col-nome">Mudanças</span>
-      <button type="button" class="od-col-swap" title="Trocar as colunas de lado" aria-label="Trocar as colunas de lado"><i class="fas fa-right-left"></i></button>
       <div class="od-col-seg" role="tablist" aria-label="O que mostrar na coluna">
         <button type="button" role="tab" data-col="mud">Mudanças</button>
         <button type="button" role="tab" data-col="tempo">Tempo e vagas</button>
@@ -1217,9 +1198,6 @@
   <%# Terceira coluna: Tempo, Vagas livres e Amanhã (só com espaço sobrando). %>
   <aside class="od-rail2" id="od-rail2" aria-label="Tempo, vagas e amanhã">
     <div class="od-col-bar">
-      <span class="od-col-grip" draggable="true" title="Arraste para trocar de lado" aria-hidden="true"><i class="fas fa-grip-vertical"></i></span>
-      <span class="od-col-nome">Tempo e vagas</span>
-      <button type="button" class="od-col-swap" title="Trocar as colunas de lado" aria-label="Trocar as colunas de lado"><i class="fas fa-right-left"></i></button>
       <div class="od-col-seg" role="tablist" aria-label="O que mostrar na coluna">
         <button type="button" role="tab" data-col="mud">Mudanças</button>
         <button type="button" role="tab" data-col="tempo">Tempo e vagas</button>
@@ -2024,9 +2002,10 @@
   })();
 
 
-  // ── Colunas da direita: trocar de lado, escolher uma e "Mais abaixo" ────
-  // Preferências no navegador: loov.colunas.invertida ("1") e
-  // loov.colunas.uma ("mud" | "tempo", qual mostrar quando só cabe uma).
+  // ── Colunas da direita: qual aparece e "Mais abaixo" ─────────────────
+  // loov.colunas.uma ("mud" | "tempo"): a coluna escolhida com o menu aberto.
+  // Com o menu recolhido cabem as duas: a escolhida fica colada no meio e a
+  // outra aparece ao lado.
   (function () {
     const wrap = document.querySelector('.owner-wrap');
     const r1 = document.getElementById('od-rail'), r2 = document.getElementById('od-rail2');
@@ -2036,35 +2015,17 @@
     const mqFechado = matchMedia('(min-width:1260px)'), mqAberto = matchMedia('(min-width:1440px)'), mqPc = matchMedia('(min-width:901px)');
 
     function aplicar() {
-      wrap.classList.toggle('col-invertida', lerPref('loov.colunas.invertida', '0') === '1');
+      const escolha = lerPref('loov.colunas.uma', 'mud');
       const duas = wrap.classList.contains('sb-min') ? mqFechado.matches : mqAberto.matches;
       const uma = mqPc.matches && !duas;
-      const escolha = lerPref('loov.colunas.uma', 'mud');
+      wrap.classList.toggle('col-invertida', escolha === 'tempo');
       wrap.classList.toggle('uma-col', uma);
       wrap.classList.toggle('mostra-tempo', uma && escolha === 'tempo');
       document.querySelectorAll('.od-col-seg button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.col === escolha)));
-      if (uma && escolha === 'tempo') document.dispatchEvent(new Event('loov:col-tempo'));
+      if (escolha === 'tempo') document.dispatchEvent(new Event('loov:col-tempo'));
       setTimeout(marcarMais, 30);
     }
-
-    function trocar() { salvar('loov.colunas.invertida', wrap.classList.contains('col-invertida') ? '0' : '1'); aplicar(); }
-    document.querySelectorAll('.od-col-swap').forEach(b => b.addEventListener('click', trocar));
     document.querySelectorAll('.od-col-seg button').forEach(b => b.addEventListener('click', () => { salvar('loov.colunas.uma', b.dataset.col); aplicar(); }));
-
-    // Arrastar pela alça e soltar na outra coluna.
-    let origem = null;
-    [r1, r2].forEach(col => {
-      col.querySelector('.od-col-grip').addEventListener('dragstart', (e) => {
-        origem = col; col.classList.add('od-arrastando');
-        e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', col.id);
-      });
-      col.querySelector('.od-col-grip').addEventListener('dragend', () => {
-        origem = null; [r1, r2].forEach(c => c.classList.remove('od-arrastando', 'od-col-alvo'));
-      });
-      col.addEventListener('dragover', (e) => { if (origem && origem !== col) { e.preventDefault(); col.classList.add('od-col-alvo'); } });
-      col.addEventListener('dragleave', (e) => { if (!col.contains(e.relatedTarget)) col.classList.remove('od-col-alvo'); });
-      col.addEventListener('drop', (e) => { if (origem && origem !== col) { e.preventDefault(); col.classList.remove('od-col-alvo'); trocar(); } });
-    });
 
     // "Mais abaixo": aparece se a coluna tem conteúdo além da tela e some no fim.
     function marcarMais() {
