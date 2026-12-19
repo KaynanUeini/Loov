@@ -783,6 +783,8 @@
   .od-x-num { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--od-graphite); white-space:nowrap; }
   .od-x-tag { font-family:'JetBrains Mono',monospace; font-size:.56rem; letter-spacing:.1em; text-transform:uppercase; text-align:right; white-space:nowrap; color:var(--od-ash); }
   .od-x-tag.off { color:var(--od-mint-500); } .od-x-tag.pico { color:var(--od-coral-500); }
+  .od-x-fonte { margin-top:6px; font-size:11px; color:var(--od-ash); text-align:right; }
+  .od-x-fonte a { color:var(--od-ash); text-decoration:underline; }
   .od-x-vazio { font-size:13px; color:var(--od-graphite); }
   .od-x-kv { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; }
   .od-x-kv div { border-radius:12px; background:var(--od-sand); padding:10px 12px; min-width:0; }
@@ -1853,74 +1855,6 @@
     const visivel = () => getComputedStyle(r2).display !== 'none';
     const brl0 = v => 'R$ ' + Math.round(v).toLocaleString('pt-BR');
 
-    // ── Previsão: o navegador busca direto na Open-Meteo ───────────────
-    // O servidor manda só a coordenada (~1 km). Buscar daqui usa o limite
-    // gratuito da internet do dono, não o do Render (dividido com outros
-    // sites). Fica guardada 1 h no navegador: no máximo ~24 buscas por dia.
-    const WMO = [
-      [[0], 'Céu limpo', 'fa-sun'], [[1, 2], 'Parcialmente nublado', 'fa-cloud-sun'], [[3], 'Nublado', 'fa-cloud'],
-      [[45, 48], 'Neblina', 'fa-smog'], [[51, 53, 55, 56, 57], 'Garoa', 'fa-cloud-rain'],
-      [[61, 63, 65, 66, 67], 'Chuva', 'fa-cloud-showers-heavy'], [[80, 81, 82], 'Pancadas de chuva', 'fa-cloud-showers-heavy'],
-      [[71, 73, 75, 77, 85, 86], 'Neve', 'fa-snowflake'], [[95, 96, 99], 'Tempestade', 'fa-cloud-bolt']
-    ];
-    const condicao = c => { const w = WMO.find(x => x[0].includes(Number(c))); return w ? { texto: w[1], icone: w[2] } : { texto: 'Tempo variável', icone: 'fa-cloud-sun' }; };
-    const DIAS_SEMANA = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
-    let previsaoAtual = null; // última previsão lida, pro bloco Amanhã
-
-    async function buscarPrevisao(t) {
-      const agora = new Date();
-      const chave = `loov.tempo:${t.lat}:${t.lng}`;
-      const marca = agora.toISOString().slice(0, 13); // muda a cada hora
-      try {
-        const salvo = JSON.parse(localStorage.getItem(chave) || 'null');
-        if (salvo && salvo.marca === marca) return salvo.dados;
-      } catch (e) { /* guardado estragado: busca de novo */ }
-      const q = new URLSearchParams({
-        latitude: t.lat, longitude: t.lng,
-        current: 'temperature_2m,weather_code', hourly: 'precipitation_probability',
-        daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
-        timezone: 'America/Sao_Paulo', forecast_days: 3
-      });
-      const ctrl = new AbortController(); const tm = setTimeout(() => ctrl.abort(), 6000);
-      try {
-        const res = await fetch('https://api.open-meteo.com/v1/forecast?' + q, { signal: ctrl.signal });
-        if (!res.ok) return null;
-        const j = await res.json();
-        if (!j.current || j.current.temperature_2m == null || !j.daily || !(j.daily.time || []).length) return null;
-        try { localStorage.setItem(chave, JSON.stringify({ marca, dados: j })); } catch (e) {}
-        return j;
-      } catch (e) { return null; } finally { clearTimeout(tm); }
-    }
-
-    // Resposta da Open-Meteo → o que o bloco mostra. As horas vêm no fuso
-    // do lava-rápido (America/Sao_Paulo), então "agora" é a hora de lá.
-    function montarTempo(t, j) {
-      const atual = j.current.time || '';                    // "2026-12-18T13:45"
-      const hoje = atual.slice(0, 10);
-      const tempos = j.hourly.time || [], chances = j.hourly.precipitation_probability || [];
-      let i0 = tempos.indexOf(atual.slice(0, 13) + ':00'); if (i0 < 0) i0 = 0;
-      const horas = tempos.slice(i0, i0 + 10).map((h, i) => ({ hora: h.slice(11, 13) + 'h', chuva: Math.round(chances[i0 + i] || 0), agora: i === 0 }));
-      const forte = horas.find(h => h.chuva >= 50), fraca = horas.find(h => h.chuva >= 30);
-      const titulo = forte ? `Chuva a partir das ${forte.hora}` : (fraca ? `Pode chover às ${fraca.hora}` : 'Sem chuva nas próximas horas');
-      const d = j.daily, iHoje = Math.max(0, d.time.indexOf(hoje));
-      const amanha = new Date(hoje + 'T12:00:00'); amanha.setDate(amanha.getDate() + 1);
-      const dias = d.time.map((data, i) => ({ data, i })).filter(x => x.data > hoje).slice(0, 2).map(({ data, i }) => {
-        const dt = new Date(data + 'T12:00:00');
-        return { nome: dt.toDateString() === amanha.toDateString() ? 'Amanhã' : DIAS_SEMANA[dt.getDay()],
-                 max: Math.round(d.temperature_2m_max[i]), min: Math.round(d.temperature_2m_min[i]),
-                 chuva: Math.round(d.precipitation_probability_max[i] || 0), icone: condicao(d.weather_code[i]).icone };
-      });
-      const c = condicao(j.current.weather_code);
-      return { local: t.local, titulo, temperatura: Math.round(j.current.temperature_2m), condicao: c.texto, icone: c.icone,
-               max: Math.round(d.temperature_2m_max[iHoje]), min: Math.round(d.temperature_2m_min[iHoje]), horas, dias };
-    }
-
-    function chuvaDoDia(data) {
-      if (!previsaoAtual || !data) return null;
-      const i = previsaoAtual.daily.time.indexOf(data);
-      return i < 0 ? null : Math.round(previsaoAtual.daily.precipitation_probability_max[i] || 0);
-    }
-
     function blocoTempoAviso(titulo, mensagem, link) {
       return `
       <section class="od-x">
@@ -1931,8 +1865,10 @@
       </section>`;
     }
 
+    // A previsão vem pronta do servidor (WeatherAPI.com, guardada 1 h).
     function blocoTempo(t) {
       if (!t) return '';
+      if (t.indisponivel) return blocoTempoAviso('Previsão indisponível', t.mensagem, t.link);
       const dias = t.dias.map(d => `
         <div class="od-x-day" title="${escapeHtml(d.nome)}: máxima ${d.max}°, mínima ${d.min}°, ${d.chuva}% de chance de chuva">
           <div class="od-x-day-top"><i class="fas ${escapeHtml(d.icone)}"></i><b>${escapeHtml(d.nome)}</b></div>
@@ -1953,7 +1889,9 @@
           <div class="od-x-hrs">${t.horas.map(h => `<span>${escapeHtml(h.hora)}</span>`).join('')}</div>
           <div class="od-x-pct">${t.horas.map(h => `<span>${h.chuva}%</span>`).join('')}</div>
           ${dias ? `<div class="od-x-days">${dias}</div>` : ''}
+          ${t.aviso ? `<div class="od-x-note"><i class="fas fa-umbrella"></i><span>${escapeHtml(t.aviso)}</span></div>` : ''}
         </div>
+        <p class="od-x-fonte">Dados: <a href="https://www.weatherapi.com/" target="_blank" rel="noopener" title="Free Weather API">WeatherAPI.com</a></p>
       </section>`;
     }
 
@@ -1989,8 +1927,7 @@
       const titulo = a.fechado ? 'Fechado' : (a.total === 0 ? 'Nenhum agendamento' : (a.total === 1 ? '1 agendado' : `${a.total} agendados`));
       const partes = [];
       if (!a.fechado && a.primeiro) partes.push(`Primeiro às ${a.primeiro}.`);
-      const chuva = chuvaDoDia(a.data);
-      if (chuva != null) partes.push(`Chance de chuva de ${chuva}%.`);
+      if (a.chuva != null) partes.push(`Chance de chuva de ${a.chuva}%.`);
       return `
       <section class="od-x">
         <div class="od-rail-eyebrow">Amanhã · ${escapeHtml(a.rotulo)}</div>
@@ -2011,23 +1948,8 @@
         const res = await fetch('/owner/painel_lateral', { headers: { Accept: 'application/json' } });
         if (!res.ok) return;
         const d = await res.json();
-        const t = d.tempo || {};
-        const tempoHtml = t.indisponivel ? blocoTempoAviso('Previsão indisponível', t.mensagem, t.link)
-          : (previsaoAtual ? r2.querySelector('#od-x-tempo')?.innerHTML || '' : blocoTempoAviso('Carregando previsão…', 'Buscando a chance de chuva no bairro.'));
-        r2.innerHTML = `<div id="od-x-tempo">${tempoHtml}</div>` + blocoVagas(d.vagas) + `<div id="od-x-amanha">${blocoAmanha(d.amanha)}</div>`;
+        r2.innerHTML = blocoTempo(d.tempo) + blocoVagas(d.vagas) + blocoAmanha(d.amanha);
         ultima = Date.now();
-        if (t.indisponivel || t.lat == null) return;
-        // A previsão chega depois, direto da Open-Meteo, e completa Tempo e Amanhã.
-        const j = await buscarPrevisao(t);
-        const caixaT = r2.querySelector('#od-x-tempo'), caixaA = r2.querySelector('#od-x-amanha');
-        if (!caixaT) return;
-        if (!j) {
-          if (!previsaoAtual) caixaT.innerHTML = blocoTempoAviso('Previsão indisponível', 'A previsão não respondeu agora. O painel tenta de novo em alguns minutos.');
-          return;
-        }
-        previsaoAtual = j;
-        caixaT.innerHTML = blocoTempo(montarTempo(t, j));
-        if (caixaA) caixaA.innerHTML = blocoAmanha(d.amanha);
       } catch (e) { /* sem rede: fica o que já estava */ }
       finally { buscando = false; }
     }

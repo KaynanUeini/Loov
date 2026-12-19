@@ -1,9 +1,11 @@
 require "test_helper"
+require_relative "../support/weatherapi_fixture"
 
 # Terceira coluna do painel do dono (computador com espaço sobrando): Tempo no
 # bairro, Vagas livres no resto do dia e Amanhã. Só informa; nada muda preço.
 class PainelLateralTest < ActionDispatch::IntegrationTest
   include ActiveSupport::Testing::TimeHelpers
+  include WeatherapiFixture
 
   setup do
     travel_to Time.zone.local(2026, 12, 18, 13, 10, 0) # sexta, 13:10
@@ -14,15 +16,52 @@ class PainelLateralTest < ActionDispatch::IntegrationTest
 
   teardown { travel_back }
 
-  test "tempo: só a coordenada arredondada e o bairro (o navegador busca a previsão)" do
-    @cw.update_columns(latitude: -23.58712, longitude: -46.63488)
-    t = PainelLateral.para(@cw)[:tempo]
-    assert_equal({ lat: -23.59, lng: -46.63, local: "Vila Mariana" }, t)
+  def previsao(**opcoes)
+    PrevisaoTempo.interpretar(weatherapi_json(**opcoes))
+  end
+
+  test "tempo: agora, chuva hora a hora a partir da hora atual e os próximos dias" do
+    t = PainelLateral.para(@cw, tempo: previsao)[:tempo]
+    assert_equal "Vila Mariana", t[:local]
+    assert_equal 27, t[:temperatura]
+    assert_equal "Parcialmente nublado", t[:condicao]
+    assert_equal "fa-cloud-sun", t[:icone]
+    assert_equal [30, 19], [t[:max], t[:min]]
+    assert_equal 10, t[:horas].size
+    assert_equal "13h", t[:horas].first[:hora]
+    assert t[:horas].first[:agora]
+    assert_equal "Chuva a partir das 16h", t[:titulo]
+    assert_equal %w[Amanhã Domingo], t[:dias].map { |d| d[:nome] }
+    assert_equal [85, "fa-cloud-showers-heavy"], [t[:dias].first[:chuva], t[:dias].first[:icone]]
+  end
+
+  test "tempo: de noite céu limpo vira lua" do
+    t = PainelLateral.para(@cw, tempo: previsao(codigo: 1000, dia: 0))[:tempo]
+    assert_equal ["Céu limpo", "fa-moon"], [t[:condicao], t[:icone]]
+  end
+
+  test "tempo: o aviso da Hora Off só com ela e o extra de chuva ligados" do
+    assert_nil PainelLateral.para(@cw, tempo: previsao)[:tempo][:aviso]
+
+    @cw.update_columns(hora_off_enabled: true, hora_off_chuva_enabled: true)
+    aviso = PainelLateral.para(@cw, tempo: previsao)[:tempo][:aviso]
+    assert_match "Hoje a chance de chuva passa de 70%", aviso
+    assert_match "+5% de desconto", aviso
+
+    @cw.update_columns(hora_off_chuva_enabled: false)
+    assert_nil PainelLateral.para(@cw, tempo: previsao)[:tempo][:aviso]
+  end
+
+  test "tempo: com localização mas sem previsão, avisa que tenta de novo" do
+    @cw.update_columns(latitude: -23.58, longitude: -46.63)
+    t = PainelLateral.para(@cw, tempo: nil)[:tempo]
+    assert_equal "falhou", t[:indisponivel]
+    assert_nil t[:link]
   end
 
   test "tempo: sem localização o bloco explica e leva pro Meu negócio" do
     @cw.update_columns(latitude: nil, longitude: nil)
-    t = PainelLateral.para(@cw)[:tempo]
+    t = PainelLateral.para(@cw, tempo: nil)[:tempo]
     assert_equal "sem_local", t[:indisponivel]
     assert_equal "/car_washes/#{@cw.id}/manage", t[:link]
   end
@@ -33,7 +72,7 @@ class PainelLateralTest < ActionDispatch::IntegrationTest
     cria_agendamento(@cw, @svc, @cli, Time.zone.local(2026, 12, 18, 14, 0))
     cria_agendamento(@cw, @svc, @cli, Time.zone.local(2026, 12, 18, 14, 0), status: "cancelled") # não ocupa
 
-    v = PainelLateral.para(@cw)[:vagas]
+    v = PainelLateral.para(@cw, tempo: nil)[:vagas]
     assert v[:aberto]
     # Fecha 15:59: o último horário de 30 min que cabe inteiro é 15:00.
     assert_equal %w[13:30 14:00 14:30 15:00], v[:linhas].map { |l| l[:hora] }
@@ -45,12 +84,12 @@ class PainelLateralTest < ActionDispatch::IntegrationTest
 
   test "vagas: Hora Off e Pico só com a regra ligada; expediente encerrado" do
     @cw.update_columns(hora_off_enabled: true)
-    v = PainelLateral.para(@cw)[:vagas]
+    v = PainelLateral.para(@cw, tempo: nil)[:vagas]
     # Sexta à tarde é "forte" no padrão; 13h é almoço, que na sexta é normal.
     assert v[:linhas].none? { |l| l[:tag] == "pico" }
 
     travel_to Time.zone.local(2026, 12, 18, 23, 30)
-    assert_equal({ aberto: false, motivo: "Expediente encerrado" }, PainelLateral.para(@cw)[:vagas])
+    assert_equal({ aberto: false, motivo: "Expediente encerrado" }, PainelLateral.para(@cw, tempo: nil)[:vagas])
   end
 
   test "amanhã: total, valor previsto e primeiro horário" do
@@ -58,13 +97,13 @@ class PainelLateralTest < ActionDispatch::IntegrationTest
     cria_agendamento(@cw, @svc, @cli, Time.zone.local(2026, 12, 19, 8, 30), price_override: 32)
     cria_agendamento(@cw, @svc, @cli, Time.zone.local(2026, 12, 19, 9, 0), status: "cancelled")
 
-    a = PainelLateral.para(@cw)[:amanha]
+    a = PainelLateral.para(@cw, tempo: previsao)[:amanha]
     assert_equal "sáb 19 dez", a[:rotulo]
     assert_equal 2, a[:total]
     assert_equal 72.0, a[:valor]
     refute a.key?(:lm)
     assert_equal "08:30", a[:primeiro]
-    assert_equal "2026-12-19", a[:data]
+    assert_equal 85, a[:chuva]
     refute a[:fechado]
   end
 

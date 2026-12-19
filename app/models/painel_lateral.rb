@@ -6,16 +6,19 @@
 class PainelLateral
   PASSO       = CarWash::PASSO_LAST_MINUTE # 30 min, a mesma marca da agenda
   MAX_VAGAS   = 12                          # linhas de horário no bloco
+  HORAS_CHUVA = 10                          # barras de chuva hora a hora
   DIAS_SEMANA = %w[Domingo Segunda Terça Quarta Quinta Sexta Sábado].freeze
   MESES       = %w[jan fev mar abr mai jun jul ago set out nov dez].freeze
 
-  def self.para(car_wash, agora: Time.current)
-    new(car_wash, agora).dados
+  def self.para(car_wash, agora: Time.current, tempo: :buscar)
+    new(car_wash, agora, tempo).dados
   end
 
-  def initialize(car_wash, agora)
+  def initialize(car_wash, agora, tempo)
     @car_wash = car_wash
     @agora    = agora
+    # Os testes passam a previsão pronta; no app ela vem da WeatherAPI.com.
+    @previsao = tempo == :buscar ? PrevisaoTempo.para(car_wash) : tempo
   end
 
   def dados
@@ -23,20 +26,74 @@ class PainelLateral
   end
 
   # ── Tempo ──────────────────────────────────────────────────────────────
-  # A previsão é buscada pelo navegador do dono direto na Open-Meteo: o
-  # servidor no Render divide o endereço de internet com outros sites e o
-  # limite diário gratuito de lá se esgota. Aqui só vai a coordenada
-  # arredondada (~1 km) e o nome do bairro.
   def tempo
-    unless @car_wash.has_valid_coordinates?
-      return { indisponivel: "sem_local",
-               mensagem: "O lava-rápido está sem localização no mapa, então não dá pra buscar a previsão. Confira o endereço completo (rua, número, bairro e cidade) em Meu negócio e salve.",
-               link: Rails.application.routes.url_helpers.manage_car_wash_path(@car_wash) }
+    # Sem previsão, o bloco aparece com o motivo em vez de sumir: sem
+    # coordenada o dono precisa conferir o endereço; se a WeatherAPI falhou,
+    # a próxima atualização do painel tenta de novo.
+    return tempo_indisponivel unless @previsao
+
+    hoje   = @agora.to_date
+    inicio = @agora.beginning_of_hour
+    horas  = (0...HORAS_CHUVA).map do |i|
+      t = inicio + i.hours
+      { hora: t.strftime("%Hh"), chuva: @previsao[:horas][t.strftime("%Y-%m-%dT%H:00")].to_i, agora: i.zero? }
     end
 
-    { lat:   @car_wash.latitude.to_f.round(2),
-      lng:   @car_wash.longitude.to_f.round(2),
-      local: @car_wash.bairro.presence || "no seu bairro" }
+    dia_hoje = @previsao[:dias].find { |d| d[:data] == hoje.iso8601 } || @previsao[:dias].first
+    proximos = @previsao[:dias].select { |d| d[:data] > hoje.iso8601 }.first(2).map do |d|
+      data = Date.parse(d[:data])
+      { nome: data == hoje + 1 ? "Amanhã" : DIAS_SEMANA[data.wday], max: d[:max], min: d[:min],
+        chuva: d[:chuva], icone: PrevisaoTempo.condicao(d[:codigo])[:icone] }
+    end
+
+    cond = PrevisaoTempo.condicao(@previsao[:agora][:codigo], dia: @previsao[:agora].fetch(:dia, true))
+    {
+      local:       @car_wash.bairro.presence || "no seu bairro",
+      titulo:      titulo_chuva(horas),
+      temperatura: @previsao[:agora][:temperatura],
+      condicao:    cond[:texto],
+      icone:       cond[:icone],
+      max:         dia_hoje&.dig(:max),
+      min:         dia_hoje&.dig(:min),
+      horas:       horas,
+      dias:        proximos,
+      aviso:       aviso_hora_off
+    }
+  end
+
+  def tempo_indisponivel
+    if @car_wash.has_valid_coordinates?
+      { indisponivel: "falhou",
+        mensagem: "A previsão não respondeu agora. O painel tenta de novo em alguns minutos." }
+    else
+      { indisponivel: "sem_local",
+        mensagem: "O lava-rápido está sem localização no mapa, então não dá pra buscar a previsão. Confira o endereço completo (rua, número, bairro e cidade) em Meu negócio e salve.",
+        link: Rails.application.routes.url_helpers.manage_car_wash_path(@car_wash) }
+    end
+  end
+
+  # "Chuva a partir das 16h" / "Pode chover às 15h" / "Sem chuva nas próximas horas".
+  def titulo_chuva(horas)
+    forte = horas.find { |h| h[:chuva] >= 50 }
+    return "Chuva a partir das #{forte[:hora]}" if forte
+    fraca = horas.find { |h| h[:chuva] >= 30 }
+    return "Pode chover às #{fraca[:hora]}" if fraca
+    "Sem chuva nas próximas horas"
+  end
+
+  # Com chance de chuva alta, a Hora Off soma o extra sozinha (PrecoDinamico).
+  # Só avisa se o dono deixou a Hora Off e o extra de chuva ligados.
+  def aviso_hora_off
+    return nil unless @car_wash.hora_off_enabled && @car_wash.hora_off_chuva_enabled
+
+    hoje = @agora.to_date
+    dia = @previsao[:dias].find { |d| d[:data] >= hoje.iso8601 && d[:chuva] >= PrevisaoChuva::LIMITE }
+    return nil unless dia
+
+    data = Date.parse(dia[:data])
+    quando = data == hoje ? "Hoje" : data == hoje + 1 ? "Amanhã" : DIAS_SEMANA[data.wday]
+    "#{quando} a chance de chuva passa de #{PrevisaoChuva::LIMITE}%: a Hora Off soma " \
+      "+#{PrecoDinamico::EXTRA_CHUVA}% de desconto sozinha nos horários vazios."
   end
 
   # ── Vagas livres no resto do dia ───────────────────────────────────────
@@ -96,6 +153,8 @@ class PainelLateral
 
     # Sem contagem de Last Minute: ele só existe pros próximos 30 min
     # (CarWash::JANELA_LAST_MINUTE), nunca é marcado pro dia seguinte.
+    chuva = @previsao && @previsao[:dias].find { |d| d[:data] == dia.iso8601 }&.dig(:chuva)
+
     marcados = @car_wash.appointments.occupying_capacity
                         .where(scheduled_at: dia.in_time_zone.all_day)
                         .includes(:service).order(:scheduled_at).to_a
@@ -106,7 +165,7 @@ class PainelLateral
       total:     marcados.size,
       valor:     marcados.sum(&:effective_price).round(2),
       primeiro:  marcados.first&.scheduled_at&.strftime("%H:%M"),
-      data:      dia.iso8601 # o navegador acha a chance de chuva do dia por ela
+      chuva:     chuva
     }
   end
 end
