@@ -10,12 +10,8 @@
 # Uso:
 #   bin/rails runner db/seeds/ai_insights_demo.rb
 #
-# Login (mesma senha nos 3):
-#   bom@loovdemo.com       senha 12345678
-#   mediano@loovdemo.com   senha 12345678
-#   ruim@loovdemo.com      senha 12345678
 
-DEMO_PASSWORD = "12345678"
+DEMO_PASSWORD = SecureRandom.hex(16)
 HOJE          = Date.current
 ZONA          = "-03:00"
 
@@ -346,7 +342,7 @@ ActiveRecord::Base.transaction do
   pp resumo_rapido(cw)
 end
 
-puts "\n🌱 Pronto. Login (senha igual pros 3): #{DEMO_PASSWORD}"
+puts "\n🌱 Pronto. Login:"
 puts "   bom@loovdemo.com"
 puts "   mediano@loovdemo.com"
 puts "   ruim@loovdemo.com"
