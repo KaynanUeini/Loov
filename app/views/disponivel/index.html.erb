@@ -222,8 +222,10 @@
   /* Enquanto espera, a linha do "visto" gira frases do que a Loov faz; no
      aceite vira a confirmação. O "visto" do lava-rápido fica no topo. */
   #dw-visto-txt { transition: opacity .35s ease; }
-  /* Palco da vista lateral (só no computador, abaixo). */
+  /* Palco da vista lateral em 3D. Sem a cena, some (fica a rua de cima). */
   .dw-cena { display: none; }
+  .dw-cena canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .6s ease; }
+  .dw-esp.com-cena .dw-cena canvas { opacity: 1; }
   .dw-onde b em { font-style: normal; }
   .dw-onde b small { font: inherit; }
   .dw-onde b small::before { content: ' · '; }
@@ -277,6 +279,18 @@
     .dw-box em:nth-of-type(2) { left: 30px; top: 26px; width: 13px; height: 13px; }
     .dw-box em:nth-of-type(3) { left: 46px; top: -8px; width: 9px; height: 9px; }
     .dw-box em:nth-of-type(4) { left: 58px; top: 28px; width: 11px; height: 11px; }
+    /* Com a vista lateral (o mesmo enquadramento do app): o palco leva a
+       altura que sobra no topo e os passos viram três barras finas. */
+    .dw-esp.tem-cena .dw-cena { display: block; position: relative; flex: 1 1 auto; min-height: 130px; max-height: 230px; margin: 0 -8px 14px; border-radius: 14px; overflow: hidden; background: #1a1612; }
+    .dw-esp.tem-cena .dw-meio { margin-block: 0 auto; }
+    .dw-esp.tem-cena .dw-rel { font-size: clamp(56px, min(22vw, 11vh), 92px); }
+    .dw-esp.tem-cena .dw-frase { font-size: clamp(22px, min(7.4vw, 3.8vh), 30px); }
+    .dw-esp.tem-cena .dw-passos u { height: 3px; }
+    .dw-esp.tem-cena .dw-passos i { height: 3px; border-radius: 2px; background: rgba(250,250,246,.18); box-shadow: none; }
+    .dw-esp.tem-cena .dw-passos .feito i { background: var(--cream); }
+    .dw-esp.tem-cena .dw-passos i::after { content: none; }
+    .dw-esp.tem-cena .dw-passos b { height: 100%; }
+    .dw-esp.tem-cena .dw-carro, .dw-esp.tem-cena .dw-box { display: none; }
   }
 
   /* Computador com mouse: a espera abre na largura toda. O placar ocupa a
@@ -352,8 +366,6 @@
        o palco aparece quando o carro chega (com-cena). Sem WebGL ou sem o
        carro, fica a rua de cima, como antes. */
     .dw-esp.tem-cena .dw-cena { display: block; position: relative; height: clamp(200px, 30vh, 320px); margin-top: clamp(12px, 2.6vh, 24px); border-radius: 14px; overflow: hidden; background: #1a1612; }
-    .dw-cena canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .6s ease; }
-    .dw-esp.com-cena .dw-cena canvas { opacity: 1; }
     .dw-esp.tem-cena .dw-meio > .dw-rel { font-size: clamp(110px, min(13vw, 22vh), 200px); }
     .dw-esp.tem-cena .dw-passos { margin-top: 14px; }
     .dw-esp.tem-cena .dw-passos u { height: 3px; }
@@ -1076,7 +1088,7 @@
     if (box && box.offsetWidth) return t3.x + t3.w - box.offsetWidth / 2 - carroW() / 2 - 2;
     return t3.x + t3.w - carroW();
   }
-  // ── vista lateral em 3D (computador) ──
+  // ── vista lateral em 3D (computador e celular) ──
   var CENA = null, cenaPronta = false, cenaJs = null;
   var NO_COMPUTADOR = '(min-width: 1024px) and (hover: hover) and (pointer: fine)';
   function soltaCena() {
@@ -1100,7 +1112,10 @@
   function montaCena() {
     soltaCena();
     var esp = document.querySelector('#dw-in .dw-esp'), tela = $('dw-cena-tela');
-    if (!esp || !tela || !CARRO_ESPERA || !window.matchMedia(NO_COMPUTADOR).matches) return;
+    if (!esp || !tela || !CARRO_ESPERA) return;
+    // No celular, o enquadramento do app; em tela muito baixa não cabe.
+    var desk = window.matchMedia(NO_COMPUTADOR).matches;
+    if (!desk && window.innerHeight < 560) return;
     esp.classList.add('tem-cena');
     var a = state.appt;
     var desiste = function (e) {
@@ -1111,7 +1126,7 @@
     };
     carregaCena().then(function () {
       if (state.appt !== a || state.outcome || !document.body.contains(tela)) return;
-      var c = CENA = CenaLavagem.cria(tela, { variante: 'desk', placa: a.car_wash && a.car_wash.name });
+      var c = CENA = CenaLavagem.cria(tela, { variante: desk ? 'desk' : 'app', placa: a.car_wash && a.car_wash.name });
       c.progresso(passouPct(a) / 100);
       return c.abre(CARRO_ESPERA.showroom_3d, CARRO_ESPERA.cor, CARRO_ESPERA.showroom_3d_reserva).then(function (ok) {
         if (CENA !== c || !ok) return;
