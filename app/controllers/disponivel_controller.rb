@@ -727,7 +727,9 @@ class DisponivelController < ApplicationController
       total:          appointment.effective_price,
       reward_discount: appointment.reward_discount.to_f,
       payment_status: appointment.stripe_payment_intent_id.present? ? "authorized" : "pending",
-      metodo_pagamento: appointment.metodo_pagamento
+      metodo_pagamento: appointment.metodo_pagamento,
+      # o carro que entra no lava-rápido na espera em 3D (app)
+      carro_espera: Carta.carro_espera(current_user)
     }
   end
 

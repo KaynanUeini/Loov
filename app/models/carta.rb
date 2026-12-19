@@ -330,6 +330,18 @@ class Carta
     end
   end
 
+  # O carro da espera do Last Minute (vista lateral, site no computador e app):
+  # a carta que o cliente escolheu pra rota ou, sem carta, este padrão. Vai o
+  # .glb do Showroom 3D (CDN e a reserva do site) e a cor da pintura.
+  CARRO_ESPERA_PADRAO = "pollux-branco"
+
+  def self.carro_espera(user)
+    d = user&.carta_da_rota || dados(CARRO_ESPERA_PADRAO)
+    return nil unless d
+    d.slice(:chave, :modelo, :cor, :nome, :showroom_3d, :showroom_3d_reserva)
+     .merge(cena: no_site("/espera/cena-lavagem.js"))
+  end
+
   # Quantas cartas da série tem essa raridade (o "existem" da carta)
   def self.total_por_raridade(raridade)
     CATALOGO.count { |_, c| raridade(c) == raridade }
