@@ -68,14 +68,20 @@ module Owner
         commission = a[:is_disponivel] ? (a[:price].to_f * Appointment::COMMISSION_PCT) : 0
         (a[:price].to_f - commission).round(2)
       end
+      # Falta paga: o que o cliente pagou no app fica com o lava-rápido (menos
+      # a taxa da Loov no Last Minute) e entra no faturado do dia do horário.
+      faltas_hoje   = car_wash.appointments.faltas_pagas.where(scheduled_at: today_start..today_end)
+      faltas_receita = faltas_hoje.sum(Appointment::FALTA_NET_SQL).to_f
+      revenue_today += faltas_receita
 
       avg_7_days = (1..7).map do |i|
         d_start = i.days.ago.beginning_of_day
         d_end   = i.days.ago.end_of_day
         car_wash.appointments
-          .where(scheduled_at: d_start..d_end, status: "attended")
+          .faturados
+          .where(scheduled_at: d_start..d_end)
           .joins(:service)
-          .sum("COALESCE(appointments.price_override, services.price) - COALESCE(appointments.commission_amount, 0)").to_f
+          .sum(Appointment::NET_REVENUE_SQL).to_f
       end.sum / 7.0
 
       services = car_wash.services.order(:title).map do |s|
@@ -107,6 +113,8 @@ module Owner
           no_show:       total_no_show,
           pending:       total_pending,
           revenue_today: revenue_today.round(2),
+          # Quanto do faturado veio de faltas pagas (o app/painel podem explicar).
+          no_show_paid:  { count: faltas_hoje.count, revenue: faltas_receita.round(2) },
           avg_7_days:    avg_7_days.round(2)
         }
       }

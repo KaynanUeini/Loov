@@ -137,7 +137,9 @@ class HomeController < ApplicationController
       concluidos      = atendidos_hoje - andamento
       @today_attended = concluidos.size
       @today_pending  = @car_wash.appointments.where(scheduled_at: today_start..today_end, status: "confirmed").count + andamento.size
-      @today_revenue  = concluidos.sum { |a| a.effective_price - a.commission_amount.to_f }
+      @today_revenue  = concluidos.sum { |a| a.effective_price - a.commission_amount.to_f } +
+                        @car_wash.appointments.faltas_pagas.where(scheduled_at: today_start..today_end)
+                                 .sum(Appointment::FALTA_NET_SQL).to_f
       @upcoming_count = @car_wash.appointments
                           .where(status: "confirmed")
                           .where(scheduled_at: Time.current..7.days.from_now)

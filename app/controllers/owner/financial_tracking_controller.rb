@@ -38,9 +38,10 @@ module Owner
         return render json: build_financial_json(car_wash)
       end
 
-      # ── BASE: apenas atendimentos efetivados pelo dono ─────────────────────
+      # ── BASE: atendimentos efetivados e faltas pagas (o que o cliente pagou
+      # no app e ficou com o lava-rápido) ─────────────────────────────────────
       base = car_wash.appointments
-      .where(status: "attended")
+      .faturados
       .where(scheduled_at: @start_date.beginning_of_day..@end_date.end_of_day)
       .joins(:service)
 
@@ -48,7 +49,7 @@ module Owner
 
       @appointments       = base
       @total_sales        = @appointments.sum(Appointment::NET_REVENUE_SQL).to_f
-      @total_appointments = @appointments.count
+      @total_appointments = @appointments.where(status: "attended").count
 
       if @is_all_filter
         total_years    = (@end_date.year - @start_date.year) + 1
@@ -67,7 +68,7 @@ module Owner
       # ── VENDAS POR DIA ─────────────────────────────────────────────────────
       sales_by_day_data = @appointments
       .group(Arel.sql("DATE(#{LOCAL_SCHEDULED_AT})"))
-      .select("DATE(#{LOCAL_SCHEDULED_AT}) AS sale_date, COUNT(*) AS appointment_count, SUM(#{Appointment::NET_REVENUE_SQL}) AS total_value")
+      .select("DATE(#{LOCAL_SCHEDULED_AT}) AS sale_date, COUNT(*) FILTER (WHERE appointments.status = 'attended') AS appointment_count, SUM(#{Appointment::NET_REVENUE_SQL}) AS total_value")
       .order(Arel.sql("DATE(#{LOCAL_SCHEDULED_AT}) ASC"))
 
       @sales_by_day = (@start_date..@end_date).map do |date|
@@ -82,7 +83,7 @@ module Owner
       # ── VENDAS POR MÊS ─────────────────────────────────────────────────────
       sales_by_month_data = @appointments
       .group(Arel.sql("DATE_TRUNC('month', #{LOCAL_SCHEDULED_AT})"))
-      .select("DATE_TRUNC('month', #{LOCAL_SCHEDULED_AT}) AS period_start, COUNT(*) AS appointment_count, SUM(#{Appointment::NET_REVENUE_SQL}) AS total_value")
+      .select("DATE_TRUNC('month', #{LOCAL_SCHEDULED_AT}) AS period_start, COUNT(*) FILTER (WHERE appointments.status = 'attended') AS appointment_count, SUM(#{Appointment::NET_REVENUE_SQL}) AS total_value")
       .order(Arel.sql("period_start ASC"))
 
       all_months = []
@@ -104,7 +105,7 @@ module Owner
       # ── VENDAS POR ANO ─────────────────────────────────────────────────────
       sales_by_year_data = @appointments
       .group(Arel.sql("DATE_TRUNC('year', #{LOCAL_SCHEDULED_AT})"))
-      .select("DATE_TRUNC('year', #{LOCAL_SCHEDULED_AT}) AS period_start, COUNT(*) AS appointment_count, SUM(#{Appointment::NET_REVENUE_SQL}) AS total_value")
+      .select("DATE_TRUNC('year', #{LOCAL_SCHEDULED_AT}) AS period_start, COUNT(*) FILTER (WHERE appointments.status = 'attended') AS appointment_count, SUM(#{Appointment::NET_REVENUE_SQL}) AS total_value")
       .order(Arel.sql("period_start ASC"))
 
       @sales_by_year = (@start_date.year..@end_date.year).map do |year|
@@ -130,7 +131,7 @@ module Owner
       when "hour"
         sales_by_hour = @appointments
         .group(Arel.sql("DATE(scheduled_at - INTERVAL '3 hours'), EXTRACT(HOUR FROM (scheduled_at - INTERVAL '3 hours'))"))
-        .select("DATE(scheduled_at - INTERVAL '3 hours'), EXTRACT(HOUR FROM (scheduled_at - INTERVAL '3 hours')) AS sale_hour, COUNT(*) AS appointment_count, SUM(#{Appointment::NET_REVENUE_SQL}) AS total_value")
+        .select("DATE(scheduled_at - INTERVAL '3 hours'), EXTRACT(HOUR FROM (scheduled_at - INTERVAL '3 hours')) AS sale_hour, COUNT(*) FILTER (WHERE appointments.status = 'attended') AS appointment_count, SUM(#{Appointment::NET_REVENUE_SQL}) AS total_value")
         .order(Arel.sql("DATE(scheduled_at - INTERVAL '3 hours') ASC, sale_hour ASC"))
         @chart_data = sales_by_hour.map { |e| { date: "#{e.sale_hour.to_i}:00", value: e.total_value.to_f } }
 
@@ -181,7 +182,7 @@ module Owner
       # ── TRANSAÇÕES ─────────────────────────────────────────────────────────
       # left_outer_joins para não excluir walk-ins (sem user)
       transactions_query = car_wash.appointments
-      .where(status: "attended")
+      .faturados
       .where(scheduled_at: @start_date.beginning_of_day..@end_date.end_of_day)
       .joins(:service)
       .left_outer_joins(:user)
@@ -198,8 +199,8 @@ module Owner
         OpenStruct.new(
           scheduled_at:  a.scheduled_at,
           user_email:    client_name,
-          service_title: a.service.title,
-          service_price: a.respond_to?(:effective_price) ? a.effective_price : a.service.price
+          service_title: a.status == "no_show" ? "#{a.service.title} (#{a.rotulo_falta})" : a.service.title,
+          service_price: a.status == "no_show" ? a.prepayment_amount.to_f : a.effective_price
           )
       end
 
@@ -358,16 +359,19 @@ module Owner
       end
 
       atendidos = car_wash.appointments
-        .where(status: "attended")
+        .faturados
         .where(scheduled_at: inicio.utc..(fim.utc - 1.second))
         .includes(:service, :user)
         .order(:scheduled_at)
         .to_a
 
       lista = atendidos.map do |a|
-        bruto    = (a.price_override || a.service&.price).to_f
+        falta    = a.status == "no_show"
+        # Falta paga: o bruto é o que o cliente pagou no app.
+        bruto    = falta ? a.prepayment_amount.to_f : (a.price_override || a.service&.price).to_f
         comissao = a.commission_amount.to_f
         tags = []
+        tags << a.rotulo_falta    if falta
         tags << "Avulso"          if a.walk_in?
         tags << "Last Minute"     if a.disponivel?
         tags << "Hora Off"        if a.preco_tipo == "off"
@@ -377,7 +381,7 @@ module Owner
           id:         a.id,
           when:       a.scheduled_at.in_time_zone(zona).strftime(tipo == "month" ? "%d/%m %H:%M" : "%H:%M"),
           client:     a.display_client,
-          service:    a.service&.title,
+          service:    falta ? "#{a.service&.title} · #{a.rotulo_falta.downcase}" : a.service&.title,
           gross:      bruto.round(2),
           # Quanto o vale de fidelidade abateu: o preço já vem com o desconto
           # (serviço grátis entra como R$ 0,00), isto só explica a conta.
@@ -524,6 +528,15 @@ module Owner
       # cliente pagou no app. Agendamento comum não paga taxa.
       taxa     = lm_count.zero? ? 0.0 : lm.sum(:commission_amount).to_f
       pago_app = lm_count.zero? ? 0.0 : lm.sum(:prepayment_amount).to_f
+      # Faltas pagas: entram no faturamento (não no ticket médio, que é de
+      # atendimento). As do Last Minute também pagam a taxa da Loov.
+      faltas      = car_wash.appointments.faltas_pagas
+        .where(scheduled_at: @start_date.beginning_of_day..@end_date.end_of_day)
+      faltas_n    = faltas.count
+      faltas_rec  = faltas_n.zero? ? 0.0 : faltas.sum(Appointment::FALTA_NET_SQL).to_f
+      faltas_lm   = faltas.where(appointment_type: "disponivel")
+      taxa       += faltas_lm.sum(:commission_amount).to_f if faltas_n.positive?
+      pago_app   += faltas_lm.sum(:prepayment_amount).to_f if faltas_n.positive?
       {
         attended:   count,
         avg_ticket: count.positive? ? (revenue / count).round(2) : nil,
@@ -536,6 +549,10 @@ module Owner
           count:   lm_count,
           revenue: lm_rev.round(2),
           share:   revenue.positive? ? (lm_rev / revenue * 100).round(1) : nil
+        },
+        no_show_paid: {
+          count:   faltas_n,
+          revenue: faltas_rec.round(2)
         },
         loov_fee: {
           pct:      (Appointment::COMMISSION_PCT * 100).round,
@@ -594,7 +611,7 @@ module Owner
 
     def revenue_sum_in_range(car_wash, start_date, end_date)
       car_wash.appointments
-        .where(status: "attended")
+        .faturados
         .where(scheduled_at: start_date.beginning_of_day..end_date.end_of_day)
         .joins(:service)
         .sum(Appointment::NET_REVENUE_SQL).to_f
@@ -650,7 +667,7 @@ module Owner
 
     def build_hourly_chart_fast(car_wash, day, cost_lookup)
       raw = car_wash.appointments
-        .where(status: "attended")
+        .faturados
         .where(scheduled_at: day.beginning_of_day..day.end_of_day)
         .joins(:service)
         .group(Arel.sql("EXTRACT(HOUR FROM (#{LOCAL_SCHEDULED_AT}))"))
@@ -675,7 +692,7 @@ module Owner
 
     def build_daily_chart_fast(car_wash, start_date, end_date, cost_lookup)
       raw = car_wash.appointments
-        .where(status: "attended")
+        .faturados
         .where(scheduled_at: start_date.beginning_of_day..end_date.end_of_day)
         .joins(:service)
         .group(Arel.sql("DATE(#{LOCAL_SCHEDULED_AT})"))
@@ -702,7 +719,7 @@ module Owner
 
     def build_monthly_chart_fast(car_wash, start_date, end_date, cost_lookup)
       raw = car_wash.appointments
-        .where(status: "attended")
+        .faturados
         .where(scheduled_at: start_date.beginning_of_day..end_date.end_of_day)
         .joins(:service)
         .group(Arel.sql("DATE_TRUNC('month', #{LOCAL_SCHEDULED_AT})"))
@@ -735,7 +752,7 @@ module Owner
       window_end   = Date.current.end_of_month
 
       rev_raw = car_wash.appointments
-        .where(status: "attended")
+        .faturados
         .where(scheduled_at: window_start.beginning_of_day..window_end.end_of_day)
         .joins(:service)
         .group(Arel.sql("DATE_TRUNC('month', #{LOCAL_SCHEDULED_AT})"))

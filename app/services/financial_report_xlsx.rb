@@ -181,7 +181,8 @@ class FinancialReportXlsx
 
       card_row(sh, [
         ["LUCRO LÍQUIDO", s[:profit], :money, "Faturamento menos custos", loss ? ROSE : CORAL],
-        ["FATURAMENTO",   s[:revenue], :money, "Líquido de comissão"],
+        ["FATURAMENTO",   s[:revenue], :money,
+         s[:no_show_count].to_i.positive? ? "Líquido · inclui #{s[:no_show_count]} falta(s) com reserva ou sinal" : "Líquido de comissão"],
         ["CUSTOS",        s[:costs_total], :money, "Fixos + variáveis"],
         ["MARGEM",        pct(s[:margin]), :pct, "Lucro ÷ faturamento", loss ? ROSE : INK]
       ])

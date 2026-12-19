@@ -6,7 +6,7 @@ module Admin
       end_date   = Time.current.end_of_month
 
       base = Appointment
-        .where(appointment_type: "disponivel", status: "attended")
+        .disponivel.faturados # atendidos e faltas pagas: a taxa da Loov vale nos dois
         .where(scheduled_at: start_date..end_date)
         .includes(:service, :user)
 
@@ -17,7 +17,7 @@ module Admin
         .transform_values { |appts|
           {
             count:      appts.count,
-            volume:     appts.sum { |a| a.effective_price.to_f }.round(2),
+            volume:     appts.sum { |a| valor_de(a) }.round(2),
             commission: appts.sum { |a| a.commission_amount.to_f }.round(2)
           }
         }
@@ -31,7 +31,8 @@ module Admin
           client:       user&.display_name || user&.email&.split("@")&.first&.capitalize || "—",
           service:      a.service&.title,
           car_wash:     car_wash&.name,
-          price:        a.effective_price.to_f,
+          price:        valor_de(a),
+          falta_paga:   a.status == "no_show",
           prepayment:   a.prepayment_amount.to_f,
           commission:   a.commission_amount.to_f
         }
@@ -39,7 +40,7 @@ module Admin
 
       render json: {
         summary: {
-          total_volume:     base.sum { |a| a.effective_price.to_f }.round(2),
+          total_volume:     base.sum { |a| valor_de(a) }.round(2),
           total_commission: base.sum { |a| a.commission_amount.to_f }.round(2),
           total_count:      base.count
         },
@@ -54,7 +55,7 @@ module Admin
       end_date   = Time.current.end_of_month
 
       appointments = Appointment
-        .where(appointment_type: "disponivel", status: "attended")
+        .disponivel.faturados # atendidos e faltas pagas: a taxa da Loov vale nos dois
         .where(scheduled_at: start_date..end_date)
         .includes(:service, :user)
         .order(scheduled_at: :desc)
@@ -68,9 +69,9 @@ module Admin
           row << [
             a.scheduled_at.strftime("%d/%m/%Y %H:%M"),
             a.user&.email || "—",
-            a.service&.title,
+            a.status == "no_show" ? "#{a.service&.title} (#{a.rotulo_falta})" : a.service&.title,
             car_washes[a.car_wash_id]&.name,
-            format("%.2f", a.effective_price.to_f),
+            format("%.2f", valor_de(a)),
             format("%.2f", a.prepayment_amount.to_f),
             format("%.2f", a.commission_amount.to_f)
           ]
@@ -80,6 +81,13 @@ module Admin
       send_data csv,
         filename: "loov_financeiro_#{Date.current}.csv",
         type:     "text/csv"
+    end
+  
+    private
+
+    # Falta paga: o volume é o que o cliente pagou no app (não veio).
+    def valor_de(a)
+      a.status == "no_show" ? a.prepayment_amount.to_f : a.effective_price.to_f
     end
   end
 end

@@ -20,10 +20,10 @@ module Owner
         cost  = @car_wash.monthly_costs.find_by(year: year, month: month)
 
         revenue = @car_wash.appointments
-                    .where(status: "attended")
+                    .faturados
                     .joins(:service)
                     .where(scheduled_at: date.beginning_of_month..date.end_of_month)
-                    .sum("COALESCE(appointments.price_override, services.price) - COALESCE(appointments.commission_amount, 0)").to_f
+                    .sum(Appointment::NET_REVENUE_SQL).to_f
 
         pending_revenue = @car_wash.appointments
                             .where(status: "confirmed")

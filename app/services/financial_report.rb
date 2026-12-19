@@ -26,8 +26,12 @@ class FinancialReport
     # Mesmos nomes que o dono vê no app e no site: "Agendamento" e "Last Minute".
     "app"        => "Agendamento",
     "disponivel" => "Last Minute",
-    "walk_in"    => "Avulso"
+    "walk_in"    => "Avulso",
+    # O cliente pagou no app e não veio: o pago fica com o lava-rápido.
+    "falta_lm"    => "Reserva Last Minute · falta",
+    "falta_sinal" => "Sinal · falta"
   }.freeze
+  FALTAS = %w[falta_lm falta_sinal].freeze
 
   attr_reader :car_wash, :start_date, :end_date, :period, :period_label
 
@@ -89,7 +93,12 @@ class FinancialReport
 
   def build
     rows     = appointment_rows
-    services = revenue_by_service(rows)
+    # Faltas pagas entram no faturamento, na comissão, nos canais e no mês a
+    # mês; atendimentos, ticket médio, serviços e descontos são só de quem
+    # foi atendido.
+    feitos   = rows.reject { |r| FALTAS.include?(r[:channel]) }
+    faltas   = rows - feitos
+    services = revenue_by_service(feitos)
     channels = revenue_by_channel(rows)
     costs    = cost_breakdown
 
@@ -107,8 +116,10 @@ class FinancialReport
       variable_cost:  costs[:variable_total],
       profit:         profit.round(2),
       margin:         revenue > 0 ? ((profit / revenue) * 100).round(1) : nil,
-      attended_count: rows.size,
-      avg_ticket:     rows.any? ? (revenue / rows.size).round(2) : 0.0
+      attended_count: feitos.size,
+      avg_ticket:     feitos.any? ? (feitos.sum { |r| r[:net] } / feitos.size).round(2) : 0.0,
+      no_show_count:   faltas.size,
+      no_show_revenue: faltas.sum { |r| r[:net] }.round(2)
     }
 
     {
@@ -123,7 +134,7 @@ class FinancialReport
       generated_at: Time.current.iso8601,
       summary:            summary,
       comparison:         (comparison(summary) if @compare),
-      discounts:          discounts(rows),
+      discounts:          discounts(feitos),
       break_even:         break_even(summary),
       revenue_by_service: services,
       revenue_by_channel: channels,
@@ -137,7 +148,7 @@ class FinancialReport
 
   def attended_scope
     car_wash.appointments
-      .where(status: "attended")
+      .faturados
       .where(scheduled_at: start_date.beginning_of_day..end_date.end_of_day)
   end
 
@@ -149,14 +160,16 @@ class FinancialReport
       .includes(:service, :user)
       .order(:scheduled_at)
       .map do |a|
-        gross      = a.effective_price
+        falta      = a.status == "no_show"
+        # Falta paga: o bruto é o que o cliente pagou no app.
+        gross      = falta ? a.prepayment_amount.to_f : a.effective_price
         commission = a.commission_amount.to_f
         local      = a.scheduled_at.in_time_zone
         reward     = a.reward_discount.to_f
         # Quanto a Hora Off tirou (negativo) ou a Hora Pico pôs (positivo),
         # pelos preços congelados na reserva — não pelo preço de hoje do
         # serviço, que o dono pode ter mudado depois.
-        dynamic    = a.preco_tipo.present? ? a.preco_dinamico.to_f - a.preco_tabela.to_f : 0.0
+        dynamic    = a.preco_tipo.present? && !falta ? a.preco_dinamico.to_f - a.preco_tabela.to_f : 0.0
         {
           id:          a.id,
           date:        local.to_date.iso8601,
@@ -166,13 +179,13 @@ class FinancialReport
           service:     a.service&.title || "Serviço removido",
           category:    a.service&.category,
           channel:     channel_for(a),
-          price_adjusted: a.preco_ajustado?,
-          price_type:  a.preco_tipo.presence,
+          price_adjusted: !falta && a.preco_ajustado?,
+          price_type:  (a.preco_tipo.presence unless falta),
           # Preço antes da Hora Off, da Hora Pico e do vale: volta o bruto
           # pro preço cheio somando o que cada um tirou ou pôs.
-          full_price:  (gross + reward - dynamic).round(2),
+          full_price:  (falta ? gross : gross + reward - dynamic).round(2),
           dynamic:     dynamic.round(2),
-          reward:      reward.round(2),
+          reward:      (falta ? 0.0 : reward).round(2),
           gross:       gross.round(2),
           commission:  commission.round(2),
           net:         (gross - commission).round(2),
@@ -182,6 +195,7 @@ class FinancialReport
   end
 
   def channel_for(appointment)
+    return (appointment.disponivel? ? "falta_lm" : "falta_sinal") if appointment.status == "no_show"
     return "disponivel" if appointment.disponivel?
     return "walk_in"    if appointment.walk_in?
     "app"
@@ -404,6 +418,7 @@ class FinancialReport
     months_in_range.map do |m|
       list    = by_month[[m[:year], m[:month]]] || []
       revenue = list.sum { |r| r[:net] }
+      list    = list.reject { |r| FALTAS.include?(r[:channel]) } # count = atendimentos
       mc      = cost_records[[m[:year], m[:month]]]
       cost    = mc ? mc.total.to_f * m[:fraction] : 0.0
       profit  = revenue - cost
