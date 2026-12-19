@@ -41,6 +41,26 @@ class FaltaPagaTest < ActionDispatch::IntegrationTest
     assert_equal 2.6, json["operation"]["loov_fee"]["total"]
   end
 
+  test "Financeiro diz os meses sem custo e a soma do realizado fecha" do
+    cria_agendamento(@cw, @svc, cria_usuario, Time.zone.local(2026, 12, 18, 9, 0), status: "attended")
+    get owner_financial_tracking_path(format: :json, period: "month")
+    op = json["operation"]
+    assert_equal 1, op["attended"]
+    # atendimentos + faltas pagas = realizado
+    assert_in_delta json["kpis"]["revenue"], op["revenue"] + op["no_show_paid"]["revenue"], 0.01
+    assert_equal [{ "ano" => 2026, "mes" => 12, "rotulo" => "dezembro de 2026" }], json["kpis"]["costs"]["sem_custos"]
+
+    @cw.monthly_costs.create!(year: 2026, month: 12, rent: 1000)
+    get owner_financial_tracking_path(format: :json, period: "month")
+    assert_equal [], json["kpis"]["costs"]["sem_custos"]
+  end
+
+  test "painel do site separa lavagens e faltas pagas no faturado de hoje" do
+    get root_path
+    assert_response :success
+    assert_includes response.body, "de lavagens · R$ 25,60 de 2 faltas pagas"
+  end
+
   test "relatório separa as faltas dos atendimentos" do
     s = FinancialReport.new(car_wash: @cw, start_date: Date.new(2026, 12, 1), end_date: Date.new(2026, 12, 31),
                             period: "month", period_label: "Dezembro", compare: false).data[:summary]

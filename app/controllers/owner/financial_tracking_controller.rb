@@ -539,6 +539,9 @@ module Owner
       pago_app   += faltas_lm.sum(:prepayment_amount).to_f if faltas_n.positive?
       {
         attended:   count,
+        # Só o dos atendimentos: com as faltas pagas, a tela mostra a soma
+        # (atendimentos + faltas = realizado) pra conta fechar à vista.
+        revenue:    revenue.round(2),
         avg_ticket: count.positive? ? (revenue / count).round(2) : nil,
         top_service: top && {
           title:   top[0],
@@ -633,6 +636,7 @@ module Owner
     def costs_for_range_fast(start_date, end_date, cost_lookup)
       fixed    = 0.0
       variable = 0.0
+      sem_custos = []
       cursor   = start_date.beginning_of_month
       while cursor <= end_date
         month_start_in_range = [cursor, start_date].max
@@ -640,6 +644,11 @@ module Owner
         days_overlap         = (month_end_in_range - month_start_in_range).to_i + 1
         days_in_month        = Date.new(cursor.year, cursor.month, -1).day
         mc = cost_lookup[[cursor.year, cursor.month]]
+        # Mês sem custo lançado (e que já começou): o lucro dele aparece maior
+        # do que é, e a tela avisa em vez de mostrar "100% de margem".
+        if (mc.nil? || (mc.total_fixed.to_f + mc.total_variable.to_f).zero?) && cursor <= Date.current
+          sem_custos << { ano: cursor.year, mes: cursor.month, rotulo: "#{MonthlyCost::MONTH_NAMES[cursor.month - 1].downcase} de #{cursor.year}" }
+        end
         if mc && days_in_month > 0
           fraction = days_overlap.to_f / days_in_month
           fixed    += mc.total_fixed.to_f    * fraction
@@ -650,7 +659,8 @@ module Owner
       {
         fixed:    fixed.round(2),
         variable: variable.round(2),
-        total:    (fixed + variable).round(2)
+        total:    (fixed + variable).round(2),
+        sem_custos: sem_custos
       }
     end
 
@@ -787,7 +797,8 @@ module Owner
         variable   = cost&.total_variable.to_f
         total_cost = fixed + variable
         profit     = revenue - total_cost
-        margin     = revenue > 0 ? ((profit / revenue) * 100).round(1) : nil
+        # Mês sem custo lançado não tem margem: seria 100% e entraria na média.
+        margin     = revenue > 0 && total_cost.positive? ? ((profit / revenue) * 100).round(1) : nil
 
         {
           year:            year,

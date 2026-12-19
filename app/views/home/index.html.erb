@@ -107,6 +107,8 @@
     font-size:2.4rem; line-height:1.05; letter-spacing:-.04em; margin-top:6px;
     font-variant-numeric:tabular-nums;
   }
+  .owner-dash-revenue-sub { margin-top:8px; color:#cfc8bb; font-size:.8rem; line-height:1.4; font-variant-numeric:tabular-nums; }
+  .owner-dash-revenue-sub[hidden] { display:none; }
   .owner-dash-services-count {
     color:var(--od-cream);
     font-family:'Space Grotesk',sans-serif;
@@ -1132,6 +1134,9 @@
       <div class="owner-dash-hero-left">
         <div class="owner-dash-eyebrow">FATURADO HOJE</div>
         <div class="owner-dash-revenue" id="od-revenue">R$ <%= number_with_precision(@today_revenue || 0, precision: 2, separator: ',', delimiter: '.') %></div>
+        <%# Com falta paga no dia, o número diz de onde veio: lavagens e faltas. %>
+        <% f = @today_faltas || { count: 0, revenue: 0 } %>
+        <div class="owner-dash-revenue-sub" id="od-revenue-sub"<%= ' hidden' if f[:count].zero? %>><% if f[:count].positive? %>R$ <%= number_with_precision((@today_revenue || 0) - f[:revenue], precision: 2, separator: ',', delimiter: '.') %> de lavagens · R$ <%= number_with_precision(f[:revenue], precision: 2, separator: ',', delimiter: '.') %> de <%= f[:count] %> <%= f[:count] == 1 ? 'falta paga' : 'faltas pagas' %><% end %></div>
       </div>
     </div>
 
@@ -1848,6 +1853,12 @@
 
       // Hero + KPIs
       document.getElementById('od-revenue').textContent  = fmtMoney(summary.revenue_today || 0, 2);
+      (function () {
+        var sub = document.getElementById('od-revenue-sub'), fp = summary.no_show_paid || {};
+        if (!sub) return;
+        sub.hidden = !(fp.count > 0);
+        if (fp.count > 0) sub.textContent = fmtMoney((summary.revenue_today || 0) - (fp.revenue || 0), 2) + ' de lavagens · ' + fmtMoney(fp.revenue || 0, 2) + ' de ' + fp.count + (fp.count === 1 ? ' falta paga' : ' faltas pagas');
+      })();
       document.getElementById('od-kpi-attended').textContent = summary.attended ?? 0;
       document.getElementById('od-kpi-pending').textContent  = summary.pending ?? 0;
       document.getElementById('od-kpi-noshow').textContent   = summary.no_show ?? 0;
