@@ -763,23 +763,25 @@
   .od-x-pct { margin-top:2px; text-align:center; }
   .od-x-pct span { font-family:'JetBrains Mono',monospace; font-size:9.5px; color:var(--od-pool-500); }
   .od-x-days { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; margin-top:16px; }
-  .od-x-day { border-radius:12px; background:var(--od-sand); padding:10px; display:flex; align-items:center; gap:8px; min-width:0; }
-  .od-x-day > i { color:var(--od-graphite); }
-  .od-x-day b { display:block; font-size:13px; color:var(--od-ink); font-weight:600; }
-  .od-x-day small { display:block; font-size:12px; color:var(--od-graphite); }
-  .od-x-day > div { flex:1 1 auto; min-width:0; }
-  .od-x-day b, .od-x-day small { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .od-x-day .od-x-chuva { flex:0 0 auto; font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--od-pool-500); }
+  /* Cartão do dia em duas linhas (nome em cima; máx · mín e chuva embaixo):
+     cabe inteiro até na coluna estreita, sem cortar com reticências. */
+  .od-x-day { border-radius:12px; background:var(--od-sand); padding:10px 12px; display:flex; flex-direction:column; gap:4px; min-width:0; }
+  .od-x-day-top, .od-x-day-bot { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .od-x-day-bot { justify-content:space-between; }
+  .od-x-day-top i { color:var(--od-graphite); font-size:12px; }
+  .od-x-day b { font-size:13px; color:var(--od-ink); font-weight:600; }
+  .od-x-day small { font-size:12px; color:var(--od-graphite); white-space:nowrap; }
+  .od-x-day .od-x-chuva { white-space:nowrap; font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--od-pool-500); }
   .od-x-note { display:flex; gap:8px; margin-top:14px; padding-top:12px; border-top:1px solid var(--od-stone); font-size:12.5px; line-height:17px; color:var(--od-graphite); }
   .od-x-note i { color:var(--od-pool-500); margin-top:2px; }
   .od-x-slots { display:grid; gap:8px; }
-  .od-x-slot { display:grid; grid-template-columns:44px 1fr 64px; align-items:center; gap:10px; }
+  .od-x-slot { display:grid; grid-template-columns:42px minmax(0,1fr) auto; align-items:center; gap:10px; }
   .od-x-slot .h { font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--od-graphite); }
   .od-x-cap { display:flex; gap:4px; }
   .od-x-cap span { flex:1; height:10px; border-radius:4px; background:var(--od-sand); border:1px solid var(--od-stone); }
   .od-x-cap span.on { background:var(--od-ink); border-color:var(--od-ink); }
   .od-x-num { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--od-graphite); white-space:nowrap; }
-  .od-x-tag { font-family:'JetBrains Mono',monospace; font-size:.56rem; letter-spacing:.1em; text-transform:uppercase; text-align:right; color:var(--od-ash); }
+  .od-x-tag { font-family:'JetBrains Mono',monospace; font-size:.56rem; letter-spacing:.1em; text-transform:uppercase; text-align:right; white-space:nowrap; color:var(--od-ash); }
   .od-x-tag.off { color:var(--od-mint-500); } .od-x-tag.pico { color:var(--od-coral-500); }
   .od-x-vazio { font-size:13px; color:var(--od-graphite); }
   .od-x-kv { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; }
@@ -793,13 +795,11 @@
   @media (min-width:1260px) and (max-width:1599px) {
     .owner-wrap.sb-min .od-rail2, .owner-wrap.sb-min .od-rail { flex-basis:280px; padding-right:1.5rem; }
     .owner-wrap.sb-min .owner-content { padding-left:1.5rem; padding-right:1.5rem; }
-    .owner-wrap.sb-min .od-x-day > i { display:none; }
     .owner-wrap.sb-min .od-x-card { padding:14px 14px; }
   }
   @media (min-width:1440px) and (max-width:1599px) {
     .od-rail2, .od-rail { flex-basis:280px; padding-right:1.5rem; }
     .owner-content { padding-left:1.5rem; padding-right:1.5rem; }
-    .od-x-day > i { display:none; }
     .od-x-card { padding:14px 14px; }
   }
   @media (min-width:901px) and (max-width:1439px) {
@@ -1934,9 +1934,9 @@
     function blocoTempo(t) {
       if (!t) return '';
       const dias = t.dias.map(d => `
-        <div class="od-x-day"><i class="fas ${escapeHtml(d.icone)}"></i>
-          <div><b>${escapeHtml(d.nome)}</b><small>${d.max}° · ${d.min}°</small></div>
-          <span class="od-x-chuva">${d.chuva}%</span></div>`).join('');
+        <div class="od-x-day" title="${escapeHtml(d.nome)}: máxima ${d.max}°, mínima ${d.min}°, ${d.chuva}% de chance de chuva">
+          <div class="od-x-day-top"><i class="fas ${escapeHtml(d.icone)}"></i><b>${escapeHtml(d.nome)}</b></div>
+          <div class="od-x-day-bot"><small>${d.max}° · ${d.min}°</small><span class="od-x-chuva">${d.chuva}%</span></div></div>`).join('');
       return `
       <section class="od-x">
         <div class="od-rail-eyebrow">Tempo · ${escapeHtml(t.local)}</div>
@@ -1972,7 +1972,7 @@
         // Até 6 boxes vira barrinha por box; acima disso, número.
         const cap = l.capacidade <= 6
           ? `<div class="od-x-cap">${Array.from({ length: l.capacidade }, (_, i) => `<span class="${i < l.ocupados ? 'on' : ''}"></span>`).join('')}</div>`
-          : `<span class="od-x-num">${l.ocupados} de ${l.capacidade} ocupados</span>`;
+          : `<span class="od-x-num">${l.ocupados}/${l.capacidade} ocupados</span>`;
         return `<div class="od-x-slot" title="${escapeHtml(l.hora)}: ${l.ocupados} de ${l.capacidade} ocupados"><span class="h">${escapeHtml(l.hora)}</span>${cap}<span class="od-x-tag ${escapeHtml(l.tag || '')}">${escapeHtml(TAGS[l.tag] || '')}</span></div>`;
       }).join('');
       return `
