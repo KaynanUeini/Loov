@@ -881,7 +881,6 @@
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
     </a>
     <div class="lh-filme-ctl">
-      <button type="button" id="lh-filme-pausa" aria-pressed="false">Pausar</button>
       <button type="button" id="lh-filme-som" aria-pressed="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>
         <span>Ligar som</span>
@@ -889,11 +888,11 @@
     </div>
   </section>
   <script>
-    // Filme do topo: pôster vertical no celular, som e pausa nos botões.
+    // Filme do topo: sempre rodando, mudo e em loop. Só o som tem botão.
     (function () {
       var v = document.getElementById('lh-filme-video');
       if (!v) return;
-      var som = document.getElementById('lh-filme-som'), pausa = document.getElementById('lh-filme-pausa');
+      var som = document.getElementById('lh-filme-som');
       // O arquivo é escolhido aqui, e não com <source media>, porque o Safari do
       // iPhone ignora o media e tocava o filme horizontal cortado na tela em pé.
       var celular = window.matchMedia('(max-width: 700px)').matches;
@@ -904,14 +903,23 @@
         var caixa = v.clientWidth / v.clientHeight, filme = v.videoWidth / v.videoHeight;
         if (filme && Math.abs(caixa - filme) / filme > 0.15) v.style.objectFit = 'contain';
       });
-      var parado = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      function rotulo() { pausa.textContent = v.paused ? 'Assistir' : 'Pausar'; pausa.setAttribute('aria-pressed', String(v.paused)); }
-      if (parado) { v.removeAttribute('autoplay'); v.pause(); }
-      v.addEventListener('play', rotulo); v.addEventListener('pause', rotulo); rotulo();
-      pausa.addEventListener('click', function () { if (v.paused) { v.play().catch(function () {}); } else { v.pause(); } });
+      // Toca sozinho. Se o aparelho barrar (iPhone em modo de economia de bateria),
+      // começa no primeiro toque ou rolagem, sem botão de "Assistir".
+      var visivel = true;
+      function tocar() { if (visivel && v.paused) { var p = v.play(); if (p && p.catch) p.catch(function () {}); } }
+      tocar();
+      ['touchstart', 'pointerdown', 'scroll', 'keydown'].forEach(function (ev) {
+        window.addEventListener(ev, tocar, { passive: true });
+      });
+      // Fora da tela pausa (economiza bateria) e volta a rodar quando reaparece.
+      if ('IntersectionObserver' in window) {
+        new IntersectionObserver(function (es) {
+          es.forEach(function (e) { visivel = e.isIntersecting; if (visivel) { tocar(); } else { v.pause(); } });
+        }).observe(v);
+      }
       som.addEventListener('click', function () {
         v.muted = !v.muted;
-        if (!v.muted) { v.currentTime = 0; v.play().catch(function () {}); }
+        if (!v.muted) { v.currentTime = 0; tocar(); }
         som.querySelector('span').textContent = v.muted ? 'Ligar som' : 'Desligar som';
         som.setAttribute('aria-pressed', String(!v.muted));
       });
@@ -1739,6 +1747,53 @@
         gsap.to('.lh-hero-copy', { yPercent: -10, ease: 'none', scrollTrigger: { trigger: hero, start: 'top top', end: 'bottom top', scrub: true } });
         gsap.to('#lh-phone-float', { y: -140, rotate: -4, scale: 0.94, ease: 'none', scrollTrigger: { trigger: hero, start: 'top top', end: 'bottom top', scrub: true } });
       });
+
+      // 0. ESBOÇO · transição do filme para o hero (?tr=a|b|c para comparar)
+      (function () {
+        var tr = (new URLSearchParams(location.search)).get('tr');
+        var filme = document.querySelector('.lh-filme');
+        if (!tr || !filme) return;
+        var heroEl = document.querySelector('.lh-hero');
+        var H = function () { return filme.offsetHeight; };
+        if (tr === 'c' && window.innerWidth < 961) tr = 'a';
+        if (tr === 'a') {
+          // A · o filme vira card: encolhe para um cartão de cantos redondos e sobe
+          gsap.fromTo(filme, { clipPath: 'inset(0px 0px 0px 0px round 0px)' },
+            { clipPath: 'inset(20px 24px 20px 24px round 36px)', scale: 0.9, filter: 'brightness(.85)', ease: 'none',
+              scrollTrigger: { trigger: filme, start: 'top top+=60', end: 'bottom top+=60', scrub: true } });
+        }
+        if (tr === 'b') {
+          // B · fecha no ponto: o filme fecha em círculo até virar o ponto coral do símbolo
+          var tinta = document.createElement('div');
+          tinta.style.cssText = 'position:absolute;inset:0;background:#dd7852;opacity:0;pointer-events:none';
+          filme.appendChild(tinta);
+          filme.style.zIndex = 3; heroEl.style.zIndex = 1;
+          var r0 = function () { return Math.hypot(filme.offsetWidth, H()) / 2; };
+          var o = { r: 1 };
+          var tl = gsap.timeline({ scrollTrigger: { trigger: filme, start: 'top top+=60', end: function () { return '+=' + H(); }, pin: true, pinSpacing: false, scrub: true, invalidateOnRefresh: true } });
+          tl.fromTo(o, { r: 1 }, { r: 0, ease: 'power2.in', duration: .75, onUpdate: function () { filme.style.clipPath = 'circle(' + Math.max(9, o.r * r0()) + 'px at 50% 50%)'; } }, 0)
+            .to(tinta, { opacity: 1, duration: .2, ease: 'none' }, .55)
+            .to(filme, { opacity: 0, duration: .2, ease: 'none' }, .8);
+        }
+        if (tr === 'c') {
+          // C · entra no celular: a moldura do filme encolhe até a tela do aparelho do hero
+          var tela = document.querySelector('.lh-hero .lh-screen');
+          filme.style.zIndex = 3;
+          var alvo = function () {
+            var sr = tela.getBoundingClientRect(), fr = filme.getBoundingClientRect(), y = window.scrollY;
+            // posição da tela quando o filme tiver rolado a própria altura (filme preso em cima)
+            var top = sr.top + y - H() - (fr.top + y - 60) - 60;
+            return { t: top, l: sr.left, r: filme.offsetWidth - sr.right, b: H() - top - sr.height };
+          };
+          var a0 = alvo(), o2 = { p: 0 };
+          var tl2 = gsap.timeline({ scrollTrigger: { trigger: filme, start: 'top top+=60', end: function () { return '+=' + H(); }, pin: true, pinSpacing: false, scrub: true, invalidateOnRefresh: true, onRefreshInit: function () { filme.style.clipPath = ''; a0 = alvo(); } } });
+          tl2.fromTo(o2, { p: 0 }, { p: 1, ease: 'power2.inOut', duration: .8, onUpdate: function () {
+              var p = o2.p, f = function (v) { return (v * p).toFixed(1) + 'px'; };
+              filme.style.clipPath = 'inset(' + f(a0.t) + ' ' + f(a0.r) + ' ' + f(a0.b) + ' ' + f(a0.l) + ' round ' + (41 * p).toFixed(1) + 'px)';
+            } }, 0)
+            .to(filme, { opacity: 0, duration: .2, ease: 'none' }, .8);
+        }
+      })();
 
       // 3. Três toques: a seção fica presa enquanto a rolagem passa os
       // passos. No celular (tela pequena) o aparelho encolhe pra caber.
