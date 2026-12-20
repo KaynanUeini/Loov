@@ -150,10 +150,19 @@
   .lh-filme-ctl button:hover { background: #fff; }
   .lh-filme-ctl button:focus-visible { outline: 3px solid var(--coral-500); outline-offset: 3px; }
   .lh-filme-ctl svg { width: 16px; height: 16px; }
+  /* Atalho para cadastro sobre o filme */
+  .lh-filme-cta { position: absolute; left: 24px; bottom: 24px; min-height: 48px; padding: 0 22px; font-size: 15px; }
+  /* Hero só anima quando entra na tela (o filme vem antes dele) */
+  .lh-filme ~ .lh-hero:not(.lh-visto) .lh-kinetic span,
+  .lh-filme ~ .lh-hero:not(.lh-visto) .lh-hero-after,
+  .lh-filme ~ .lh-hero:not(.lh-visto) .lh-phone-stage { animation-play-state: paused; }
   @media (max-width: 700px) {
     .lh-filme video { height: min(177.78vw, calc(100svh - 60px)); }
     .lh-filme-ctl { right: 12px; bottom: 12px; gap: 8px; }
     .lh-filme-ctl button { min-height: 40px; padding: 0 14px; font-size: 13px; }
+    .lh-filme-ctl { top: 12px; bottom: auto; }
+    .lh-filme-cta { left: 50%; bottom: 20px; transform: translateX(-50%); }
+    .lh-filme-cta:hover { transform: translateX(-50%) translateY(-2px); }
   }
 
   /* ── 1. Hero ─────────────────────────────────────────────────────── */
@@ -805,6 +814,10 @@
       <source src="/videos/manifesto-9x16.mp4" type="video/mp4" media="(max-width: 700px)">
       <source src="/videos/manifesto-16x9.mp4" type="video/mp4">
     </video>
+    <a href="<%= new_user_registration_path %>" class="lh-btn lh-btn--primary lh-filme-cta">
+      Começar agora
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+    </a>
     <div class="lh-filme-ctl">
       <button type="button" id="lh-filme-pausa" aria-pressed="false">Pausar</button>
       <button type="button" id="lh-filme-som" aria-pressed="false">
@@ -836,6 +849,17 @@
 
   <%# ── 1. Hero ───────────────────────────────────────────────────────── %>
   <section class="lh-hero">
+    <script>
+      // Libera a animação do hero só quando ele aparece na tela (o filme vem antes)
+      (function () {
+        var hero = document.currentScript.parentNode;
+        if (!('IntersectionObserver' in window)) { hero.classList.add('lh-visto'); return; }
+        var io = new IntersectionObserver(function (es) {
+          es.forEach(function (e) { if (e.isIntersecting) { hero.classList.add('lh-visto'); io.disconnect(); } });
+        }, { threshold: 0.3 });
+        io.observe(hero);
+      })();
+    </script>
     <div class="lh-wrap lh-hero-grid">
       <div class="lh-hero-copy">
         <div class="lh-eyebrow lh-hero-after" style="animation-delay:.05s">O app do lava-rápido</div>
