@@ -131,15 +131,23 @@
   .lh-reveal[data-delay="3"] { transition-delay: .3s; }
 
   /* ── 0. Filme-manifesto "O sábado refém" ─────────────────────────────
-     Abre a landing, antes do hero. Mudo e em loop; o botão liga o som e
-     volta ao início. Horizontal no computador, vertical no celular (a
-     legenda do 16:9 ficaria ilegível numa tela de 390 px). Os arquivos
-     ficam em public/videos. Com prefers-reduced-motion não toca sozinho:
-     fica o pôster e o botão "Assistir". */
-  .lh-filme { position: relative; margin-top: 60px; background: var(--ink); overflow: hidden; }
-  .lh-filme video { display: block; width: 100%; height: min(56.25vw, calc(100svh - 60px)); object-fit: cover; background: var(--ink); }
-  .lh-filme ~ .lh-hero { margin-top: 0; }
-  .lh-filme-ctl { position: absolute; right: 24px; bottom: 24px; display: flex; gap: 10px; }
+     Abre a landing, antes do hero. Sempre rodando, mudo e em loop; só o
+     som tem botão (liga e volta ao início). Horizontal no computador,
+     vertical no celular. Os arquivos ficam em public/videos.
+     O filme é um card de cantos redondos que não ocupa a tela inteira: a
+     ponta do hero aparece embaixo, com o ponto coral pulando ("role"), pra
+     ficar claro que a página continua. Ao rolar, o card fica preso e se
+     fecha em círculo sobre o ponto do "O app do lava-rápido" (o ponto do
+     símbolo da Loov = o seu horário). */
+  .lh-filme { position: relative; z-index: 3; margin-top: 60px; padding: 16px 16px 0; }
+  .lh-filme-quadro { position: relative; border-radius: 28px; overflow: hidden; background: var(--ink); }
+  .lh-filme video { display: block; width: 100%; height: min(calc((100vw - 32px) * .5625), calc(100svh - 60px - 16px - 46px - 150px)); min-height: 320px; object-fit: contain; background: var(--ink); }
+  .lh-filme-tinta { position: absolute; inset: 0; background: var(--coral-500); opacity: 0; pointer-events: none; }
+  /* o hero vem logo depois do filme (classe própria: o pin do GSAP embrulha o filme e quebra seletor de irmão) */
+  .lh .lh-hero.lh-hero--filme { margin-top: 0; min-height: 0; align-items: flex-start; padding-top: 22px; }
+  .lh-hero--filme .lh-hero-grid { align-items: start; }
+  /* controles nos cantos de cima: embaixo ficam a régua e as legendas do filme */
+  .lh-filme-ctl { position: absolute; right: 20px; top: 20px; display: flex; gap: 10px; }
   .lh-filme-ctl button {
     display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px;
     border: 0; border-radius: 9999px; cursor: pointer;
@@ -151,21 +159,25 @@
   .lh-filme-ctl button:focus-visible { outline: 3px solid var(--coral-500); outline-offset: 3px; }
   .lh-filme-ctl svg { width: 16px; height: 16px; }
   /* Atalho para cadastro sobre o filme */
-  .lh-filme-cta { position: absolute; left: 24px; bottom: 24px; min-height: 48px; padding: 0 22px; font-size: 15px; }
-  /* Hero só anima quando entra na tela (o filme vem antes dele) */
-  .lh-filme ~ .lh-hero:not(.lh-visto) .lh-kinetic span,
-  .lh-filme ~ .lh-hero:not(.lh-visto) .lh-hero-after,
-  .lh-filme ~ .lh-hero:not(.lh-visto) .lh-phone-stage { animation-play-state: paused; }
+  .lh-filme-cta { position: absolute; left: 20px; top: 20px; min-height: 48px; padding: 0 22px; font-size: 15px; }
+  /* Convite pra rolar: o ponto coral quica e aponta pro resto da página */
+  .lh-filme-role { height: 46px; display: flex; align-items: center; justify-content: center; gap: 10px; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--graphite); }
+  .lh-filme-role i { width: 9px; height: 9px; border-radius: 50%; background: var(--coral-500); animation: lh-quica 1.6s cubic-bezier(.5,0,.5,1) infinite; }
+  @keyframes lh-quica { 0%, 100% { transform: translateY(-5px); } 50% { transform: translateY(5px); } }
+  /* Hero só anima quando entra na tela (com o filme menor, a ponta já aparece na abertura) */
+  .lh-hero--filme:not(.lh-visto) .lh-kinetic span,
+  .lh-hero--filme:not(.lh-visto) .lh-hero-after,
+  .lh-hero--filme:not(.lh-visto) .lh-phone-stage { animation-play-state: paused; }
   @media (max-width: 700px) {
-    /* filme + faixa do botão cabem na primeira tela; contain não corta nada (as sobras ficam no mesmo fundo escuro do filme) */
-    .lh-filme video { height: min(177.78vw, calc(100svh - 60px - 80px)); object-fit: contain; }
-    .lh-filme-ctl { right: 12px; bottom: 12px; gap: 8px; }
+    .lh-filme { padding: 10px 10px 0; }
+    .lh-filme-quadro { border-radius: 24px; display: flex; flex-direction: column; align-items: center; }
+    /* filme + botão + convite cabem na primeira tela com a ponta do hero; contain não corta nada (as sobras ficam no fundo escuro do card) */
+    .lh-filme video { height: min(calc((100vw - 20px) * 1.7778), calc(100svh - 60px - 10px - 82px - 46px - 110px)); min-height: 300px; object-fit: contain; }
+    .lh-filme-ctl { right: 12px; top: 12px; bottom: auto; gap: 8px; }
     .lh-filme-ctl button { min-height: 40px; padding: 0 14px; font-size: 13px; }
-    .lh-filme-ctl { top: 12px; bottom: auto; }
-    /* No celular o botão sai de cima do filme (cobria a régua e a legenda) e vai pra faixa logo abaixo */
-    .lh-filme { display: flex; flex-direction: column; align-items: center; }
-    .lh-filme video { width: 100%; }
-    .lh-filme-cta { position: static; margin: 14px 0 18px; }
+    /* No celular o botão sai de cima do filme (cobria a régua e a legenda) e vai pra faixa logo abaixo, dentro do card */
+    .lh-filme-cta { position: static; margin: 12px 0 14px; }
+    .lh .lh-hero.lh-hero--filme { padding-top: 10px; }
   }
 
   /* ── 1. Hero ─────────────────────────────────────────────────────── */
@@ -871,6 +883,7 @@
 
   <%# ── 0. Filme-manifesto ─────────────────────────────────────────── %>
   <section class="lh-filme" aria-label="Filme: O sábado refém">
+    <div class="lh-filme-quadro">
     <video id="lh-filme-video" autoplay muted loop playsinline preload="metadata"
            poster="/videos/manifesto-16x9.jpg"
            data-src-vertical="/videos/manifesto-9x16.mp4" data-src-horizontal="/videos/manifesto-16x9.mp4"
@@ -886,6 +899,9 @@
         <span>Ligar som</span>
       </button>
     </div>
+    <div class="lh-filme-tinta" aria-hidden="true"></div>
+    </div>
+    <div class="lh-filme-role" aria-hidden="true"><i></i>role</div>
   </section>
   <script>
     // Filme do topo: sempre rodando, mudo e em loop. Só o som tem botão.
@@ -927,7 +943,7 @@
   </script>
 
   <%# ── 1. Hero ───────────────────────────────────────────────────────── %>
-  <section class="lh-hero">
+  <section class="lh-hero lh-hero--filme">
     <script>
       // Libera a animação do hero só quando ele aparece na tela (o filme vem antes)
       (function () {
@@ -935,7 +951,7 @@
         if (!('IntersectionObserver' in window)) { hero.classList.add('lh-visto'); return; }
         var io = new IntersectionObserver(function (es) {
           es.forEach(function (e) { if (e.isIntersecting) { hero.classList.add('lh-visto'); io.disconnect(); } });
-        }, { threshold: 0.3 });
+        }, { threshold: 0 });
         io.observe(hero);
       })();
     </script>
@@ -1748,51 +1764,29 @@
         gsap.to('#lh-phone-float', { y: -140, rotate: -4, scale: 0.94, ease: 'none', scrollTrigger: { trigger: hero, start: 'top top', end: 'bottom top', scrub: true } });
       });
 
-      // 0. ESBOÇO · transição do filme para o hero (?tr=a|b|c para comparar)
+      // 0. Filme → hero: o card fica preso e se fecha em círculo em volta do
+      // ponto coral do "O app do lava-rápido", que sobe com a rolagem. No fim
+      // o círculo é do tamanho do ponto e fica coral; aí o filme some e sobra
+      // o ponto de verdade.
       (function () {
-        var tr = (new URLSearchParams(location.search)).get('tr');
         var filme = document.querySelector('.lh-filme');
-        if (!tr || !filme) return;
-        var heroEl = document.querySelector('.lh-hero');
-        var H = function () { return filme.offsetHeight; };
-        if (tr === 'c' && window.innerWidth < 961) tr = 'a';
-        if (tr === 'a') {
-          // A · o filme vira card: encolhe para um cartão de cantos redondos e sobe
-          gsap.fromTo(filme, { clipPath: 'inset(0px 0px 0px 0px round 0px)' },
-            { clipPath: 'inset(20px 24px 20px 24px round 36px)', scale: 0.9, filter: 'brightness(.85)', ease: 'none',
-              scrollTrigger: { trigger: filme, start: 'top top+=60', end: 'bottom top+=60', scrub: true } });
+        var quadro = filme && filme.querySelector('.lh-filme-quadro');
+        var ponto = document.querySelector('.lh-hero--filme .lh-eyebrow');
+        if (!quadro || !ponto) return;
+        var tinta = filme.querySelector('.lh-filme-tinta'), role = filme.querySelector('.lh-filme-role');
+        var o = { p: 0 };
+        function iris() {
+          var q = quadro.getBoundingClientRect(), e = ponto.getBoundingClientRect();
+          var cx = e.left + 3.5 - q.left, cy = e.top + e.height / 2 - q.top;
+          var dx = Math.max(cx, q.width - cx), dy = Math.max(cy, q.height - cy);
+          var r = 3.5 + (Math.hypot(dx, dy) - 3.5) * (1 - o.p);
+          quadro.style.clipPath = o.p <= 0 ? '' : 'circle(' + r.toFixed(1) + 'px at ' + cx.toFixed(1) + 'px ' + cy.toFixed(1) + 'px)';
         }
-        if (tr === 'b') {
-          // B · fecha no ponto: o filme fecha em círculo até virar o ponto coral do símbolo
-          var tinta = document.createElement('div');
-          tinta.style.cssText = 'position:absolute;inset:0;background:#dd7852;opacity:0;pointer-events:none';
-          filme.appendChild(tinta);
-          filme.style.zIndex = 3; heroEl.style.zIndex = 1;
-          var r0 = function () { return Math.hypot(filme.offsetWidth, H()) / 2; };
-          var o = { r: 1 };
-          var tl = gsap.timeline({ scrollTrigger: { trigger: filme, start: 'top top+=60', end: function () { return '+=' + H(); }, pin: true, pinSpacing: false, scrub: true, invalidateOnRefresh: true } });
-          tl.fromTo(o, { r: 1 }, { r: 0, ease: 'power2.in', duration: .75, onUpdate: function () { filme.style.clipPath = 'circle(' + Math.max(9, o.r * r0()) + 'px at 50% 50%)'; } }, 0)
-            .to(tinta, { opacity: 1, duration: .2, ease: 'none' }, .55)
-            .to(filme, { opacity: 0, duration: .2, ease: 'none' }, .8);
-        }
-        if (tr === 'c') {
-          // C · entra no celular: a moldura do filme encolhe até a tela do aparelho do hero
-          var tela = document.querySelector('.lh-hero .lh-screen');
-          filme.style.zIndex = 3;
-          var alvo = function () {
-            var sr = tela.getBoundingClientRect(), fr = filme.getBoundingClientRect(), y = window.scrollY;
-            // posição da tela quando o filme tiver rolado a própria altura (filme preso em cima)
-            var top = sr.top + y - H() - (fr.top + y - 60) - 60;
-            return { t: top, l: sr.left, r: filme.offsetWidth - sr.right, b: H() - top - sr.height };
-          };
-          var a0 = alvo(), o2 = { p: 0 };
-          var tl2 = gsap.timeline({ scrollTrigger: { trigger: filme, start: 'top top+=60', end: function () { return '+=' + H(); }, pin: true, pinSpacing: false, scrub: true, invalidateOnRefresh: true, onRefreshInit: function () { filme.style.clipPath = ''; a0 = alvo(); } } });
-          tl2.fromTo(o2, { p: 0 }, { p: 1, ease: 'power2.inOut', duration: .8, onUpdate: function () {
-              var p = o2.p, f = function (v) { return (v * p).toFixed(1) + 'px'; };
-              filme.style.clipPath = 'inset(' + f(a0.t) + ' ' + f(a0.r) + ' ' + f(a0.b) + ' ' + f(a0.l) + ' round ' + (41 * p).toFixed(1) + 'px)';
-            } }, 0)
-            .to(filme, { opacity: 0, duration: .2, ease: 'none' }, .8);
-        }
+        gsap.timeline({ scrollTrigger: { trigger: filme, start: 'top top+=60', end: function () { return '+=' + filme.offsetHeight; }, pin: true, pinSpacing: false, scrub: true, invalidateOnRefresh: true } })
+          .to(role, { opacity: 0, duration: .06, ease: 'none' }, 0)
+          .to(o, { p: 1, duration: .85, ease: 'power2.in', onUpdate: iris }, 0)
+          .to(tinta, { opacity: 1, duration: .2, ease: 'none' }, .6)
+          .to(filme, { opacity: 0, duration: .1, ease: 'none' }, .88);
       })();
 
       // 3. Três toques: a seção fica presa enquanto a rolagem passa os
