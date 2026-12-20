@@ -138,9 +138,12 @@
      o seu horário) cresce em círculo e se abre no filme, que segue preso por
      mais um trecho de rolagem antes de a página continuar. */
   .lh-filme { position: relative; padding: 16px; }
-  .lh-filme-palco { position: relative; height: calc(100svh - 60px - 32px); min-height: 360px; display: flex; align-items: center; justify-content: center; }
-  .lh-filme-quadro { position: relative; width: 100%; height: 100%; border-radius: 28px; overflow: hidden; background: var(--ink); }
-  .lh-filme video { display: block; width: 100%; height: 100%; object-fit: contain; background: var(--ink); }
+  /* O card tem exatamente o formato do filme (16:9 no computador, 9:16 no
+     celular): nada de faixa escura dos lados quando a cena é creme ou coral. */
+  .lh-filme-palco { position: relative; width: min(100%, calc((100svh - 60px - 32px) * 16 / 9)); margin: 0 auto; }
+  .lh-filme-quadro { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 28px; overflow: hidden; isolation: isolate; background: var(--ink); }
+  /* vídeo preso ao card (absoluto) e com o mesmo raio: o Chrome às vezes desenha o vídeo fora do overflow do pai */
+  .lh-filme video { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; background: var(--ink); }
   .lh-filme-tinta { position: absolute; inset: 0; background: var(--coral-500); opacity: 0; pointer-events: none; }
   /* o ponto que abre o filme (só aparece com movimento) */
   .lh-filme-abre { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; flex-direction: column; gap: 22px; pointer-events: none; }
@@ -165,13 +168,13 @@
   .lh-filme-cta { position: absolute; left: 20px; top: 20px; min-height: 48px; padding: 0 22px; font-size: 15px; }
   @media (max-width: 700px) {
     .lh-filme { padding: 10px; }
-    .lh-filme-palco { height: calc(100svh - 60px - 20px); }
-    .lh-filme-quadro { border-radius: 24px; display: flex; flex-direction: column; }
-    .lh-filme video { flex: 1; min-height: 0; height: auto; }
+    /* celular: card 9:16 do tamanho que cabe na tela junto com o botão embaixo */
+    .lh-filme-palco { width: min(100%, calc((100svh - 60px - 20px - 76px) * 9 / 16)); display: flex; flex-direction: column; align-items: center; }
+    .lh-filme-quadro { aspect-ratio: 9 / 16; border-radius: 24px; }
     .lh-filme-ctl { right: 12px; top: 12px; gap: 8px; }
     .lh-filme-ctl button { min-height: 40px; padding: 0 14px; font-size: 13px; }
-    /* No celular o botão fica numa faixa embaixo do vídeo, dentro do card (em cima cobria a régua) */
-    .lh-filme-cta { position: static; align-self: center; margin: 12px 0 14px; }
+    /* No celular o botão fica logo abaixo do card (em cima cobria a régua) */
+    .lh-filme-cta { position: static; margin: 14px 0 6px; }
   }
 
   /* ── 1. Hero ─────────────────────────────────────────────────────── */
@@ -993,10 +996,6 @@
            data-src-vertical="/videos/manifesto-9x16.mp4" data-src-horizontal="/videos/manifesto-16x9.mp4"
            aria-label="Sábado, 10h: lotado. 11h: deixa o carro, volta às 14h. O carro fica pronto às 14h40 e o sábado acabou. Sua vez tem hora: entra às 11h, pronto ao meio-dia, o resto do sábado é seu. A Loov não lava carros. Devolve tempo. Chegou. Lavou. Vazou.">
     </video>
-    <a href="<%= new_user_registration_path %>" class="lh-btn lh-btn--primary lh-filme-cta">
-      Começar agora
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
-    </a>
     <div class="lh-filme-ctl">
       <button type="button" id="lh-filme-som" aria-pressed="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>
@@ -1005,6 +1004,10 @@
     </div>
     <div class="lh-filme-tinta" aria-hidden="true"></div>
     </div>
+    <a href="<%= new_user_registration_path %>" class="lh-btn lh-btn--primary lh-filme-cta">
+      Começar agora
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+    </a>
     </div>
   </section>
   <script>
