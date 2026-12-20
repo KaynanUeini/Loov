@@ -994,7 +994,8 @@
     <video id="lh-filme-video" autoplay muted loop playsinline preload="metadata"
            poster="/videos/manifesto-16x9.jpg"
            data-src-vertical="/videos/manifesto-9x16.mp4" data-src-horizontal="/videos/manifesto-16x9.mp4"
-           aria-label="Sábado, 10h: lotado. 11h: deixa o carro, volta às 14h. O carro fica pronto às 14h40 e o sábado acabou. Sua vez tem hora: entra às 11h, pronto ao meio-dia, o resto do sábado é seu. A Loov não lava carros. Devolve tempo. Chegou. Lavou. Vazou.">
+           data-src-vertical-leve="/videos/manifesto-9x16-1080.mp4" data-src-horizontal-leve="/videos/manifesto-16x9-1080.mp4"
+           aria-label="Sábado. Era só lavar o carro. 10h: lotado, uma horinha no máximo. 11h: deixa aqui, volta às 14h. Futebol às 11h30, buscar a namorada às 12h30, churrasco às 13h30: tudo riscado. 14h: mais meia horinha. 14h40: prontinho. Lavaram o carro. Levaram o sábado. Sua vez tem hora: 11h, sua vez; 12h, livre. O resto do sábado é seu. Você vive, a gente lava. Chegou. Lavou. Vazou.">
     </video>
     <div class="lh-filme-ctl">
       <button type="button" id="lh-filme-som" aria-pressed="false">
@@ -1021,6 +1022,12 @@
       var celular = window.matchMedia('(max-width: 700px)').matches;
       if (celular) v.poster = '/videos/manifesto-9x16.jpg';
       v.src = celular ? v.dataset.srcVertical : v.dataset.srcHorizontal;
+      // O filme é 4K. Aparelho que não decodifica 4K (celular mais antigo) dá erro
+      // no vídeo: aí troca, uma vez só, pela versão 1080p do mesmo filme.
+      v.addEventListener('error', function () {
+        var leve = celular ? v.dataset.srcVerticalLeve : v.dataset.srcHorizontalLeve;
+        if (leve && v.src.indexOf(leve) === -1) { v.src = leve; v.load(); var p = v.play(); if (p && p.catch) p.catch(function () {}); }
+      });
       // Rede de segurança: se o vídeo carregado não tiver o formato da caixa, mostra inteiro em vez de cortar
       v.addEventListener('loadedmetadata', function () {
         var caixa = v.clientWidth / v.clientHeight, filme = v.videoWidth / v.videoHeight;
