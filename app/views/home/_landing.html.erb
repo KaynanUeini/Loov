@@ -3,6 +3,8 @@
 
   Roteiro da página — uma ideia por dobra (Apple), tipo grande e um acento
   só (Spotify), muito respiro (Wiemer):
+    0. Filme-manifesto "O sábado refém" (campanha "Sua vez tem hora"), mudo
+       em loop, com botões de som e pausa; vertical no celular.
     1. Hero: "Chegou. Lavou. Vazou." entrando palavra a palavra (tipografia
        cinética — a abertura do app) + o app "vivo" num celular ao lado
        (só do iPad pra cima; no celular o hero é só o texto).
@@ -127,6 +129,32 @@
   .lh-reveal[data-delay="1"] { transition-delay: .1s; }
   .lh-reveal[data-delay="2"] { transition-delay: .2s; }
   .lh-reveal[data-delay="3"] { transition-delay: .3s; }
+
+  /* ── 0. Filme-manifesto "O sábado refém" ─────────────────────────────
+     Abre a landing, antes do hero. Mudo e em loop; o botão liga o som e
+     volta ao início. Horizontal no computador, vertical no celular (a
+     legenda do 16:9 ficaria ilegível numa tela de 390 px). Os arquivos
+     ficam em public/videos. Com prefers-reduced-motion não toca sozinho:
+     fica o pôster e o botão "Assistir". */
+  .lh-filme { position: relative; margin-top: 60px; background: var(--ink); overflow: hidden; }
+  .lh-filme video { display: block; width: 100%; height: min(56.25vw, calc(100svh - 60px)); object-fit: cover; background: var(--ink); }
+  .lh-filme ~ .lh-hero { margin-top: 0; }
+  .lh-filme-ctl { position: absolute; right: 24px; bottom: 24px; display: flex; gap: 10px; }
+  .lh-filme-ctl button {
+    display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px;
+    border: 0; border-radius: 9999px; cursor: pointer;
+    background: rgba(250,250,246,.92); color: var(--ink);
+    font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 600;
+    box-shadow: 0 8px 24px -10px rgba(0,0,0,.5);
+  }
+  .lh-filme-ctl button:hover { background: #fff; }
+  .lh-filme-ctl button:focus-visible { outline: 3px solid var(--coral-500); outline-offset: 3px; }
+  .lh-filme-ctl svg { width: 16px; height: 16px; }
+  @media (max-width: 700px) {
+    .lh-filme video { height: min(177.78vw, calc(100svh - 60px)); }
+    .lh-filme-ctl { right: 12px; bottom: 12px; gap: 8px; }
+    .lh-filme-ctl button { min-height: 40px; padding: 0 14px; font-size: 13px; }
+  }
 
   /* ── 1. Hero ─────────────────────────────────────────────────────── */
   .lh-hero { position: relative; min-height: min(calc(100svh - 60px), 940px); margin-top: 60px; display: flex; align-items: center; padding: 56px 0 32px; }
@@ -768,6 +796,43 @@
 </script>
 <canvas class="lh-campo-cv" id="lh-campo" aria-hidden="true" hidden></canvas>
 <div class="lh">
+
+  <%# ── 0. Filme-manifesto ─────────────────────────────────────────── %>
+  <section class="lh-filme" aria-label="Filme: O sábado refém">
+    <video id="lh-filme-video" autoplay muted loop playsinline preload="metadata"
+           poster="/videos/manifesto-16x9.jpg"
+           aria-label="Sábado, 10h: lotado. 11h: deixa o carro, volta às 14h. O carro fica pronto às 14h40 e o sábado acabou. Sua vez tem hora: entra às 11h, pronto ao meio-dia, o resto do sábado é seu. A Loov não lava carros. Devolve tempo. Chegou. Lavou. Vazou.">
+      <source src="/videos/manifesto-9x16.mp4" type="video/mp4" media="(max-width: 700px)">
+      <source src="/videos/manifesto-16x9.mp4" type="video/mp4">
+    </video>
+    <div class="lh-filme-ctl">
+      <button type="button" id="lh-filme-pausa" aria-pressed="false">Pausar</button>
+      <button type="button" id="lh-filme-som" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>
+        <span>Ligar som</span>
+      </button>
+    </div>
+  </section>
+  <script>
+    // Filme do topo: pôster vertical no celular, som e pausa nos botões.
+    (function () {
+      var v = document.getElementById('lh-filme-video');
+      if (!v) return;
+      var som = document.getElementById('lh-filme-som'), pausa = document.getElementById('lh-filme-pausa');
+      if (window.matchMedia('(max-width: 700px)').matches) v.poster = '/videos/manifesto-9x16.jpg';
+      var parado = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      function rotulo() { pausa.textContent = v.paused ? 'Assistir' : 'Pausar'; pausa.setAttribute('aria-pressed', String(v.paused)); }
+      if (parado) { v.removeAttribute('autoplay'); v.pause(); }
+      v.addEventListener('play', rotulo); v.addEventListener('pause', rotulo); rotulo();
+      pausa.addEventListener('click', function () { if (v.paused) { v.play().catch(function () {}); } else { v.pause(); } });
+      som.addEventListener('click', function () {
+        v.muted = !v.muted;
+        if (!v.muted) { v.currentTime = 0; v.play().catch(function () {}); }
+        som.querySelector('span').textContent = v.muted ? 'Ligar som' : 'Desligar som';
+        som.setAttribute('aria-pressed', String(!v.muted));
+      });
+    })();
+  </script>
 
   <%# ── 1. Hero ───────────────────────────────────────────────────────── %>
   <section class="lh-hero">
