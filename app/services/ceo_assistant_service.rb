@@ -84,19 +84,20 @@ class CeoAssistantService
   end
 
   def monetization_metrics
-    # Receita de Disponíveis (comissão Loov)
+    # Receita de Disponíveis (comissão Loov): atendidos e faltas pagas, como
+    # no painel do admin.
     commission_month = Appointment
-      .where(appointment_type: "disponivel", status: "attended")
+      .disponivel.faturados
       .where(scheduled_at: @month_start..@month_end)
       .sum(:commission_amount).to_f.round(2)
 
     commission_prev = Appointment
-      .where(appointment_type: "disponivel", status: "attended")
+      .disponivel.faturados
       .where(scheduled_at: @prev_start..@prev_end)
       .sum(:commission_amount).to_f.round(2)
 
     commission_total = Appointment
-      .where(appointment_type: "disponivel", status: "attended")
+      .disponivel.faturados
       .sum(:commission_amount).to_f.round(2)
 
     # Volume total transacionado na plataforma

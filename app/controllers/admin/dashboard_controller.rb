@@ -14,12 +14,12 @@ module Admin
       month_end   = Time.current.end_of_month
 
       commission_month = Appointment
-        .where(appointment_type: "disponivel", status: "attended")
+        .disponivel.faturados # atendidos e faltas pagas: a taxa da Loov vale nos dois
         .where(scheduled_at: month_start..month_end)
         .sum(:commission_amount).to_f
 
       commission_total = Appointment
-        .where(appointment_type: "disponivel", status: "attended")
+        .disponivel.faturados # atendidos e faltas pagas: a taxa da Loov vale nos dois
         .sum(:commission_amount).to_f
 
       render json: {
@@ -122,11 +122,11 @@ module Admin
       # comparar com o mês passado inteiro sugeriria uma queda que não houve.
       prev_ini = (month_start - 1.day).beginning_of_month
       prev_fim = [prev_ini + (Time.current - month_start), prev_ini.end_of_month].min
-      com_prev = Appointment.disponivel.attended.where(scheduled_at: prev_ini..prev_fim).sum(:commission_amount).to_f
+      com_prev = Appointment.disponivel.faturados.where(scheduled_at: prev_ini..prev_fim).sum(:commission_amount).to_f
       seis = (0..5).map do |i|
         ini = (month_start - i.months).beginning_of_month
         { mes: MonthlyCost::MONTH_NAMES[ini.month - 1][0, 3].upcase,
-          valor: Appointment.disponivel.attended.where(scheduled_at: ini..ini.end_of_month).sum(:commission_amount).to_f.round(2) }
+          valor: Appointment.disponivel.faturados.where(scheduled_at: ini..ini.end_of_month).sum(:commission_amount).to_f.round(2) }
       end.reverse
       {
         hoje_total:     hoje.where.not(status: %w[cancelled rejected]).count,

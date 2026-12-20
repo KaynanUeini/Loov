@@ -383,6 +383,10 @@
       // O crédito do mapa fica no (i), sem cobrir o mapa.
       var at = el.querySelector('.maplibregl-ctrl-attrib'); if (at) at.classList.remove('maplibregl-compact-show');
       map.addSource('rota', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'LineString', coordinates: [] } } });
+      // A rota inteira, clarinha, desde o começo: o carro segue por cima dela
+      // e o trecho já feito fica em coral atrás dele.
+      map.addSource('rota-toda', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'LineString', coordinates: [] } } });
+      map.addLayer({ id: 'rota-toda', type: 'line', source: 'rota-toda', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#dd7852', 'line-width': 5, 'line-opacity': 0.3 } });
       map.addLayer({ id: 'rota-borda', type: 'line', source: 'rota', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fefefd', 'line-width': 9 } });
       map.addLayer({ id: 'rota', type: 'line', source: 'rota', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#dd7852', 'line-width': 5 } });
       var ll = function (p) { return [p[1], p[0]]; };
@@ -409,6 +413,7 @@
           // carregou), a linha se desenha sozinha, como antes.
           carrinho3D(map, function (car) {
             if (car) {
+              map.getSource('rota-toda').setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: coords } });
               car.percorre(coords, 15000, function (n, pos) {
                 src.setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: coords.slice(0, n).concat([pos]) } });
               }, chega);
@@ -430,8 +435,10 @@
   // ── Carrinho 3D na rota (teste) ──────────────────────────────────────────
   // three.js desenha o modelo (public/modelos/hatch.glb ou esportivo.glb, feitos no Blender)
   // dentro do próprio mapa, numa camada personalizada do MapLibre. O carro
-  // tem o tamanho de ~46 px na tela em qualquer zoom (no tamanho real, numa
-  // rota inteira, ele sumiria) e aponta pra onde está indo.
+  // tem ~32 px na tela em qualquer zoom (no tamanho real, numa rota
+  // inteira, ele sumiria). A frente fica na ponta da linha e a traseira num
+  // ponto da própria rota, atrás: o carro inteiro fica sempre em cima da
+  // linha, nas curvas e no fim (para com a frente no lava-rápido).
   var TRES = '/vendor/three-r128/';
   function carregaJS(src) {
     return new Promise(function (ok, erro) { var sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = erro; document.head.appendChild(sc); });
@@ -461,8 +468,29 @@
     });
   }
   function montaCarro(map, modelo) {
-    var PX = 54, COMPR = 4.16;               // tamanho na tela e comprimento real (m)
+    var PX = 32, COMPR = 4.16;               // tamanho na tela e comprimento real (m)
     var pos = null, rumo = 0, renderer, cena, cam;
+    var trilho = null;                        // { ponto(e), e }: onde a frente está na rota
+    // Comprimento do carro desenhado, em metros, no zoom de agora.
+    var compr = function (lat) {
+      var mpp = 40075016.686 * Math.cos(lat * Math.PI / 180) / (512 * Math.pow(2, map.getZoom()));
+      return Math.max(COMPR, PX * mpp);
+    };
+    // Frente na ponta, traseira na rota um carro atrás: o centro fica no
+    // meio dos dois e o rumo vai da traseira pra frente.
+    var assenta = function () {
+      if (!trilho) return;
+      var frente = trilho.ponto(trilho.e).p;
+      var tras = trilho.ponto(Math.max(0, trilho.e - compr(frente[1]) / 111320)).p;
+      var a = maplibregl.MercatorCoordinate.fromLngLat(tras), b = maplibregl.MercatorCoordinate.fromLngLat(frente);
+      if (b.x !== a.x || b.y !== a.y) rumo = -Math.atan2(b.y - a.y, b.x - a.x);
+      // Bem no começo a traseira ainda não tem rota atrás: o centro recua
+      // pela direção do carro.
+      var falta = Math.hypot(b.x - a.x, b.y - a.y), meio = b.meterInMercatorCoordinateUnits() * compr(frente[1]) / 2;
+      var dx = Math.cos(-rumo), dy = Math.sin(-rumo);
+      var cx = falta >= 2 * meio * 0.98 ? (a.x + b.x) / 2 : b.x - dx * meio, cy = falta >= 2 * meio * 0.98 ? (a.y + b.y) / 2 : b.y - dy * meio;
+      pos = new maplibregl.MercatorCoordinate(cx, cy, 0).toLngLat().toArray();
+    };
     var camada = {
       id: 'carrinho', type: 'custom', renderingMode: '3d',
       onAdd: function (m, gl) {
@@ -474,11 +502,12 @@
         renderer.autoClear = false; renderer.outputEncoding = THREE.sRGBEncoding;
       },
       render: function (gl, args) {
+        assenta();
         if (!pos) return;
         var mc = maplibregl.MercatorCoordinate.fromLngLat(pos, 0);
         var lat = pos[1] * Math.PI / 180;
         var mpp = 40075016.686 * Math.cos(lat) / (512 * Math.pow(2, map.getZoom()));
-        var esc = mc.meterInMercatorCoordinateUnits() * Math.max(1, PX * mpp / COMPR);
+        var esc = mc.meterInMercatorCoordinateUnits() * Math.max(1, PX * mpp / COMPR);   // = compr() / COMPR
         var mat = new THREE.Matrix4().makeTranslation(mc.x, mc.y, mc.z)
           .scale(new THREE.Vector3(esc, -esc, esc))
           .multiply(new THREE.Matrix4().makeRotationZ(rumo))
@@ -543,12 +572,10 @@
           if (t0 == null) t0 = agora;
           var f = Math.min(1, (agora - t0) / dur);
           var e = avanco(f) * grau;
-          var aqui = ponto(e), frente = ponto(Math.min(grau, e + Math.max(grau * 0.006, 25 / 111320)));
-          var de = maplibregl.MercatorCoordinate.fromLngLat(aqui.p), pra = maplibregl.MercatorCoordinate.fromLngLat(frente.p);
-          if (frente.p[0] !== aqui.p[0] || frente.p[1] !== aqui.p[1]) rumo = -Math.atan2(pra.y - de.y, pra.x - de.x);
-          pos = aqui.p;
+          var aqui = ponto(e);
+          trilho = { ponto: ponto, e: e };   // o render assenta o carro (frente aqui)
           zPlan = perfil(zm, f);
-          if (!mexendo) map.jumpTo({ center: pos, zoom: Math.max(ZMIN - 2, Math.min(19, zPlan + dz)) });
+          if (!mexendo) map.jumpTo({ center: aqui.p, zoom: Math.max(ZMIN - 2, Math.min(19, zPlan + dz)) });
           aoAndar(aqui.i, aqui.p);
           map.triggerRepaint();
           if (f < 1) { requestAnimationFrame(passo); return; }

@@ -223,10 +223,12 @@ class AiInsightsService
       cost = car_wash.monthly_costs.find_by(year: date.year, month: date.month)
       next nil unless cost
 
+      # Faturamento = atendidos + faltas pagas (o que o cliente pagou no app e
+      # ficou com o lava-rápido), como no Financeiro.
       revenue    = car_wash.appointments
-                     .where(status: "attended").joins(:service)
+                     .faturados.joins(:service)
                      .where(scheduled_at: date.beginning_of_month..date.end_of_month)
-                     .sum("COALESCE(appointments.price_override, services.price) - COALESCE(appointments.commission_amount, 0)").to_f
+                     .sum(Appointment::NET_REVENUE_SQL).to_f
       total_cost = cost.total.to_f
       profit     = revenue - total_cost
       margin     = revenue > 0 ? ((profit / revenue) * 100).round(1) : 0
@@ -751,16 +753,19 @@ class AiInsightsService
 
   # ── MESMO PERÍODO ANO ANTERIOR ────────────────────────────────────────────────
 
-  def same_period_last_year(base)
+  # base = atendidos (agendamentos e ticket); fat = atendidos + faltas pagas
+  # (faturamento).
+  def same_period_last_year(base, fat)
     last_year_start = Date.current.beginning_of_month << 12
     last_year_end   = last_year_start.end_of_month
 
-    revenue_ly = base.where(scheduled_at: last_year_start..last_year_end).sum("COALESCE(appointments.price_override, services.price) - COALESCE(appointments.commission_amount, 0)").to_f
-    count_ly   = base.where(scheduled_at: last_year_start..last_year_end).count
+    atendidos_ly = base.where(scheduled_at: last_year_start..last_year_end)
+    revenue_ly = fat.where(scheduled_at: last_year_start..last_year_end).sum(Appointment::NET_REVENUE_SQL).to_f
+    count_ly   = atendidos_ly.count
     return nil if count_ly.zero?
 
     { mes_referencia: last_year_start.strftime("%b/%Y"), faturamento: revenue_ly.round(2),
-      agendamentos: count_ly, ticket_medio: count_ly > 0 ? (revenue_ly / count_ly).round(2) : 0 }
+      agendamentos: count_ly, ticket_medio: (atendidos_ly.sum(Appointment::NET_REVENUE_SQL).to_f / count_ly).round(2) }
   end
 
   # ── PADRÃO DE ABANDONO ────────────────────────────────────────────────────────
@@ -844,7 +849,10 @@ class AiInsightsService
   # ── CONTEXTO PRINCIPAL ────────────────────────────────────────────────────────
 
   def build_context
+    # base = só atendidos (ticket, volume, serviços, clientes, demanda).
+    # fat  = atendidos + faltas pagas: é o faturamento, como no Financeiro.
     base = car_wash.appointments.where(status: "attended").joins(:service)
+    fat  = car_wash.appointments.faturados.joins(:service)
 
     upcoming_confirmed = car_wash.appointments
       .where(status: "confirmed")
@@ -857,25 +865,28 @@ class AiInsightsService
       .joins(:service)
       .sum("COALESCE(appointments.price_override, services.price) - COALESCE(appointments.commission_amount, 0)").to_f
 
-    total_sales        = base.sum("COALESCE(appointments.price_override, services.price) - COALESCE(appointments.commission_amount, 0)").to_f
+    total_sales        = fat.sum(Appointment::NET_REVENUE_SQL).to_f
     total_appointments = base.count
-    ticket_medio       = total_appointments > 0 ? (total_sales / total_appointments).round(2) : 0
+    ticket_medio       = total_appointments > 0 ? (base.sum(Appointment::NET_REVENUE_SQL).to_f / total_appointments).round(2) : 0
 
     monthly = (0..5).map do |i|
       sd      = i.months.ago.beginning_of_month
       ed      = i.months.ago.end_of_month
       period  = base.where(scheduled_at: sd..ed)
-      revenue = period.sum("COALESCE(appointments.price_override, services.price) - COALESCE(appointments.commission_amount, 0)").to_f
+      revenue = fat.where(scheduled_at: sd..ed).sum(Appointment::NET_REVENUE_SQL).to_f
       count   = period.count
       { mes: sd.strftime("%Y-%m"), mes_label: sd.strftime("%b/%Y"),
         faturamento: revenue.round(2), agendamentos: count,
-        valor_medio_por_atendimento: count > 0 ? (revenue / count).round(2) : 0 }
+        valor_medio_por_atendimento: count > 0 ? (period.sum(Appointment::NET_REVENUE_SQL).to_f / count).round(2) : 0 }
     end.reverse
 
     last_30         = base.where(scheduled_at: 30.days.ago..Time.current)
     prev_30         = base.where(scheduled_at: 60.days.ago..30.days.ago)
-    last_30_revenue = last_30.sum("COALESCE(appointments.price_override, services.price) - COALESCE(appointments.commission_amount, 0)").to_f
-    prev_30_revenue = prev_30.sum("COALESCE(appointments.price_override, services.price) - COALESCE(appointments.commission_amount, 0)").to_f
+    last_30_revenue = fat.where(scheduled_at: 30.days.ago..Time.current).sum(Appointment::NET_REVENUE_SQL).to_f
+    prev_30_revenue = fat.where(scheduled_at: 60.days.ago..30.days.ago).sum(Appointment::NET_REVENUE_SQL).to_f
+    faltas_30d      = car_wash.appointments.faltas_pagas.where(scheduled_at: 30.days.ago..Time.current)
+    faltas_30d_n    = faltas_30d.count
+    faltas_30d_rec  = faltas_30d_n.zero? ? 0.0 : faltas_30d.sum(Appointment::FALTA_NET_SQL).to_f
     last_30_count   = last_30.count
     prev_30_count   = prev_30.count
     revenue_growth  = prev_30_revenue > 0 ? (((last_30_revenue / prev_30_revenue) - 1) * 100).round(1) : nil
@@ -968,9 +979,9 @@ class AiInsightsService
     no_show_rate  = total_past > 0 ? ((total_no_show.to_f / total_past) * 100).round(1) : 0
 
     dias_restantes_no_mes  = Date.current.end_of_month.day - Date.current.day
-    faturamento_mes_atual  = base
+    faturamento_mes_atual  = fat
       .where(scheduled_at: Time.current.beginning_of_month..Time.current)
-      .sum("COALESCE(appointments.price_override, services.price) - COALESCE(appointments.commission_amount, 0)").to_f.round(2)
+      .sum(Appointment::NET_REVENUE_SQL).to_f.round(2)
     melhor_mes_historico   = monthly.map { |m| m[:faturamento] }.max.to_f
     meta_excelencia        = melhor_mes_historico > 0 ? melhor_mes_historico : nil
     meta_excelencia_diaria = (meta_excelencia && dias_restantes_no_mes > 0) ?
@@ -1000,10 +1011,13 @@ class AiInsightsService
       precificacao_dinamica:            calc_dynamic_pricing(base, ticket_medio),
       funil_conversao:                  funil_conversao,
       pipeline_loss_60d:                pipeline_loss_60d,
-      mesmo_periodo_ano_anterior:       same_period_last_year(base),
+      mesmo_periodo_ano_anterior:       same_period_last_year(base, fat),
       padrao_abandono:                  detect_abandonment_pattern,
       faturamento_total:                total_sales.round(2),
       faturamento_ultimos_30_dias:      last_30_revenue.round(2),
+      # Parte do faturamento que veio de faltas pagas (reserva do Last Minute
+      # ou sinal do comum que ficou com o lava-rápido).
+      faltas_pagas_ultimos_30_dias:     { quantidade: faltas_30d_n, receita: faltas_30d_rec.round(2) },
       faturamento_30_60_dias:           prev_30_revenue.round(2),
       variacao_faturamento_mensal:      revenue_growth ? "#{revenue_growth}%" : "sem dados",
       atendimentos_30_dias:             last_30_count,
@@ -1375,7 +1389,7 @@ class AiInsightsService
       ═══ CONTEXTO FIXO ═══════════════════════════════════════════════════
       DATA DE HOJE: #{ctx[:data_atual]} (dia #{ctx[:dia_do_mes_atual]} do mês, #{ctx[:dias_restantes_no_mes]} dias restantes).
 
-      IMPORTANTE: faturamento = EXCLUSIVAMENTE clientes que compareceram (attended). Agendamentos futuros são projeção separada.
+      IMPORTANTE: faturamento = clientes que compareceram (attended) + faltas pagas (a reserva do Last Minute ou o sinal que o cliente pagou no app e ficou com o lava-rápido; ver faltas_pagas_ultimos_30_dias). Ticket médio, agendamentos e serviços contam só quem compareceu. Agendamentos futuros são projeção separada.
 
       PROJEÇÃO FUTURA: #{ctx[:agendamentos_confirmados_proximos_30_dias]} agendamentos confirmados. R$ #{ctx[:receita_projetada_proximos_7_dias]} nos próximos 7 dias. No-show: #{ctx[:taxa_no_show]}.
 
@@ -1554,7 +1568,7 @@ class AiInsightsService
     request.body = {
       model:      MODEL,
       max_tokens: 6000,
-      system:     "Você é um consultor financeiro especialista em lava-rápidos no Brasil. Direto, simples, sem termos técnicos. Nunca sugere nada sobre agendamento. Nunca pede nada ao cliente final NEM sugere que o dono entre em contato com cliente individual (WhatsApp, ligação, mensagem, e-mail, SMS). NUNCA cita nome, e-mail ou identificador de cliente — sempre agregados (quantidade, %, receita representada). Visitas e atendimentos são SEMPRE inteiros, arredondados pra cima — 3,6 visitas não existe. Análise é estrutural (custo, preço, mix, processo), nunca tática 1:1. NUNCA cita benchmark de setor (ex.: 'aluguel ideal 18%', 'salários 25–35%', 'produtos 8–14%') — não temos estudo vetado pra lava-rápido no Brasil. A única referência válida é o histórico do próprio negócio: quando o contexto trouxer alertas_custo, use a mensagem pronta (compara com pct_media_historica do próprio negócio). Se referencia_suficiente=false, diga que ainda não há base comparativa. Faturamento = apenas clientes que compareceram (attended). Hierarquia: estrutural > operacional > tático. Em modo de crise: 80% do foco em custo e caixa imediato. Se custos_suspeitos = true: avise sobre dados incompletos antes de qualquer análise financeira. Pipeline loss > R$ 500 e decisão sobre outra alavanca: marca alerta_pipeline_aplicavel=true no JSON — nunca escreve o alerta como texto dentro de decisao_prioritaria. Nunca inventa estimativas sem âncora nos dados. Capacidade ociosa = percentil 75 dos dias reais. Nunca usa 'os números falam por si'. Responde SEMPRE em JSON válido exatamente no formato solicitado.",
+      system:     "Você é um consultor financeiro especialista em lava-rápidos no Brasil. Direto, simples, sem termos técnicos. Nunca sugere nada sobre agendamento. Nunca pede nada ao cliente final NEM sugere que o dono entre em contato com cliente individual (WhatsApp, ligação, mensagem, e-mail, SMS). NUNCA cita nome, e-mail ou identificador de cliente — sempre agregados (quantidade, %, receita representada). Visitas e atendimentos são SEMPRE inteiros, arredondados pra cima — 3,6 visitas não existe. Análise é estrutural (custo, preço, mix, processo), nunca tática 1:1. NUNCA cita benchmark de setor (ex.: 'aluguel ideal 18%', 'salários 25–35%', 'produtos 8–14%') — não temos estudo vetado pra lava-rápido no Brasil. A única referência válida é o histórico do próprio negócio: quando o contexto trouxer alertas_custo, use a mensagem pronta (compara com pct_media_historica do próprio negócio). Se referencia_suficiente=false, diga que ainda não há base comparativa. Faturamento = clientes que compareceram (attended) + faltas pagas (reserva do Last Minute ou sinal que ficou com o lava-rápido); ticket médio é só de quem compareceu. Hierarquia: estrutural > operacional > tático. Em modo de crise: 80% do foco em custo e caixa imediato. Se custos_suspeitos = true: avise sobre dados incompletos antes de qualquer análise financeira. Pipeline loss > R$ 500 e decisão sobre outra alavanca: marca alerta_pipeline_aplicavel=true no JSON — nunca escreve o alerta como texto dentro de decisao_prioritaria. Nunca inventa estimativas sem âncora nos dados. Capacidade ociosa = percentil 75 dos dias reais. Nunca usa 'os números falam por si'. Responde SEMPRE em JSON válido exatamente no formato solicitado.",
       messages:   [{ role: "user", content: prompt }]
     }.to_json
 

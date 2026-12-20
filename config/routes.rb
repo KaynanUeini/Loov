@@ -301,6 +301,7 @@ Rails.application.routes.draw do
 
     get  'financial',        to: 'financial#index',  as: :financial
     get  'financial/export', to: 'financial#export', as: :financial_export
+    get  'financial/simulador', to: 'financial#simulador', as: :financial_simulador
 
     resources :support_tickets, only: [:index] do
       member do

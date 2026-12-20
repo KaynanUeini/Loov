@@ -39,8 +39,10 @@
   .fn-export:hover { border-color: var(--ink); transform: translateY(-1px); }
   .fn-export[disabled] { opacity: .45; cursor: default; transform: none; }
 
-  .fn-grid { display: grid; gap: 14px; }
-  .fn-side { display: grid; gap: 14px; align-content: start; }
+  /* Uma coluna que não passa da tela: sem isso a grade crescia até o
+     conteúdo mais largo e o cartão do lucro vazava no celular. */
+  .fn-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .fn-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; }
 
   /* Lucro — o número que importa, sozinho no escuro. */
   .fn-hero { position: relative; overflow: hidden; isolation: isolate; padding: 26px; border-radius: 24px; background: var(--obsidian); color: var(--cream); }
@@ -56,6 +58,11 @@
   .fn-delta.is-down b, .fn-delta.is-down svg { color: #e88b8b; }
   .fn-rule { height: 1px; background: rgba(255,255,255,.1); margin: 22px 0 18px; }
   .fn-calc { display: flex; align-items: center; gap: 18px; }
+  .fn-semcusto { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .fn-semcusto p { margin: 0; flex: 1 1 260px; font-size: 14px; line-height: 1.5; color: #cfc8bb; }
+  .fn-semcusto-b { display: inline-flex; align-items: center; gap: 7px; height: 44px; padding: 0 20px; border: 0; border-radius: 22px; background: var(--cream); color: var(--obsidian); font: 600 14px 'Inter', sans-serif; cursor: pointer; }
+  .fn-semcusto-aviso { display: flex; gap: 8px; align-items: flex-start; margin: 16px 0 0; font-size: 13px; line-height: 1.45; color: #cfc8bb; }
+  .fn-semcusto-aviso svg { flex: 0 0 auto; margin-top: 2px; color: var(--coral-500, #dd7852); }
   .fn-calc div small { display: block; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: 1.4px; color: #9e9688; }
   .fn-calc div b { display: block; margin-top: 4px; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 22px; letter-spacing: -0.4px; }
   .fn-calc > span { font-family: 'Space Grotesk', sans-serif; font-size: 26px; color: #6f685d; }
@@ -73,6 +80,10 @@
   .fn-op-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 10px 0 2px; }
   .fn-op-row b { display: block; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 26px; letter-spacing: -0.5px; }
   .fn-op-row span { display: block; margin-top: 2px; font-size: 13px; color: var(--graphite); }
+  .fn-soma { margin: 12px 0 4px; padding: 10px 0 0; border-top: 1px solid var(--stone); font-size: 13.5px; }
+  .fn-soma div { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; color: var(--graphite); }
+  .fn-soma b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .fn-soma .is-tot { margin-top: 4px; padding-top: 7px; border-top: 1px dashed var(--stone); color: var(--ink); font-weight: 600; }
   .fn-op-line { display: flex; align-items: center; gap: 12px; padding: 12px 0 0; margin-top: 12px; border-top: 1px solid var(--stone); }
   .fn-op-ic { flex: 0 0 34px; height: 34px; border-radius: 10px; background: var(--sand); color: var(--graphite); display: flex; align-items: center; justify-content: center; }
   .fn-op-ic.is-lm { background: var(--coral-50); color: var(--coral-500); }
@@ -412,14 +423,28 @@
     return '<div class="fn-delta ' + (up ? 'is-up' : 'is-down') + '">' + icon(up ? 'arrow-up-right' : 'arrow-down-right', 15) + '<b>' + size + ' ' + (up ? 'acima' : 'abaixo') + '</b><span>' + ref + '</span></div>';
   }
 
+  // Sem custo lançado no período, "lucro" seria o faturamento inteiro com
+  // "100% de margem": parece erro ou promessa. Aí o número vira Faturamento,
+  // sem selo de margem, e a tela pede os custos. Com custos só em parte dos
+  // meses, o lucro fica e um aviso diz quais meses faltam.
+  function semCustosTxt(lista) {
+    var r = lista.map(function (m) { return m.rotulo; });
+    return r.length > 1 ? r.slice(0, -1).join(', ') + ' e ' + r[r.length - 1] : r[0];
+  }
   function heroHtml(d) {
-    var k = d.kpis, neg = Number(k.profit) < 0;
+    var k = d.kpis, c = k.costs || {}, falta = c.sem_custos || [];
+    var vazio = !(Number(c.total) > 0), neg = !vazio && Number(k.profit) < 0;
+    var ult = falta[falta.length - 1];
     return '<section class="fn-hero' + (neg ? ' is-neg' : '') + '">' +
-      '<div class="fn-hero-top"><span class="fn-mono">' + (neg ? 'Prejuízo' : 'Lucro') + ' · ' + esc(d.period_label) + '</span>' +
-        (k.margin != null ? '<span class="fn-margin">' + icon(neg ? 'trending-down' : 'trending-up', 13) + Number(k.margin).toFixed(1).replace('.', ',') + '% margem</span>' : '') + '</div>' +
-      '<div class="fn-profit">' + money(k.profit) + '</div>' + deltaHtml(d.previous) +
+      '<div class="fn-hero-top"><span class="fn-mono">' + (vazio ? 'Faturamento' : neg ? 'Prejuízo' : 'Lucro') + ' · ' + esc(d.period_label) + '</span>' +
+        (!vazio && k.margin != null ? '<span class="fn-margin">' + icon(neg ? 'trending-down' : 'trending-up', 13) + Number(k.margin).toFixed(1).replace('.', ',') + '% margem</span>' : '') + '</div>' +
+      '<div class="fn-profit">' + money(vazio ? k.revenue : k.profit) + '</div>' + (vazio ? '' : deltaHtml(d.previous)) +
       '<div class="fn-rule"></div>' +
-      '<div class="fn-calc"><div><small>REALIZADO</small><b>' + moneyC(k.revenue) + '</b></div><span>−</span><div><small>CUSTOS</small><b>' + moneyC((k.costs || {}).total) + '</b></div></div>' +
+      (vazio
+        ? '<div class="fn-semcusto"><p>Lance os custos do mês (aluguel, produtos, água, salários) para ver o lucro de verdade.</p>' +
+            (ult ? '<button type="button" class="fn-semcusto-b" data-cost="' + ult.ano + '-' + ult.mes + '">' + icon('plus', 15) + 'Lançar custos</button>' : '') + '</div>'
+        : '<div class="fn-calc"><div><small>REALIZADO</small><b>' + moneyC(k.revenue) + '</b></div><span>−</span><div><small>CUSTOS</small><b>' + moneyC(c.total) + '</b></div></div>' +
+          (falta.length ? '<p class="fn-semcusto-aviso">' + icon('alert-circle', 14) + '<span>Sem custos lançados em ' + esc(semCustosTxt(falta)) + '. O lucro ' + (falta.length > 1 ? 'desses meses' : 'desse mês') + ' aparece maior do que é.</span></p>' : '')) +
     '</section>';
   }
 
@@ -429,10 +454,19 @@
     // O que não aparece em outro lugar da tela: volume, ticket, o serviço que
     // mais rende e o peso do Last Minute no faturamento.
     var op = d.operation || {};
-    if (op.attended) {
+    var fp = op.no_show_paid || {};
+    if (op.attended || fp.count) {
       var top = op.top_service, lm = op.last_minute || {}, fee = op.loov_fee || {};
+      // A soma à vista: atendimentos + faltas pagas = realizado. O ticket é só
+      // das lavagens feitas; sem isso, total ÷ atendimentos não dava o ticket.
+      var soma = fp.count
+        ? '<div class="fn-soma">' +
+            '<div><span>' + op.attended + (op.attended === 1 ? ' atendimento' : ' atendimentos') + '</span><b>' + moneyC(op.revenue) + '</b></div>' +
+            '<div><span>+ ' + fp.count + (fp.count === 1 ? ' falta paga' : ' faltas pagas') + '</span><b>' + moneyC(fp.revenue) + '</b></div>' +
+            '<div class="is-tot"><span>= realizado</span><b>' + moneyC(Number(op.revenue || 0) + Number(fp.revenue || 0)) + '</b></div></div>'
+        : '';
       out += '<div class="fn-card"><div class="fn-mono">Como o dinheiro entrou</div>' +
-        '<div class="fn-op-row"><div><b>' + op.attended + '</b><span>' + (op.attended === 1 ? 'atendimento' : 'atendimentos') + '</span></div><div><b>' + moneyC(op.avg_ticket) + '</b><span>ticket médio</span></div></div>' +
+        '<div class="fn-op-row"><div><b>' + op.attended + '</b><span>' + (op.attended === 1 ? 'atendimento' : 'atendimentos') + '</span></div><div><b>' + (op.avg_ticket != null ? moneyC(op.avg_ticket) : '—') + '</b><span>ticket médio · só lavagens feitas</span></div></div>' + soma +
         (top ? '<div class="fn-op-line"><span class="fn-op-ic">' + icon('award', 15) + '</span><span><small>Serviço que mais rende</small><strong>' + esc(top.title) + '</strong></span><em>' + moneyC(top.revenue) + (top.share != null ? '<small>' + Number(top.share).toFixed(0) + '% do total</small>' : '') + '</em></div>' : '') +
         '<div class="fn-op-line"><span class="fn-op-ic is-lm">' + icon('zap', 15) + '</span><span><small>Last Minute</small><strong>' + (lm.count ? lm.count + (lm.count === 1 ? ' vaga vendida' : ' vagas vendidas') : 'Nenhuma vaga vendida') + '</strong></span><em>' + moneyC(lm.revenue) + (lm.share != null && lm.count ? '<small>' + Number(lm.share).toFixed(0) + '% do total</small>' : '') + '</em></div>' +
         // A taxa Loov às claras: sai do que o cliente pagou no app, nunca do balcão.
@@ -443,8 +477,10 @@
     if (open > 0) out += '<div class="fn-card fn-open"><span class="fn-open-ic">' + icon('calendar', 16) + '</span><div><div class="fn-mono">Em aberto</div><p>Serviços já confirmados que ainda vão acontecer. Entram no lucro quando forem atendidos.</p></div><b>' + moneyC(open) + '</b></div>';
     if (t) {
       var sp = t.sparkline || [], max = Math.max.apply(null, [1].concat(sp.map(function (v) { return Math.abs(v || 0); })));
-      out += '<div class="fn-card fn-trail"><div class="fn-trail-t"><div class="fn-mono">Últimos 12 meses</div><b>' + (t.avg_margin != null ? Number(t.avg_margin).toFixed(1).replace('.', ',') + '% margem média' : 'Sem dados suficientes') + '</b>' +
-        '<small>Lucro <strong>' + moneyC(t.profit) + '</strong> · Fat. ' + moneyC(t.revenue) + '</small></div>' +
+      out += '<div class="fn-card fn-trail"><div class="fn-trail-t"><div class="fn-mono">Últimos 12 meses</div><b>' + (t.avg_margin != null ? Number(t.avg_margin).toFixed(1).replace('.', ',') + '% margem média' : Number(t.total_cost) > 0 ? 'Sem dados suficientes' : 'Sem custos lançados') + '</b>' +
+        (Number(t.total_cost) > 0
+          ? '<small>Lucro <strong>' + moneyC(t.profit) + '</strong> · Fat. ' + moneyC(t.revenue) + '</small>'
+          : '<small>Faturamento <strong>' + moneyC(t.revenue) + '</strong></small>') + '</div>' +
         '<div class="fn-spark">' + sp.map(function (v, i) { return '<i class="' + ((v || 0) < 0 ? 'is-neg' : '') + '" style="height:' + Math.max(2, Math.abs(v || 0) / max * 40) + 'px;opacity:' + (0.4 + i / sp.length * 0.6).toFixed(2) + '"></i>'; }).join('') + '</div></div>';
     }
     return out;
@@ -476,7 +512,8 @@
     // Sem nada apontado, o quadro mostra o período inteiro (o que está
     // selecionado lá em cima); apontar um dia/mês troca pelos números dele.
     var k = d.kpis || {}, total = { label: (d.period_label || '') + ' · total', revenue: k.revenue, cost: (k.costs || {}).total, profit: k.profit };
-    var s = st.sel != null ? data[st.sel] : total, m = (s.revenue || 0) > 0 ? (s.profit || 0) / s.revenue * 100 : null, neg = Number(s.profit) < 0;
+    // Sem custo lançado não há margem (seria 100%).
+    var s = st.sel != null ? data[st.sel] : total, m = (s.revenue || 0) > 0 && Number(s.cost) > 0 ? (s.profit || 0) / s.revenue * 100 : null, neg = Number(s.profit) < 0;
     return '<div class="fn-chart">' +
       '<div class="fn-legend"><span><i style="background:' + C.graphite + '"></i>Faturamento</span><span><i style="background:' + C.ash + '"></i>Custos</span><span><i class="is-line"></i>Lucro</span></div>' +
       '<div class="fn-detail' + (st.sel == null ? ' is-total' : '') + '"><span class="fn-detail-l">' + esc(String(s.label).toUpperCase()) + (m != null ? '<em>' + m.toFixed(1).replace('.', ',') + '% margem</em>' : '') + '</span>' +

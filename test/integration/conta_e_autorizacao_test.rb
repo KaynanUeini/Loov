@@ -47,6 +47,19 @@ class ContaEAutorizacaoTest < ActionDispatch::IntegrationTest
     assert_not @cliente.reload.email.end_with?(".invalid")
   end
 
+  test "cadastro do dono pede WhatsApp e guarda o número" do
+    base = { role: "owner", full_name: "Dono Novo", password: "senhaforte123", password_confirmation: "senhaforte123" }
+    assert_no_difference "User.count" do
+      post "/users", params: { user: base.merge(email: "semzap@teste.com") }, as: :json
+    end
+    assert_response :unprocessable_entity
+    assert_difference "User.count", 1 do
+      post "/users", params: { user: base.merge(email: "comzap@teste.com", phone: "(11) 98765-4321") }, as: :json
+    end
+    assert_equal "owner", User.find_by(email: "comzap@teste.com").role
+    assert_equal "11987654321", User.find_by(email: "comzap@teste.com").phone.gsub(/\D/, "")
+  end
+
   test "GET em /users/sign_out não desloga" do
     sign_in @cliente
     get edit_user_registration_path # sessão gravada no cookie

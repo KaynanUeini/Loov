@@ -108,7 +108,7 @@ def create_clients(count, prefix)
     last  = Faker::Name.last_name.downcase.gsub(/[^a-z]/, '')
     email = "#{prefix}_#{first}#{i}@gmail.com"
     user  = User.find_or_create_by!(email: email) do |u|
-      u.password  = "123456"
+      u.password = SecureRandom.hex(16)
       u.role      = "client"
       u.full_name = "#{first.capitalize} #{last.capitalize}"
       u.phone     = "11#{rand(900000000) + 100000000}"
@@ -178,7 +178,7 @@ end
 # ── 1. LAVA CAR PREMIUM ───────────────────────────────────────────────────────
 
 owner = User.find_or_create_by!(email: "dono@lavacar.com") do |u|
-  u.password = "123456"; u.role = "owner"
+  u.password = SecureRandom.hex(16); u.role = "owner"
 end
 puts "✅ Owner Premium: #{owner.email}"
 
@@ -235,7 +235,7 @@ puts "✅ 12 meses custos Premium"
 # ── 2. LAVA RÁPIDO ESTRELA ────────────────────────────────────────────────────
 
 owner_top = User.find_or_create_by!(email: "dono@lavaestrela.com") do |u|
-  u.password = "123456"; u.role = "owner"
+  u.password = SecureRandom.hex(16); u.role = "owner"
 end
 puts "\n✅ Owner Estrela: #{owner_top.email}"
 
@@ -293,7 +293,7 @@ puts "✅ 12 meses custos Estrela"
 # ── 3. AUTO CENTER BEIRA RIO ──────────────────────────────────────────────────
 
 owner_mid = User.find_or_create_by!(email: "dono@beirario.com") do |u|
-  u.password = "123456"; u.role = "owner"
+  u.password = SecureRandom.hex(16); u.role = "owner"
 end
 puts "\n✅ Owner Beira Rio: #{owner_mid.email}"
 
@@ -350,7 +350,7 @@ puts "✅ 12 meses custos Beira Rio"
 # ── 4. LAVA RÁPIDO DO ZEZINHO ─────────────────────────────────────────────────
 
 owner_bad = User.find_or_create_by!(email: "dono@zezinhocar.com") do |u|
-  u.password = "123456"; u.role = "owner"
+  u.password = SecureRandom.hex(16); u.role = "owner"
 end
 puts "\n✅ Owner Zezinho: #{owner_bad.email}"
 
@@ -410,10 +410,10 @@ puts ""
 puts "  ┌──────────────────────────────────────────────────────────────────┐"
 puts "  │  PERFIL           │ LOGIN                     │ SENHA           │"
 puts "  ├──────────────────────────────────────────────────────────────────┤"
-puts "  │  ⭐ Premium        │ dono@lavacar.com          │ 123456          │"
-puts "  │  🏆 Muito Bom     │ dono@lavaestrela.com      │ 123456          │"
-puts "  │  📊 Mediano       │ dono@beirario.com         │ 123456          │"
-puts "  │  🔴 Ruim          │ dono@zezinhocar.com       │ 123456          │"
+puts "  │  ⭐ Premium        │ dono@lavacar.com          │  (aleatória)    │"
+puts "  │  🏆 Muito Bom     │ dono@lavaestrela.com      │  (aleatória)    │"
+puts "  │  📊 Mediano       │ dono@beirario.com         │  (aleatória)    │"
+puts "  │  🔴 Ruim          │ dono@zezinhocar.com       │  (aleatória)    │"
 puts "  └──────────────────────────────────────────────────────────────────┘"
 puts ""
 puts "  • Lava Car Premium:       #{Appointment.where(car_wash: car_wash).count}"
@@ -424,8 +424,8 @@ puts "  Total: #{Appointment.count} agendamentos | #{User.count} usuários"
 
 # ── USUÁRIO MOBILE ────────────────────────────────────────────────────────────
 User.find_or_create_by!(email: 'kaynan_alves@hotmail.com') do |u|
-  u.password = '123456'
-  u.password_confirmation = '123456'
+  u.password = (seed_password = SecureRandom.hex(16))
+  u.password_confirmation = seed_password
   u.role = 'admin'
   u.full_name = 'Kaynan'
   u.phone = '11999999999'

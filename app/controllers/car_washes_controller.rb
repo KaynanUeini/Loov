@@ -3,7 +3,10 @@ class CarWashesController < ApplicationController
   # processo: com um processo só no Puma, todo mundo usa a mesma.
   LISTA_GUARDADA = ActiveSupport::Cache::MemoryStore.new(size: 16.megabytes)
 
-  before_action :authenticate_user!, except: [:index, :show]
+  # Horários livres são públicos, como a página: quem ainda não entrou vê as
+  # vagas e só faz login ao escolher uma. Exigir login aqui fazia a página de
+  # quem não entrou dizer "Sem horários livres hoje" com a agenda aberta.
+  before_action :authenticate_user!, except: [:index, :show, :available_times]
   before_action :set_car_wash, only: %i[show manage edit update destroy available_times]
   before_action :ensure_owner_or_attendant, only: [:manage]
   before_action :ensure_owner, only: [:edit, :update]

@@ -24,6 +24,12 @@
         A conta <strong style="color:var(--ink);"><%= @invitation.email %></strong> já existe.<br>Clique abaixo para aceitar o convite.
       </p>
       <%= form_with url: do_accept_owner_attendant_invitations_path(token: @invitation.token), method: :post, local: true do %>
+        <% unless current_user == existing_user %>
+          <div class="loov-field">
+            <label class="loov-label" for="password">Sua senha</label>
+            <%= password_field_tag :password, nil, class: "loov-input", placeholder: "Confirme a senha da sua conta", required: true, autocomplete: "current-password" %>
+          </div>
+        <% end %>
         <%= submit_tag "Aceitar e entrar", class: "loov-btn-primary loov-btn-block loov-btn-lg" %>
       <% end %>
     <% else %>

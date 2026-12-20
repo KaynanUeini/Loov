@@ -64,7 +64,22 @@ class Appointment < ApplicationRecord
   # Mesma conta do effective_price menos a comissão: o preço ajustado no
   # check-in vale mais que o de tabela do serviço.
   GROSS_PRICE_SQL = "COALESCE(appointments.price_override, services.price)".freeze
-  NET_REVENUE_SQL = "#{GROSS_PRICE_SQL} - COALESCE(appointments.commission_amount, 0)".freeze
+  # Falta paga: o cliente pagou no app (sinal do comum, a parte do Last
+  # Minute) e não veio. O que ele pagou fica com o lava-rápido, menos a taxa
+  # da Loov (5% do total, só no Last Minute; o sinal do comum não tem taxa).
+  # Fica de fora quando o "Não fui atendido" devolveu o dinheiro ao cliente.
+  FALTA_PAGA_SQL = <<~SQL.squish.freeze
+    appointments.status = 'no_show'
+    AND COALESCE(appointments.prepayment_amount, 0) > 0
+    AND appointments.stripe_payment_intent_id IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM nao_atendidos na
+                    WHERE na.appointment_id = appointments.id AND na.contado_em IS NOT NULL)
+  SQL
+  FALTA_NET_SQL = "COALESCE(appointments.prepayment_amount, 0) - COALESCE(appointments.commission_amount, 0)".freeze
+  # Receita líquida do dono: atendido rende o preço menos a taxa; falta paga
+  # rende o que foi pago no app menos a taxa. Somar só sobre .faturados.
+  NET_REVENUE_SQL = "(CASE WHEN appointments.status = 'no_show' THEN #{FALTA_NET_SQL} " \
+                    "ELSE #{GROSS_PRICE_SQL} - COALESCE(appointments.commission_amount, 0) END)".freeze
 
   # ── VALIDAÇÕES ────────────────────────────────────────────────────────────
   validates :scheduled_at,  presence: true
@@ -107,6 +122,9 @@ class Appointment < ApplicationRecord
   scope :confirmed,          -> { where(status: "confirmed") }
   scope :attended,           -> { where(status: "attended") }
   scope :no_show,            -> { where(status: "no_show") }
+  # O que entra no faturamento: atendidos e faltas pagas (FALTA_PAGA_SQL).
+  scope :faltas_pagas,       -> { where(FALTA_PAGA_SQL) }
+  scope :faturados,          -> { where("appointments.status = 'attended' OR (#{FALTA_PAGA_SQL})") }
   scope :cancelled,          -> { where(status: "cancelled") }
   scope :rejected,           -> { where(status: "rejected") }
   # A lavagem em que o cliente usou o vale de fidelidade não conta carimbo:
@@ -252,6 +270,23 @@ class Appointment < ApplicationRecord
 
   def disponivel?
     appointment_type == "disponivel"
+  end
+
+  # Ver FALTA_PAGA_SQL.
+  def falta_paga?
+    status == "no_show" && prepayment_amount.to_f.positive? && stripe_payment_intent_id.present? &&
+      !nao_atendido&.contado?
+  end
+
+  # Nome da falta paga no Financeiro: a reserva do Last Minute ou o sinal do
+  # agendamento comum, sempre dizendo que o cliente faltou.
+  def rotulo_falta
+    disponivel? ? "Reserva Last Minute · falta" : "Sinal · falta"
+  end
+
+  # O que a falta paga deixa pro lava-rápido (0 se não é falta paga).
+  def receita_falta
+    falta_paga? ? (prepayment_amount.to_f - commission_amount.to_f).round(2) : 0.0
   end
 
   def regular?

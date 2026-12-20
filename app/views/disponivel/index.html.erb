@@ -148,8 +148,11 @@
 
 
   /* ── Espera / desfecho ────────────────────────────────────────────────── */
-  .dw { position: fixed; inset: 60px 0 0 0; z-index: 150; background: var(--cream); color: var(--ink); overflow: hidden auto; display: none; }
+  /* Logo abaixo da navbar (100): a lista do sino e o menu abrem por cima da
+     espera e do Agendado. O botão do mapa (120) some enquanto ela está aberta. */
+  .dw { position: fixed; inset: 60px 0 0 0; z-index: 99; background: var(--cream); color: var(--ink); overflow: hidden auto; display: none; }
   .dw.is-on { display: block; }
+  body:has(.dw.is-on) .dp-maptoggle { display: none !important; }
   .dw-in { position: relative; z-index: 1; max-width: 460px; margin: 0 auto; min-height: 100%; padding: 0 20px 24px; display: flex; flex-direction: column; }
   /* Espera do aceite: o espelho do placar do lava-rápido. Abre com o topo
      escuro da folha de reserva, o relógio dos 3 minutos em número grande, a
@@ -219,6 +222,13 @@
   .dw-visto.on { color: inherit; }
   .dw-visto.on i { color: var(--coral-500); }
   .dw-visto.novo { animation: dw-surge .5s cubic-bezier(.2,.8,.2,1); }
+  /* Enquanto espera, a linha do "visto" gira frases do que a Loov faz; no
+     aceite vira a confirmação. O "visto" do lava-rápido fica no topo. */
+  #dw-visto-txt { transition: opacity .35s ease; }
+  /* Palco da vista lateral em 3D. Sem a cena, some (fica a rua de cima). */
+  .dw-cena { display: none; }
+  .dw-cena canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .6s ease; }
+  .dw-esp.com-cena .dw-cena canvas { opacity: 1; }
   .dw-onde b em { font-style: normal; }
   .dw-onde b small { font: inherit; }
   .dw-onde b small::before { content: ' · '; }
@@ -272,6 +282,18 @@
     .dw-box em:nth-of-type(2) { left: 30px; top: 26px; width: 13px; height: 13px; }
     .dw-box em:nth-of-type(3) { left: 46px; top: -8px; width: 9px; height: 9px; }
     .dw-box em:nth-of-type(4) { left: 58px; top: 28px; width: 11px; height: 11px; }
+    /* Com a vista lateral (o mesmo enquadramento do app): o palco leva a
+       altura que sobra no topo e os passos viram três barras finas. */
+    .dw-esp.tem-cena .dw-cena { display: block; position: relative; flex: 1 1 auto; min-height: 130px; max-height: 230px; margin: 0 -8px 14px; border-radius: 14px; overflow: hidden; background: #1a1612; }
+    .dw-esp.tem-cena .dw-meio { margin-block: 0 auto; }
+    .dw-esp.tem-cena .dw-rel { font-size: clamp(56px, min(22vw, 11vh), 92px); }
+    .dw-esp.tem-cena .dw-frase { font-size: clamp(22px, min(7.4vw, 3.8vh), 30px); }
+    .dw-esp.tem-cena .dw-passos u { height: 3px; }
+    .dw-esp.tem-cena .dw-passos i { height: 3px; border-radius: 2px; background: rgba(250,250,246,.18); box-shadow: none; }
+    .dw-esp.tem-cena .dw-passos .feito i { background: var(--cream); }
+    .dw-esp.tem-cena .dw-passos i::after { content: none; }
+    .dw-esp.tem-cena .dw-passos b { height: 100%; }
+    .dw-esp.tem-cena .dw-carro, .dw-esp.tem-cena .dw-box { display: none; }
   }
 
   /* Computador com mouse: a espera abre na largura toda. O placar ocupa a
@@ -341,6 +363,20 @@
     .dw-esp .dw-fim-baixo .dw-cta { width: auto; margin-top: 0; padding: 0 28px; }
     .dw-esp .dw-fim-baixo.on { flex-wrap: wrap; }
     .dw-esp .dw-fim-baixo .dw-alt { flex: 1 0 100%; order: -1; margin-top: 0; }
+    /* Vista lateral em 3D (public/espera/cena-lavagem.js): o carro da carta da
+       rota espera na rua e, no aceite, entra no box. Com a cena (tem-cena), a
+       rua vista de cima dá lugar ao palco e os passos viram só as três barras;
+       o palco aparece quando o carro chega (com-cena). Sem WebGL ou sem o
+       carro, fica a rua de cima, como antes. */
+    .dw-esp.tem-cena .dw-cena { display: block; position: relative; height: clamp(200px, 30vh, 320px); margin-top: clamp(12px, 2.6vh, 24px); border-radius: 14px; overflow: hidden; background: #1a1612; }
+    .dw-esp.tem-cena .dw-meio > .dw-rel { font-size: clamp(110px, min(13vw, 22vh), 200px); }
+    .dw-esp.tem-cena .dw-passos { margin-top: 14px; }
+    .dw-esp.tem-cena .dw-passos u { height: 3px; }
+    .dw-esp.tem-cena .dw-passos i { height: 3px; border-radius: 2px; background: rgba(250,250,246,.18); box-shadow: none; }
+    .dw-esp.tem-cena .dw-passos .feito i { background: var(--cream); }
+    .dw-esp.tem-cena .dw-passos i::after { content: none; }
+    .dw-esp.tem-cena .dw-passos b { height: 100%; }
+    .dw-esp.tem-cena .dw-carro, .dw-esp.tem-cena .dw-box { display: none; }
   }
   @keyframes dw-bolha { 0% { opacity: 0; transform: scale(.2); } 30% { opacity: .9; } 100% { opacity: 0; transform: scale(1.3) translateY(-6px); } }
 
@@ -581,6 +617,8 @@
     { key: 'price',     label: 'Menor preço', icon: 'tag' }
   ];
   var POLL_MS = 3000;
+  // O carro da espera em 3D: a carta da rota ou o padrão (Carta.carro_espera)
+  var CARRO_ESPERA = <%== Carta.carro_espera(current_user).to_json %>;
   var COORDS_KEY = 'loov_last_coords';
   var HORA_OFF_IC = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V5M10 20V9M15 20v-7M20 20v-4" stroke-width="3"/></svg>';
 
@@ -977,19 +1015,27 @@
     piscaT = setInterval(function () { vez = !vez; document.title = vez ? '● ' + t : t; }, 1000);
   }
   document.addEventListener('visibilitychange', function () { if (!document.hidden && piscaT) { paraPisca(); if (state.outcome) avisaAba(state.outcome); } });
-  function enviadoAs(a) { return a.expires_at ? fmtTime(new Date(new Date(a.expires_at).getTime() - 180000).toISOString()) : ''; }
-  function vistoTxt(a) {
-    var name = (a.car_wash && a.car_wash.name) || 'lava-rápido';
-    if (a.seen_at) return 'Visto às ' + a.seen_at + ' · o ' + name + ' abriu seu pedido.';
-    var h = enviadoAs(a);
-    return (h ? 'Enviado às ' + h + '. ' : '') + 'Esperando o ' + name + ' abrir.';
+  // O "visto" do lava-rápido aparece no topo ("Pedido visto"); a linha de
+  // baixo é das frases da Loov.
+  function marcaVisto() { if (!state.outcome) updateUrgency(); }
+  var FRASES = ['Evitando filas.', 'Te devolvendo tempo.', 'Sem fila, sem espera.', 'Seu carro limpo, seu tempo livre.', 'Lavagem no horário que sobra.'];
+  var fraseT = null;
+  function giraFrases() {
+    clearInterval(fraseT); fraseT = null;
+    if (REDUZ) return;
+    var i = 0;
+    fraseT = setInterval(function () {
+      var t = $('dw-visto-txt');
+      if (!t || state.outcome) { clearInterval(fraseT); fraseT = null; return; }
+      t.style.opacity = '0';
+      setTimeout(function () { i = (i + 1) % FRASES.length; t.textContent = FRASES[i]; t.style.opacity = '1'; }, 350);
+    }, 3200);
   }
-  function marcaVisto() {
-    var v = $('dw-visto'), t = $('dw-visto-txt');
-    if (!v || !t || state.outcome) return;
-    t.textContent = vistoTxt(state.appt);
-    v.classList.add('on', 'novo');
-    updateUrgency();
+  function vistoAceito() {
+    clearInterval(fraseT); fraseT = null;
+    var a = state.appt || {}, t = $('dw-visto-txt'), i = document.querySelector('#dw-visto i');
+    if (i) i.textContent = '✓✓';
+    if (t) { t.style.opacity = '1'; t.textContent = 'O ' + ((a.car_wash && a.car_wash.name) || 'lava-rápido') + ' confirmou · chegue até as ' + fmtTime(a.slot) + '.'; }
   }
   function relogio(sec) { sec = Math.max(0, sec | 0); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
   // O que já passou dos 3 minutos, em %: a barra de "Decidindo" enche.
@@ -1045,7 +1091,55 @@
     if (box && box.offsetWidth) return t3.x + t3.w - box.offsetWidth / 2 - carroW() / 2 - 2;
     return t3.x + t3.w - carroW();
   }
+  // ── vista lateral em 3D (computador e celular) ──
+  var CENA = null, cenaPronta = false, cenaJs = null;
+  var NO_COMPUTADOR = '(min-width: 1024px) and (hover: hover) and (pointer: fine)';
+  function soltaCena() {
+    if (CENA) CENA.destroi();
+    CENA = null; cenaPronta = false;
+  }
+  function carregaCena() {
+    if (!cenaJs) {
+      cenaJs = window.CenaLavagem ? Promise.resolve() : new Promise(function (ok, erro) {
+        var sc = document.createElement('script'); sc.src = CARRO_ESPERA.cena; sc.async = true;
+        sc.onload = ok; sc.onerror = function () { erro(new Error('não carregou a cena')); };
+        document.head.appendChild(sc);
+      });
+      cenaJs.catch(function () { cenaJs = null; });
+    }
+    return cenaJs.then(function () {
+      if (!window.CenaLavagem || !CenaLavagem.suporta()) throw new Error('sem WebGL');
+      return CenaLavagem.carrega();
+    });
+  }
+  function montaCena() {
+    soltaCena();
+    var esp = document.querySelector('#dw-in .dw-esp'), tela = $('dw-cena-tela');
+    if (!esp || !tela || !CARRO_ESPERA) return;
+    // No celular, o enquadramento do app; em tela muito baixa não cabe.
+    var desk = window.matchMedia(NO_COMPUTADOR).matches;
+    if (!desk && window.innerHeight < 560) return;
+    esp.classList.add('tem-cena');
+    var a = state.appt;
+    var desiste = function (e) {
+      if (window.console) console.warn('Espera em 3D indisponível:', e && e.message);
+      soltaCena();
+      esp.classList.remove('tem-cena', 'com-cena');
+      poeCarro();
+    };
+    carregaCena().then(function () {
+      if (state.appt !== a || state.outcome || !document.body.contains(tela)) return;
+      var c = CENA = CenaLavagem.cria(tela, { variante: desk ? 'desk' : 'app', placa: a.car_wash && a.car_wash.name });
+      c.progresso(passouPct(a) / 100);
+      return c.abre(CARRO_ESPERA.showroom_3d, CARRO_ESPERA.cor, CARRO_ESPERA.showroom_3d_reserva).then(function (ok) {
+        if (CENA !== c || !ok) return;
+        cenaPronta = true;
+        esp.classList.add('com-cena');
+      });
+    }).catch(function (e) { if (state.appt === a && !state.outcome) desiste(e); });
+  }
   function poeCarro() {
+    if (CENA && state.appt && !state.outcome) CENA.progresso(passouPct(state.appt) / 100);
     var c = $('dw-carro'); if (!c || state.outcome) return;
     c.style.transform = 'translateX(' + carroEm(passouPct(state.appt) / 100) + 'px)';
   }
@@ -1054,6 +1148,29 @@
   // revelando o Agendado, que entra em cascata.
   function transAceito() {
     clearTimeout(tickT);
+    vistoAceito();
+    // Com a vista lateral: o carro arranca, entra no box e para (3,4 s), as
+    // luzes acendem, e só então a cortina sobe.
+    if (CENA && cenaPronta) {
+      $('dw').classList.remove('is-urgent');
+      $('dw-barra').style.transition = 'none';
+      anima($('dw-barra'), [{ width: $('dw-barra').style.width }, { width: '100%' }], 380, CALMA);
+      anima($('dw-f3'), [{ width: '0%' }, { width: '100%' }], 520, CURVA, 380);
+      var st0 = $('dw-status-txt'); if (st0) st0.textContent = 'Aceito';
+      var v0 = document.querySelector('#dw-in .dw-passos .vaga'); if (v0) v0.classList.add('acesa');
+      // O relógio rola até o horário, a frase vira a do aceite e a dica do
+      // prazo sai: o carro entra no box com a notícia já na tela.
+      anima($('dw-count'), [{ transform: 'none' }, { transform: 'translateY(-100%)' }], 560, CURVA);
+      anima(document.querySelector('#dw-in .dw-rel-n'), [{ transform: 'translateY(100%)' }, { transform: 'none' }], 560, CURVA);
+      var fr0 = $('dw-frase'); if (fr0) fr0.textContent = 'aceitou. a vaga é sua.';
+      document.querySelectorAll('#dw-in .dw-dica').forEach(function (el) { anima(el, [{ opacity: 1 }, { opacity: 0 }], 260, CALMA); });
+      CENA.aceite();
+      pausa(4300).then(sobeCortina);
+      return;
+    }
+    // Sem a cena (ainda carregando ou sem 3D): a rua vista de cima, como antes.
+    var esp0 = document.querySelector('#dw-in .dw-esp');
+    if (esp0 && esp0.classList.contains('tem-cena')) { soltaCena(); esp0.classList.remove('tem-cena', 'com-cena'); }
     var c = $('dw-carro');
     $('dw').classList.remove('is-urgent');
     $('dw-barra').style.transition = 'none';
@@ -1067,19 +1184,21 @@
         // Um respiro pra espuma do box aparecer antes da cortina subir.
         return pausa(700);
       })
-      .then(function () {
-        var esp = $('dw-in');
-        var ag = document.createElement('div');
-        ag.className = 'dw-in dw-ag';
-        esp.parentNode.insertBefore(ag, esp);
-        var tmp = $('dw-in'); tmp.id = 'dw-in-velho'; ag.id = 'dw-in';
-        renderAceito();
-        ag.querySelectorAll('.ok-head, .ok-card, .ok-actions, .ok-lado').forEach(function (el, i) {
-          el.style.opacity = '0';
-          anima(el, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], 520, CALMA, 260 + i * 80);
-        });
-        return anima(tmp, [{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(0 0 100% 0)' }], 760, CURVA).then(function () { tmp.remove(); ag.classList.remove('dw-ag'); });
-      });
+      .then(sobeCortina);
+  }
+  // O topo sobe como cortina e revela o Agendado, que entra em cascata.
+  function sobeCortina() {
+    var esp = $('dw-in');
+    var ag = document.createElement('div');
+    ag.className = 'dw-in dw-ag';
+    esp.parentNode.insertBefore(ag, esp);
+    var tmp = $('dw-in'); tmp.id = 'dw-in-velho'; ag.id = 'dw-in';
+    renderAceito();
+    ag.querySelectorAll('.ok-head, .ok-card, .ok-actions, .ok-lado').forEach(function (el, i) {
+      el.style.opacity = '0';
+      anima(el, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], 520, CALMA, 260 + i * 80);
+    });
+    return anima(tmp, [{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(0 0 100% 0)' }], 760, CURVA).then(function () { soltaCena(); tmp.remove(); ag.classList.remove('dw-ag'); });
   }
 
   // Recusado e tempo esgotado: o placar vira ali mesmo. O creme escorre por
@@ -1096,6 +1215,9 @@
       anima(el, [{ opacity: 1 }, { opacity: 0 }], 260, CALMA).then(function () { el.style.display = 'none'; });
     });
     anima(document.querySelector('#dw-in .dw-passos'), [{ opacity: 1 }, { opacity: 0 }], 260, CALMA);
+    clearInterval(fraseT); fraseT = null;
+    var palco = document.querySelector('#dw-in .dw-cena');
+    if (palco) anima(palco, [{ opacity: 1 }, { opacity: 0 }], 260, CALMA).then(function () { soltaCena(); palco.style.display = 'none'; });
     anima(document.querySelector('#dw-in .dw-linhas'), [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(10px)' }], 300, CALMA);
     anima(document.querySelector('#dw-in .dw-escorre'), [{ clipPath: 'inset(0 0 100% 0)' }, { clipPath: 'inset(0 0 0% 0)' }], 700, CURVA, 120);
     anima(document.querySelector('#dw-in .dw-faixa'), [{ color: '#fafaf6' }, { color: '#28231c' }], 500, CALMA, 300);
@@ -1151,10 +1273,11 @@
         '<div class="dw-meio"><span class="dw-rel"><span id="dw-count" role="timer" aria-label="Tempo até a resposta" data-t="' + relogio(state.secondsLeft) + '">' + slotsDe(relogio(state.secondsLeft)) + '</span>' +
           '<span class="dw-rel-n" aria-hidden="true">' + fmtTime(a.slot) + '</span></span>' +
         '<p class="dw-frase"><span class="dw-frase-t" id="dw-frase">' + esc(frase(a)) + '</span></p>' +
-        '<p class="dw-visto' + (a.seen_at ? ' on' : '') + '" id="dw-visto"><i aria-hidden="true">✓✓</i><span id="dw-visto-txt" aria-live="polite">' + esc(vistoTxt(a)) + '</span></p>' +
+        '<p class="dw-visto on" id="dw-visto"><i aria-hidden="true">—</i><span id="dw-visto-txt">' + FRASES[0] + '</span></p>' +
         '<p class="dw-dica">O ' + esc(nome) + ' tem até 3 minutos pra aceitar. <b>Pode trocar de aba:</b> o título da aba mostra o tempo e avisa quando ele responder.</p></div>' +
         // Enviado, decidindo, sua vaga. A barra do meio anda com o mesmo
         // tempo do placar do lava-rápido, puxada pelo carro.
+        '<div class="dw-cena" aria-hidden="true"><canvas id="dw-cena-tela"></canvas></div>' +
         '<div class="dw-passos" aria-label="Pedido enviado, esperando a decisão do lava-rápido">' +
           '<span class="feito"><u><i></i></u>Enviado</span>' +
           '<span class="agora"><u><i><b id="dw-barra" style="width:' + pct + '%"></b></i></u>Decidindo</span>' +
@@ -1185,6 +1308,8 @@
     bindSlide();
     updateUrgency();
     poeCarro();
+    giraFrases();
+    montaCena();
   }
   // Aceita: a mesma tela de "Agendado" do agendamento comum
   // (shared/_confirmacao_agendamento), com o que é do Last Minute.
@@ -1217,6 +1342,7 @@
     if (state.outcome === 'pix') return; // já na tela; o relógio segue
     state.outcome = 'pix';
     clearTimeout(tickT); tickT = null;
+    soltaCena(); clearInterval(fraseT); fraseT = null;
     avisaAba('pix');
     var nome = (a.car_wash && a.car_wash.name) || 'lava-rápido';
     $('dw').classList.remove('is-urgent');
@@ -1297,6 +1423,7 @@
     document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (e) {} t.remove();
   }
   function renderResult() {
+    soltaCena();
     var o = state.outcome, a = state.appt || {}, name = (a.car_wash && a.car_wash.name) || 'lava-rápido';
     if (o === 'accepted') { renderAceito(); return; }
     var v = valores(a);
@@ -1359,6 +1486,7 @@
   }
   function closeWaiting() {
     stopPolling(); clearTimeout(pixT);
+    soltaCena(); clearInterval(fraseT); fraseT = null;
     paraPisca(); document.title = TITULO;
     state.appt = null; state.outcome = null; state.saindo = false;
     $('dw').classList.remove('is-on', 'is-urgent');
@@ -1412,6 +1540,7 @@
       if (r[0] && r[0].status === 'confirmed') {
         esp.getAnimations().forEach(function (an) { an.cancel(); });
         state.outcome = 'accepted';
+        soltaCena();
         renderAceito();
         return;
       }

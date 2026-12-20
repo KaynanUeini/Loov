@@ -25,7 +25,7 @@ class UltimasMudancas
     saidas = @car_wash.appointments
                       .where(status: %w[cancelled rejected no_show])
                       .where("appointments.updated_at > ?", desde)
-                      .includes(:user)
+                      .includes(:user, :nao_atendido)
                       .order(updated_at: :desc).limit(LIMITE).to_a
     desfeitas = @car_wash.appointments
                          .where("appointments.correcao_em > ?", desde)
@@ -53,8 +53,7 @@ class UltimasMudancas
         ["Você recusou o Last Minute de #{quem}",
          a.pix? || pago.zero? ? "nada foi cobrado" : "reserva de #{brl(pago)} desfeita no #{via}", "recusa"]
       elsif a.status == "no_show"
-        ["#{quem} faltou às #{hora}",
-         pago.positive? ? "os #{brl(pago)} pagos no app ficam com você" : "nada pago no app", "falta"]
+        ["#{quem} faltou às #{hora}", detalhe_falta(a, pago), "falta"]
       elsif a.cancelled_by_role == "client"
         if lm
           ["#{quem} desistiu do Last Minute das #{hora}", "no prazo de 2 min · #{brl(pago)} devolvidos ao cliente · vaga livre de novo", "cliente"]
@@ -73,6 +72,20 @@ class UltimasMudancas
 
     detalhe += " · motivo: #{a.cancellation_reason.downcase}" if a.status == "rejected" && a.cancellation_reason.present?
     { id: a.id, codigo: codigo(a), texto: texto, detalhe: detalhe, tipo: tipo, lm: lm }
+  end
+
+  # Quanto fica com o lava-rápido: o pago no app menos a taxa da Loov (5% do
+  # total, só no Last Minute; o sinal do comum não tem taxa). É o mesmo valor
+  # que entra no faturado.
+  def detalhe_falta(a, pago)
+    return "nada pago no app" unless pago.positive? && a.stripe_payment_intent_id.present?
+    return "#{brl(pago)} devolvidos ao cliente (Não fui atendido)" if a.nao_atendido&.contado?
+    taxa = a.commission_amount.to_f
+    if taxa.positive?
+      "#{brl(a.receita_falta)} ficam com você (#{brl(pago)} pagos no app, menos #{brl(taxa)} da Loov) · entra no faturado"
+    else
+      "os #{brl(pago)} do sinal ficam com você · entra no faturado"
+    end
   end
 
   def item_desfeito(a)
