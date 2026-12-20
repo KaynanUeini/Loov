@@ -130,22 +130,23 @@
   .lh-reveal[data-delay="2"] { transition-delay: .2s; }
   .lh-reveal[data-delay="3"] { transition-delay: .3s; }
 
-  /* ── 0. Filme-manifesto "O sábado refém" ─────────────────────────────
-     Abre a landing, antes do hero. Sempre rodando, mudo e em loop; só o
-     som tem botão (liga e volta ao início). Horizontal no computador,
-     vertical no celular. Os arquivos ficam em public/videos.
-     O filme é um card de cantos redondos que não ocupa a tela inteira: a
-     ponta do hero aparece embaixo, com o ponto coral pulando ("role"), pra
-     ficar claro que a página continua. Ao rolar, o card fica preso e se
-     fecha em círculo sobre o ponto do "O app do lava-rápido" (o ponto do
-     símbolo da Loov = o seu horário). */
-  .lh-filme { position: relative; z-index: 3; margin-top: 60px; padding: 16px 16px 0; }
-  .lh-filme-quadro { position: relative; border-radius: 28px; overflow: hidden; background: var(--ink); }
-  .lh-filme video { display: block; width: 100%; height: min(calc((100vw - 32px) * .5625), calc(100svh - 60px - 16px - 46px - 150px)); min-height: 320px; object-fit: contain; background: var(--ink); }
+  /* ── 2. Filme-manifesto "O sábado refém" ─────────────────────────────
+     Vem logo depois do hero, como um capítulo (a primeira tela fica com o
+     que é a Loov e onde clicar). Sempre rodando, mudo e em loop; só o som
+     tem botão. Horizontal no computador, vertical no celular.
+     Com movimento, a seção fica presa: um ponto coral (o ponto do símbolo,
+     o seu horário) cresce em círculo e se abre no filme, que segue preso por
+     mais um trecho de rolagem antes de a página continuar. */
+  .lh-filme { position: relative; padding: 16px; }
+  .lh-filme-palco { position: relative; height: calc(100svh - 60px - 32px); min-height: 360px; display: flex; align-items: center; justify-content: center; }
+  .lh-filme-quadro { position: relative; width: 100%; height: 100%; border-radius: 28px; overflow: hidden; background: var(--ink); }
+  .lh-filme video { display: block; width: 100%; height: 100%; object-fit: contain; background: var(--ink); }
   .lh-filme-tinta { position: absolute; inset: 0; background: var(--coral-500); opacity: 0; pointer-events: none; }
-  /* o hero vem logo depois do filme (classe própria: o pin do GSAP embrulha o filme e quebra seletor de irmão) */
-  .lh .lh-hero.lh-hero--filme { margin-top: 0; min-height: 0; align-items: flex-start; padding-top: 22px; }
-  .lh-hero--filme .lh-hero-grid { align-items: start; }
+  /* o ponto que abre o filme (só aparece com movimento) */
+  .lh-filme-abre { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; flex-direction: column; gap: 22px; pointer-events: none; }
+  .lh-filme-abre i { width: 18px; height: 18px; border-radius: 50%; background: var(--coral-500); }
+  .lh-filme-abre span { font-family: 'JetBrains Mono', monospace; font-size: 14px; letter-spacing: .16em; text-transform: uppercase; color: var(--graphite); }
+  .lh-motion .lh-filme-abre { display: flex; }
   /* controles nos cantos de cima: embaixo ficam a régua e as legendas do filme */
   .lh-filme-ctl { position: absolute; right: 20px; top: 20px; display: flex; gap: 10px; }
   .lh-filme-ctl button {
@@ -160,24 +161,15 @@
   .lh-filme-ctl svg { width: 16px; height: 16px; }
   /* Atalho para cadastro sobre o filme */
   .lh-filme-cta { position: absolute; left: 20px; top: 20px; min-height: 48px; padding: 0 22px; font-size: 15px; }
-  /* Convite pra rolar: o ponto coral quica e aponta pro resto da página */
-  .lh-filme-role { height: 46px; display: flex; align-items: center; justify-content: center; gap: 10px; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--graphite); }
-  .lh-filme-role i { width: 9px; height: 9px; border-radius: 50%; background: var(--coral-500); animation: lh-quica 1.6s cubic-bezier(.5,0,.5,1) infinite; }
-  @keyframes lh-quica { 0%, 100% { transform: translateY(-5px); } 50% { transform: translateY(5px); } }
-  /* Hero só anima quando entra na tela (com o filme menor, a ponta já aparece na abertura) */
-  .lh-hero--filme:not(.lh-visto) .lh-kinetic span,
-  .lh-hero--filme:not(.lh-visto) .lh-hero-after,
-  .lh-hero--filme:not(.lh-visto) .lh-phone-stage { animation-play-state: paused; }
   @media (max-width: 700px) {
-    .lh-filme { padding: 10px 10px 0; }
-    .lh-filme-quadro { border-radius: 24px; display: flex; flex-direction: column; align-items: center; }
-    /* filme + botão + convite cabem na primeira tela com a ponta do hero; contain não corta nada (as sobras ficam no fundo escuro do card) */
-    .lh-filme video { height: min(calc((100vw - 20px) * 1.7778), calc(100svh - 60px - 10px - 82px - 46px - 110px)); min-height: 300px; object-fit: contain; }
-    .lh-filme-ctl { right: 12px; top: 12px; bottom: auto; gap: 8px; }
+    .lh-filme { padding: 10px; }
+    .lh-filme-palco { height: calc(100svh - 60px - 20px); }
+    .lh-filme-quadro { border-radius: 24px; display: flex; flex-direction: column; }
+    .lh-filme video { flex: 1; min-height: 0; height: auto; }
+    .lh-filme-ctl { right: 12px; top: 12px; gap: 8px; }
     .lh-filme-ctl button { min-height: 40px; padding: 0 14px; font-size: 13px; }
-    /* No celular o botão sai de cima do filme (cobria a régua e a legenda) e vai pra faixa logo abaixo, dentro do card */
-    .lh-filme-cta { position: static; margin: 12px 0 14px; }
-    .lh .lh-hero.lh-hero--filme { padding-top: 10px; }
+    /* No celular o botão fica numa faixa embaixo do vídeo, dentro do card (em cima cobria a régua) */
+    .lh-filme-cta { position: static; align-self: center; margin: 12px 0 14px; }
   }
 
   /* ── 1. Hero ─────────────────────────────────────────────────────── */
@@ -881,80 +873,8 @@
 <canvas class="lh-campo-cv" id="lh-campo" aria-hidden="true" hidden></canvas>
 <div class="lh">
 
-  <%# ── 0. Filme-manifesto ─────────────────────────────────────────── %>
-  <section class="lh-filme" aria-label="Filme: O sábado refém">
-    <div class="lh-filme-quadro">
-    <video id="lh-filme-video" autoplay muted loop playsinline preload="metadata"
-           poster="/videos/manifesto-16x9.jpg"
-           data-src-vertical="/videos/manifesto-9x16.mp4" data-src-horizontal="/videos/manifesto-16x9.mp4"
-           aria-label="Sábado, 10h: lotado. 11h: deixa o carro, volta às 14h. O carro fica pronto às 14h40 e o sábado acabou. Sua vez tem hora: entra às 11h, pronto ao meio-dia, o resto do sábado é seu. A Loov não lava carros. Devolve tempo. Chegou. Lavou. Vazou.">
-    </video>
-    <a href="<%= new_user_registration_path %>" class="lh-btn lh-btn--primary lh-filme-cta">
-      Começar agora
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
-    </a>
-    <div class="lh-filme-ctl">
-      <button type="button" id="lh-filme-som" aria-pressed="false">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>
-        <span>Ligar som</span>
-      </button>
-    </div>
-    <div class="lh-filme-tinta" aria-hidden="true"></div>
-    </div>
-    <div class="lh-filme-role" aria-hidden="true"><i></i>role</div>
-  </section>
-  <script>
-    // Filme do topo: sempre rodando, mudo e em loop. Só o som tem botão.
-    (function () {
-      var v = document.getElementById('lh-filme-video');
-      if (!v) return;
-      var som = document.getElementById('lh-filme-som');
-      // O arquivo é escolhido aqui, e não com <source media>, porque o Safari do
-      // iPhone ignora o media e tocava o filme horizontal cortado na tela em pé.
-      var celular = window.matchMedia('(max-width: 700px)').matches;
-      if (celular) v.poster = '/videos/manifesto-9x16.jpg';
-      v.src = celular ? v.dataset.srcVertical : v.dataset.srcHorizontal;
-      // Rede de segurança: se o vídeo carregado não tiver o formato da caixa, mostra inteiro em vez de cortar
-      v.addEventListener('loadedmetadata', function () {
-        var caixa = v.clientWidth / v.clientHeight, filme = v.videoWidth / v.videoHeight;
-        if (filme && Math.abs(caixa - filme) / filme > 0.15) v.style.objectFit = 'contain';
-      });
-      // Toca sozinho. Se o aparelho barrar (iPhone em modo de economia de bateria),
-      // começa no primeiro toque ou rolagem, sem botão de "Assistir".
-      var visivel = true;
-      function tocar() { if (visivel && v.paused) { var p = v.play(); if (p && p.catch) p.catch(function () {}); } }
-      tocar();
-      ['touchstart', 'pointerdown', 'scroll', 'keydown'].forEach(function (ev) {
-        window.addEventListener(ev, tocar, { passive: true });
-      });
-      // Fora da tela pausa (economiza bateria) e volta a rodar quando reaparece.
-      if ('IntersectionObserver' in window) {
-        new IntersectionObserver(function (es) {
-          es.forEach(function (e) { visivel = e.isIntersecting; if (visivel) { tocar(); } else { v.pause(); } });
-        }).observe(v);
-      }
-      som.addEventListener('click', function () {
-        v.muted = !v.muted;
-        if (!v.muted) { v.currentTime = 0; tocar(); }
-        som.querySelector('span').textContent = v.muted ? 'Ligar som' : 'Desligar som';
-        som.setAttribute('aria-pressed', String(!v.muted));
-      });
-    })();
-  </script>
-
   <%# ── 1. Hero ───────────────────────────────────────────────────────── %>
-  <section class="lh-hero lh-hero--filme">
-    <script>
-      // Libera a animação do hero só quando ele aparece na tela (o filme vem antes)
-      (function () {
-        var hero = document.currentScript.parentNode;
-        if (!('IntersectionObserver' in window)) { hero.classList.add('lh-visto'); return; }
-        var io = new IntersectionObserver(function (es) {
-          es.forEach(function (e) { if (e.isIntersecting) { hero.classList.add('lh-visto'); io.disconnect(); } });
-        }, { threshold: 0 });
-        io.observe(hero);
-      })();
-    </script>
+  <section class="lh-hero">
     <div class="lh-wrap lh-hero-grid">
       <div class="lh-hero-copy">
         <div class="lh-eyebrow lh-hero-after" style="animation-delay:.05s">O app do lava-rápido</div>
@@ -1060,6 +980,70 @@
       </div>
     </div>
   </section>
+
+  <%# ── 2. Filme-manifesto (capítulo depois do hero) ─────────────────── %>
+  <section class="lh-filme" aria-label="Filme: O sábado refém">
+    <div class="lh-filme-palco">
+    <div class="lh-filme-abre" aria-hidden="true"><i></i><span>O sábado refém · o filme</span></div>
+    <div class="lh-filme-quadro">
+    <video id="lh-filme-video" autoplay muted loop playsinline preload="metadata"
+           poster="/videos/manifesto-16x9.jpg"
+           data-src-vertical="/videos/manifesto-9x16.mp4" data-src-horizontal="/videos/manifesto-16x9.mp4"
+           aria-label="Sábado, 10h: lotado. 11h: deixa o carro, volta às 14h. O carro fica pronto às 14h40 e o sábado acabou. Sua vez tem hora: entra às 11h, pronto ao meio-dia, o resto do sábado é seu. A Loov não lava carros. Devolve tempo. Chegou. Lavou. Vazou.">
+    </video>
+    <a href="<%= new_user_registration_path %>" class="lh-btn lh-btn--primary lh-filme-cta">
+      Começar agora
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+    </a>
+    <div class="lh-filme-ctl">
+      <button type="button" id="lh-filme-som" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>
+        <span>Ligar som</span>
+      </button>
+    </div>
+    <div class="lh-filme-tinta" aria-hidden="true"></div>
+    </div>
+    </div>
+  </section>
+  <script>
+    // Filme do topo: sempre rodando, mudo e em loop. Só o som tem botão.
+    (function () {
+      var v = document.getElementById('lh-filme-video');
+      if (!v) return;
+      var som = document.getElementById('lh-filme-som');
+      // O arquivo é escolhido aqui, e não com <source media>, porque o Safari do
+      // iPhone ignora o media e tocava o filme horizontal cortado na tela em pé.
+      var celular = window.matchMedia('(max-width: 700px)').matches;
+      if (celular) v.poster = '/videos/manifesto-9x16.jpg';
+      v.src = celular ? v.dataset.srcVertical : v.dataset.srcHorizontal;
+      // Rede de segurança: se o vídeo carregado não tiver o formato da caixa, mostra inteiro em vez de cortar
+      v.addEventListener('loadedmetadata', function () {
+        var caixa = v.clientWidth / v.clientHeight, filme = v.videoWidth / v.videoHeight;
+        if (filme && Math.abs(caixa - filme) / filme > 0.15) v.style.objectFit = 'contain';
+      });
+      // Toca sozinho. Se o aparelho barrar (iPhone em modo de economia de bateria),
+      // começa no primeiro toque ou rolagem, sem botão de "Assistir".
+      var visivel = true;
+      function tocar() { if (visivel && v.paused) { var p = v.play(); if (p && p.catch) p.catch(function () {}); } }
+      tocar();
+      ['touchstart', 'pointerdown', 'scroll', 'keydown'].forEach(function (ev) {
+        window.addEventListener(ev, tocar, { passive: true });
+      });
+      // Fora da tela pausa (economiza bateria) e volta a rodar quando reaparece.
+      if ('IntersectionObserver' in window) {
+        new IntersectionObserver(function (es) {
+          es.forEach(function (e) { visivel = e.isIntersecting; if (visivel) { tocar(); } else { v.pause(); } });
+        }).observe(v);
+      }
+      som.addEventListener('click', function () {
+        v.muted = !v.muted;
+        if (!v.muted) { v.currentTime = 0; tocar(); }
+        som.querySelector('span').textContent = v.muted ? 'Ligar som' : 'Desligar som';
+        som.setAttribute('aria-pressed', String(!v.muted));
+      });
+    })();
+  </script>
+
 
   <%# ── 3. Como funciona ─────────────────────────────────────────────── %>
   <%# Com movimento, a seção fica presa na tela e a rolagem passa os três
@@ -1764,29 +1748,29 @@
         gsap.to('#lh-phone-float', { y: -140, rotate: -4, scale: 0.94, ease: 'none', scrollTrigger: { trigger: hero, start: 'top top', end: 'bottom top', scrub: true } });
       });
 
-      // 0. Filme → hero: o card fica preso e se fecha em círculo em volta do
-      // ponto coral do "O app do lava-rápido", que sobe com a rolagem. No fim
-      // o círculo é do tamanho do ponto e fica coral; aí o filme some e sobra
-      // o ponto de verdade.
+      // 2. Filme: a seção fica presa; o ponto coral cresce em círculo e abre
+      // o filme (o coral vai sumindo enquanto abre). Depois o filme segue
+      // preso mais um trecho e a página continua.
       (function () {
         var filme = document.querySelector('.lh-filme');
         var quadro = filme && filme.querySelector('.lh-filme-quadro');
-        var ponto = document.querySelector('.lh-hero--filme .lh-eyebrow');
-        if (!quadro || !ponto) return;
-        var tinta = filme.querySelector('.lh-filme-tinta'), role = filme.querySelector('.lh-filme-role');
+        if (!quadro) return;
+        var tinta = filme.querySelector('.lh-filme-tinta'), abre = filme.querySelector('.lh-filme-abre');
         var o = { p: 0 };
         function iris() {
-          var q = quadro.getBoundingClientRect(), e = ponto.getBoundingClientRect();
-          var cx = e.left + 3.5 - q.left, cy = e.top + e.height / 2 - q.top;
-          var dx = Math.max(cx, q.width - cx), dy = Math.max(cy, q.height - cy);
-          var r = 3.5 + (Math.hypot(dx, dy) - 3.5) * (1 - o.p);
-          quadro.style.clipPath = o.p <= 0 ? '' : 'circle(' + r.toFixed(1) + 'px at ' + cx.toFixed(1) + 'px ' + cy.toFixed(1) + 'px)';
+          var w = quadro.offsetWidth, h = quadro.offsetHeight, R = Math.hypot(w, h) / 2;
+          var r = 9 + (R - 9) * o.p;
+          quadro.style.clipPath = o.p >= 1 ? '' : 'circle(' + r.toFixed(1) + 'px at 50% 50%)';
         }
-        gsap.timeline({ scrollTrigger: { trigger: filme, start: 'top top+=60', end: function () { return '+=' + filme.offsetHeight; }, pin: true, pinSpacing: false, scrub: true, invalidateOnRefresh: true } })
-          .to(role, { opacity: 0, duration: .06, ease: 'none' }, 0)
-          .to(o, { p: 1, duration: .85, ease: 'power2.in', onUpdate: iris }, 0)
-          .to(tinta, { opacity: 1, duration: .2, ease: 'none' }, .6)
-          .to(filme, { opacity: 0, duration: .1, ease: 'none' }, .88);
+        iris();
+        gsap.set(tinta, { opacity: 1 });
+        gsap.timeline({ scrollTrigger: { trigger: filme, start: 'top top+=60', end: function () { return '+=' + Math.round(window.innerHeight * 1.1); }, pin: true, scrub: true, invalidateOnRefresh: true, onRefresh: iris,
+            // quem chega ao filme pela rolagem vê a história do começo
+            onEnter: function () { var v = document.getElementById('lh-filme-video'); if (v) { v.currentTime = 0; } } } })
+          .to(abre.querySelector('span'), { opacity: 0, y: -10, duration: .1, ease: 'none' }, 0)
+          .to(o, { p: 1, duration: .5, ease: 'power2.inOut', onUpdate: iris }, 0)
+          .to(tinta, { opacity: 0, duration: .3, ease: 'none' }, .15)
+          .to({}, { duration: .5 }, .5);
       })();
 
       // 3. Três toques: a seção fica presa enquanto a rolagem passa os
