@@ -157,12 +157,15 @@
   .lh-filme ~ .lh-hero:not(.lh-visto) .lh-hero-after,
   .lh-filme ~ .lh-hero:not(.lh-visto) .lh-phone-stage { animation-play-state: paused; }
   @media (max-width: 700px) {
-    .lh-filme video { height: min(177.78vw, calc(100svh - 60px)); }
+    /* filme + faixa do botão cabem na primeira tela; contain não corta nada (as sobras ficam no mesmo fundo escuro do filme) */
+    .lh-filme video { height: min(177.78vw, calc(100svh - 60px - 80px)); object-fit: contain; }
     .lh-filme-ctl { right: 12px; bottom: 12px; gap: 8px; }
     .lh-filme-ctl button { min-height: 40px; padding: 0 14px; font-size: 13px; }
     .lh-filme-ctl { top: 12px; bottom: auto; }
-    .lh-filme-cta { left: 50%; bottom: 20px; transform: translateX(-50%); }
-    .lh-filme-cta:hover { transform: translateX(-50%) translateY(-2px); }
+    /* No celular o botão sai de cima do filme (cobria a régua e a legenda) e vai pra faixa logo abaixo */
+    .lh-filme { display: flex; flex-direction: column; align-items: center; }
+    .lh-filme video { width: 100%; }
+    .lh-filme-cta { position: static; margin: 14px 0 18px; }
   }
 
   /* ── 1. Hero ─────────────────────────────────────────────────────── */
@@ -870,9 +873,8 @@
   <section class="lh-filme" aria-label="Filme: O sábado refém">
     <video id="lh-filme-video" autoplay muted loop playsinline preload="metadata"
            poster="/videos/manifesto-16x9.jpg"
+           data-src-vertical="/videos/manifesto-9x16.mp4" data-src-horizontal="/videos/manifesto-16x9.mp4"
            aria-label="Sábado, 10h: lotado. 11h: deixa o carro, volta às 14h. O carro fica pronto às 14h40 e o sábado acabou. Sua vez tem hora: entra às 11h, pronto ao meio-dia, o resto do sábado é seu. A Loov não lava carros. Devolve tempo. Chegou. Lavou. Vazou.">
-      <source src="/videos/manifesto-9x16.mp4" type="video/mp4" media="(max-width: 700px)">
-      <source src="/videos/manifesto-16x9.mp4" type="video/mp4">
     </video>
     <a href="<%= new_user_registration_path %>" class="lh-btn lh-btn--primary lh-filme-cta">
       Começar agora
@@ -892,7 +894,16 @@
       var v = document.getElementById('lh-filme-video');
       if (!v) return;
       var som = document.getElementById('lh-filme-som'), pausa = document.getElementById('lh-filme-pausa');
-      if (window.matchMedia('(max-width: 700px)').matches) v.poster = '/videos/manifesto-9x16.jpg';
+      // O arquivo é escolhido aqui, e não com <source media>, porque o Safari do
+      // iPhone ignora o media e tocava o filme horizontal cortado na tela em pé.
+      var celular = window.matchMedia('(max-width: 700px)').matches;
+      if (celular) v.poster = '/videos/manifesto-9x16.jpg';
+      v.src = celular ? v.dataset.srcVertical : v.dataset.srcHorizontal;
+      // Rede de segurança: se o vídeo carregado não tiver o formato da caixa, mostra inteiro em vez de cortar
+      v.addEventListener('loadedmetadata', function () {
+        var caixa = v.clientWidth / v.clientHeight, filme = v.videoWidth / v.videoHeight;
+        if (filme && Math.abs(caixa - filme) / filme > 0.15) v.style.objectFit = 'contain';
+      });
       var parado = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       function rotulo() { pausa.textContent = v.paused ? 'Assistir' : 'Pausar'; pausa.setAttribute('aria-pressed', String(v.paused)); }
       if (parado) { v.removeAttribute('autoplay'); v.pause(); }
