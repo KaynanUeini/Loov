@@ -59,7 +59,13 @@ class Owner::OnboardingController < ApplicationController
       params.dig(:car_wash, :uf)
     ].select(&:present?).join(", ")
 
-    @car_wash = current_user.car_washes.build(car_wash_params)
+    # Quem volta de Horários pra Operação (o app deixa) manda este passo de
+    # novo: atualiza o cadastro em andamento em vez de criar outro lava-rápido.
+    @car_wash = cadastro_em_andamento || current_user.car_washes.build
+    dados = car_wash_params
+    # Reenvio sem pino e com o mesmo endereço: fica o pino já confirmado.
+    dados = dados.except(:latitude, :longitude) if dados[:latitude].blank? && @car_wash.address == address
+    @car_wash.assign_attributes(dados)
     @car_wash.address = address
 
     if @car_wash.save
@@ -81,42 +87,76 @@ class Owner::OnboardingController < ApplicationController
     end
   end
 
+  # A tela manda a semana inteira: o dia que não veio marcado está fechado, e
+  # sai da agenda se tinha sido salvo antes. Ou salva tudo, ou nada.
   def save_hours
     @car_wash = current_user.car_washes.find(params[:car_wash_id])
-    params[:hours].each do |day, times|
-      next unless times[:enabled] == "1"
-      hour = @car_wash.operating_hours.find_or_initialize_by(day_of_week: day.to_i)
-      hour.update(
-        opens_at: "#{times[:opens_at]}:00",
-        closes_at: "#{times[:closes_at]}:00"
-      )
+    dias = (params[:hours].presence || {}).each_pair.select { |_, h| h[:enabled] == "1" }
+    return recusa(["Selecione pelo menos um dia de funcionamento."]) if dias.empty?
+
+    OperatingHour.transaction do
+      @car_wash.operating_hours.where.not(day_of_week: dias.map { |dia, _| dia.to_i }).destroy_all
+      dias.each do |dia, h|
+        hour = @car_wash.operating_hours.find_or_initialize_by(day_of_week: dia.to_i)
+        hour.update!(opens_at: "#{h[:opens_at]}:00", closes_at: "#{h[:closes_at]}:00")
+      end
     end
     render json: { success: true }
+  rescue ActiveRecord::RecordInvalid => e
+    recusa(["#{e.record.day_of_week_name}: confira o horário. O fechamento tem que ser depois da abertura."])
   rescue ActiveRecord::RecordNotFound
     render json: { success: false, errors: ["Lava-rápido não encontrado"] }, status: :not_found
   end
 
+  # Ou salva todos os serviços, ou nenhum: um recusado (preço zero, por exemplo)
+  # sumia calado e a tela dizia que tinha dado certo.
   def save_services
     @car_wash = current_user.car_washes.find(params[:car_wash_id])
-    params[:services].each do |_, service|
-      next if service[:title].blank?
-      @car_wash.services.create(
-        title: service[:title].to_s.split.map(&:capitalize).join(" "),
-        category: service[:category],
-        # O que está incluído: "lavagem simples" com aspiração num lava-rápido e
-        # sem no outro é o mesmo título com serviço diferente. Aparece no card
-        # que o cliente vê, então vale já no cadastro.
-        description: service[:description].to_s.strip.presence,
-        price: service[:price].to_f,
-        duration: service[:duration].to_i
-      )
+    servicos = (params[:services].presence || {}).each_pair.map(&:last).reject { |s| s[:title].blank? }
+    return recusa(["Cadastre pelo menos um serviço."]) if servicos.empty?
+
+    Service.transaction do
+      servicos.each do |service|
+        @car_wash.services.create!(
+          title: service[:title].to_s.split.map(&:capitalize).join(" "),
+          category: service[:category],
+          # O que está incluído: "lavagem simples" com aspiração num lava-rápido e
+          # sem no outro é o mesmo título com serviço diferente. Aparece no card
+          # que o cliente vê, então vale já no cadastro.
+          description: service[:description].to_s.strip.presence,
+          price: service[:price].to_f,
+          duration: service[:duration].to_i
+        )
+      end
     end
     render json: { success: true }
+  rescue ActiveRecord::RecordInvalid => e
+    recusa([mensagem_do_servico(e.record)])
   rescue ActiveRecord::RecordNotFound
     render json: { success: false, errors: ["Lava-rápido não encontrado"] }, status: :not_found
   end
 
   private
+
+  # O lava-rápido criado neste assistente e ainda sem horário ou sem serviço.
+  def cadastro_em_andamento
+    car_wash = current_user.car_washes.order(:created_at).first
+    return if car_wash.nil? || (car_wash.operating_hours.any? && car_wash.services.any?)
+    car_wash
+  end
+
+  def recusa(erros)
+    render json: { success: false, errors: erros }, status: :unprocessable_entity
+  end
+
+  def mensagem_do_servico(servico)
+    motivo = if servico.errors.include?(:price)       then "o preço precisa ser maior que zero"
+             elsif servico.errors.include?(:duration) then "a duração precisa ser maior que zero"
+             elsif servico.errors.include?(:category) then "escolha uma categoria da lista"
+             else servico.errors.full_messages.to_sentence
+             end
+    "#{servico.title}: #{motivo}."
+  end
 
   def ensure_owner!
     return if current_user.owner?
