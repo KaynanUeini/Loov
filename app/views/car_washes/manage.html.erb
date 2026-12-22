@@ -910,8 +910,15 @@
   const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
   const nomeMes = ym => MESES[(parseInt(String(ym).split('-')[1], 10) || 1) - 1];
   const calc = { open: false, r: {}, doFinanceiro: {} };
+  // Valor digitado, no formato do parseFloat: "45,90" e "45.90" viram "45.90";
+  // "1.200" e "1.200,50" são milhar. Antes todo ponto era tratado como milhar,
+  // e 45.90 virava R$ 4.590.
+  const valorBr = v => {
+    const t = String(v ?? '').trim();
+    return t.includes(',') || /^\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '').replace(',', '.') : t;
+  };
   const numBr = v => {
-    const t = String(v ?? '').trim().replace(/\./g, '').replace(',', '.');
+    const t = valorBr(v);
     const n = parseFloat(t);
     return t === '' || isNaN(n) ? null : n;
   };
@@ -1767,7 +1774,7 @@
   // re-render a cada tecla tiraria o foco no meio da digitação).
   root.addEventListener('change', e => {
     if (!('hoCusto' in e.target.dataset) || !hoPode()) return;
-    const bruto = e.target.value.trim().replace(/\./g, '').replace(',', '.');
+    const bruto = valorBr(e.target.value);
     const n = parseFloat(bruto);
     if (bruto && (isNaN(n) || n < 0 || n > 1000)) toast('error', 'Informe o custo em reais, por exemplo 8 ou 7,50.');
     ho.st.custo_lavagem = bruto && !isNaN(n) && n > 0 && n <= 1000 ? Math.round(n * 100) / 100 : null;
@@ -1956,7 +1963,7 @@
   function confirmSvc(form) {
     const g = k => form.querySelector(`[data-s=${k}]`).value;
     const category = g('category'), title = g('title').trim(), description = g('description').trim();
-    const p = parseFloat(g('price').replace(/\./g, '').replace(',', '.'));
+    const p = parseFloat(valorBr(g('price')));
     const dur = parseInt(g('duration'), 10);
     if (!category)              return toast('error', 'Selecione uma categoria.');
     if (!title)                 return toast('error', 'Informe o nome do serviço.');
