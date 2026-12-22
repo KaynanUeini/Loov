@@ -21,6 +21,39 @@ module Admin
       }
     end
 
+    # GET /admin/car_washes/parados — donos que criaram a conta e não
+    # terminaram a configuração (mesma regra do onboarding: lava-rápido com
+    # horários e serviços). Fora: contas excluídas e bloqueadas.
+    def parados
+      donos = User.where(role: "owner").where.not("email LIKE ?", "%.invalid")
+      donos = donos.where(blocked_at: nil) if User.column_names.include?("blocked_at")
+      donos = donos.includes(car_washes: [:operating_hours, :services]).order(created_at: :desc)
+
+      render json: donos.filter_map { |u|
+        cw = u.car_washes.min_by(&:created_at)
+        etapa = if cw.nil? then "lava_rapido"
+                elsif cw.operating_hours.empty? then "horarios"
+                elsif cw.services.empty? then "servicos"
+                end
+        next unless etapa
+
+        digitos = u.phone.to_s.gsub(/\D/, "")
+        digitos = "55#{digitos}" if digitos.length.between?(10, 11)
+        {
+          id:         u.id,
+          nome:       u.display_name.presence || u.email.split("@").first,
+          email:      u.email,
+          telefone:   u.phone.presence,
+          whatsapp:   (digitos.length >= 12 ? digitos : nil),
+          lava:       cw&.name,
+          cidade:     cw&.cidade,
+          etapa:      etapa,
+          criado_em:  u.created_at.iso8601,
+          dias:       (Date.current - u.created_at.to_date).to_i
+        }
+      }
+    end
+
     def show
       cw    = CarWash.find(params[:id])
       owner = cw.user

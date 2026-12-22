@@ -289,6 +289,7 @@ Rails.application.routes.draw do
     end
 
     resources :car_washes, only: [:index, :show] do
+      collection { get :parados }
       member do
         patch :deactivate
         patch :activate

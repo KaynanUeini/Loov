@@ -72,6 +72,10 @@
     .r-ag { grid-template-columns: 40px minmax(0, 1.3fr) minmax(0, 1.1fr) 120px 150px 100px 110px; }
     .r-us { grid-template-columns: 40px minmax(0, 1.4fr) 120px 110px 90px 110px 130px; }
     .r-cw { grid-template-columns: 40px minmax(0, 1.4fr) 90px 90px 120px 110px 120px; }
+    .r-pd { grid-template-columns: 40px minmax(0, 1.4fr) minmax(0, 1fr) 90px 220px; }
+    .pd-etapa { font-size: 13px; color: var(--graphite); }
+    .pd-etapa b { display: block; font-weight: 600; color: var(--ink); }
+    .cel small.pd-sm { display: none; }
     .r-fin { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.1fr) 130px 110px 110px 110px; }
     /* ── Financeiro ────────────────────────────────────────────────────── */
     .fin-nums { display: grid; grid-template-columns: 1.35fr repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
@@ -192,6 +196,8 @@
       .feed .row > .h-md, .r-ag > .h-md { display: none; }
       .r-us, .r-cw { grid-template-columns: 40px minmax(0, 1fr) 110px 130px; }
       .r-us > .h-md, .r-cw > .h-md { display: none; }
+      .r-pd { grid-template-columns: 40px minmax(0, 1fr) 90px 200px; }
+      .r-pd > .h-md { display: none; }
       .r-fin { grid-template-columns: minmax(0, 1fr) 110px 110px; }
       .r-fin > .h-md { display: none; }
     }
@@ -207,7 +213,8 @@
       .k .v { font-size: 30px; }
       .fin-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .fin-nums .hero { grid-column: 1 / -1; }
-      .feed .row, .r-ag, .r-us, .r-cw { grid-template-columns: 40px minmax(0, 1fr) auto; }
+      .feed .row, .r-ag, .r-us, .r-cw, .r-pd { grid-template-columns: 40px minmax(0, 1fr) auto; }
+      .cel small.pd-sm { display: block; }
       .r-fin { grid-template-columns: minmax(0, 1fr) auto; }
       .msg { max-width: 92%; }
       .modal-top h2 { font-size: 28px; }
@@ -271,6 +278,16 @@
     <%# ── Lava-rápidos ────────────────────────────────────────────── %>
     <section data-view="lava-rapidos" hidden>
       <div class="head"><div><div class="mono">Parceiros</div><h1>Lava-rápidos</h1></div></div>
+      <%# Donos que criaram a conta e pararam no meio da configuração. Só
+          aparece quando há algum; o botão abre o WhatsApp com a mensagem pronta. %>
+      <div id="pd-bloco" hidden>
+        <div class="sec" style="margin-top:28px">
+          <div><div class="mono">Cadastros parados</div><h2 style="margin:6px 0 0;font-size:22px">Donos que não terminaram</h2></div>
+          <span class="mono" id="pd-n"></span>
+        </div>
+        <div class="list" id="pd-lista"></div>
+          <div class="mono" style="margin-top:40px">Todos os lava-rápidos</div>
+      </div>
       <div class="sec" style="margin-top:28px">
         <div class="tools" style="margin:0">
           <label class="busca"><span data-ic="search"></span><input id="cw-busca" type="search" placeholder="Buscar por nome ou dono" aria-label="Buscar lava-rápido"></label>
@@ -279,6 +296,7 @@
         <span class="mono" id="cw-n"></span>
       </div>
       <div class="list" id="cw-lista"></div>
+
     </section>
 
     <%# ── Usuários ────────────────────────────────────────────────── %>
@@ -628,6 +646,41 @@
   function carregaLavas() {
     carregando($('cw-lista'));
     getJSON('/admin/car_washes').then(function (d) { cw.lista = d; pintaLavas(); }).catch(function (e) { falha($('cw-lista'), e.message, 'lava-rapidos'); });
+    carregaParados();
+  }
+
+  // ── Cadastros parados ─────────────────────────────────────────────────
+  var ETAPA = {
+    lava_rapido: ['Parou no começo', 'ainda não criou o lava-rápido'],
+    horarios:    ['Faltam os horários', 'lava-rápido criado, sem horários'],
+    servicos:    ['Faltam os serviços', 'horários prontos, sem serviços']
+  };
+  function msgParado(u, primeiro) {
+    var oi = 'Oi, ' + primeiro + '! Aqui é da Loov. ';
+    var meio = u.etapa === 'horarios' ? 'Vi que você cadastrou ' + (u.lava ? 'o ' + u.lava : 'seu lava-rápido') + ' na Loov e falta colocar os horários.'
+      : u.etapa === 'servicos' ? 'Vi que você cadastrou ' + (u.lava ? 'o ' + u.lava : 'seu lava-rápido') + ' na Loov e falta colocar os serviços e preços.'
+      : 'Vi que você criou sua conta e ainda não cadastrou seu lava-rápido.';
+    return oi + meio + ' Quer ajuda pra terminar? Leva uns 15 minutos.';
+  }
+  function carregaParados() {
+    getJSON('/admin/car_washes/parados').then(function (d) {
+      if (!Array.isArray(d)) throw new Error('Resposta inválida');
+      $('pd-bloco').hidden = !d.length;
+      $('pd-n').textContent = d.length + (d.length === 1 ? ' dono' : ' donos');
+      $('pd-lista').innerHTML = d.map(function (u) {
+        var e = ETAPA[u.etapa] || ETAPA.lava_rapido, primeiro = String(u.nome || '').split(' ')[0];
+        var msg = msgParado(u, primeiro);
+        var acao = u.whatsapp
+          ? '<a class="pill sm dark" target="_blank" rel="noopener" href="https://wa.me/' + u.whatsapp + '?text=' + encodeURIComponent(msg) + '">WhatsApp</a>'
+          : '<a class="pill sm" href="mailto:' + esc(u.email) + '?subject=' + encodeURIComponent('Seu cadastro na Loov') + '&body=' + encodeURIComponent(msg) + '">E-mail</a>';
+        return '<div class="row r-pd"><span class="av">' + iniciais(u.nome) + '</span>' +
+          '<span class="cel"><b>' + esc(u.nome) + '</b><small>' + esc(u.telefone || u.email) + (u.lava ? ' · ' + esc(u.lava) : '') + (u.cidade ? ' · ' + esc(u.cidade) : '') + '</small>' +
+          '<small class="pd-sm">' + e[0] + ' · ' + (u.dias === 0 ? 'hoje' : 'há ' + u.dias + (u.dias === 1 ? ' dia' : ' dias')) + '</small></span>' +
+          '<span class="pd-etapa h-md"><b>' + e[0] + '</b>' + e[1] + '</span>' +
+          '<span class="when h-sm">' + (u.dias === 0 ? 'hoje' : u.dias === 1 ? 'há 1 dia' : 'há ' + u.dias + ' dias') + '</span>' +
+          '<span class="acts-row">' + acao + '</span></div>';
+      }).join('');
+    }).catch(function () { $('pd-bloco').hidden = true; });
   }
   function pintaLavas() {
     var q = cw.busca.toLowerCase(), l = cw.lista.filter(function (c) {
