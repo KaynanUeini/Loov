@@ -271,7 +271,14 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function icon(n, size) { return window.feather && feather.icons[n] ? feather.icons[n].toSvg({ width: size, height: size }) : ''; }
   function titleCase(s) { return s.trim().split(/\s+/).map(function (w) { return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase(); }).join(' '); }
-  function parsePrice(t) { var n = Number(String(t).replace(/\./g, '').replace(',', '.')); return isFinite(n) ? n : NaN; }
+  // "45,90" e "45.90" valem 45.90; "1.200" e "1.200,50" são milhar. Antes todo
+  // ponto era tratado como milhar, e 45.90 virava R$ 4.590.
+  function parsePrice(t) {
+    t = String(t).trim();
+    if (t.indexOf(',') >= 0 || /^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '').replace(',', '.');
+    var n = t === '' ? NaN : Number(t);
+    return isFinite(n) ? n : NaN;
+  }
   function money(n) { return 'R$ ' + (Number(n) || 0).toFixed(2).replace('.', ',').replace(/,00$/, ''); }
 
   var st = { step: 1, carWashId: null, capacity: 1, employees: 1, days: {}, services: [], saving: false };
@@ -488,7 +495,7 @@
         category: s.category ? '' : 'Escolha a categoria.',
         title: s.title.trim() ? '' : 'Informe o serviço.',
         description: s.description.trim() ? '' : 'Diga o que está incluído.',
-        price: s.price !== '' && parsePrice(s.price) >= 0 ? '' : 'Preço inválido.',
+        price: parsePrice(s.price) > 0 ? '' : 'O preço precisa ser maior que zero.',
         duration: Number(s.duration) > 0 ? '' : 'Duração inválida.'
       };
       Object.keys(e).forEach(function (k) {

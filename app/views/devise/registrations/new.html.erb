@@ -14,6 +14,12 @@
   Tipo editorial enorme e uma faixa correndo embaixo — referência wiemer;
   um acento só sobre escuro — Spotify; uma ideia por tela — Apple.
 
+  Conta do dono (.sx.is-dono, só no passo 2 com perfil de dono): voltar e
+  "Entrar" no topo e passos com nome (Perfil / Conta). Na metade escura, os
+  benefícios ficam até ele digitar a primeira letra do nome do lava-rápido;
+  aí o card, como o cliente vê na home, entra no lugar (.tem-nome). Apagou o
+  nome, os benefícios voltam.
+
   ?role=owner (link "Cadastrar meu lava-rápido" da landing) abre direto no
   passo 2 do dono. Erro de validação volta no passo 2 com o perfil escolhido.
 %>
@@ -25,6 +31,7 @@
 %>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@1,9..144,500..700,0..100,0..1&display=swap">
 <%= render "shared/curvas" %>
+<%= render "shared/loov_logos" %>
 <style>
   /* Mesmo visual da home e do Entrar: curvas de nível nas duas metades
      (shared/_curvas) e a palavra do meio na fonte de destaque. */
@@ -125,6 +132,50 @@
   .sx-alt a:hover { color: var(--coral-500) !important; }
   .sx-formerr { display: flex; gap: 8px; margin-bottom: 18px; padding: 12px 14px; border-radius: 14px; background: #f6d4d4; color: var(--rose-500, #c0392b); font-size: 13.5px; font-weight: 600; line-height: 1.4; }
 
+  /* ── Conta do dono (passo 2) ─────────────────────────────────────── */
+  .sx-dono-cab, .sx-prog-lab, .sx-poster { display: none; }
+  .sx.is-dono .sx-back, .sx.is-dono .sx-alt, .sx.is-dono .sx-step-lab, .sx.is-dono .sx-sub,
+  .sx.is-dono .sx-mobile-head { display: none; }
+  .sx.is-dono .sx-wrap { max-width: 448px; }
+  /* Metade escura até o fim da página: o body tem overflow-x hidden, o sticky
+     não gruda e sobrava uma faixa vazia em tela baixa. O vão é o mesmo que o
+     space-between dava: linha de cima, manchete e benefícios não saem do lugar. */
+  .sx.is-dono .sx-stage { align-self: stretch; position: relative; top: 0; height: auto; justify-content: flex-start; --sobra: calc(100vh - 60px - 104px - 18px - 210px - 2.76 * clamp(44px, 5.2vw, 100px)); gap: max(24px, calc(var(--sobra) / 2)); }
+  .sx.is-dono .sx-top { height: 18px; line-height: 18px; }
+  .sx.is-dono .sx-pe { position: relative; height: 210px; }
+  .sx.is-dono .sx-perks { transition: opacity .25s ease; }
+  .sx.is-dono.tem-nome .sx-perks { opacity: 0; }
+  .sx.is-dono .sx-dono-cab { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; font-size: 14.5px; color: var(--graphite); }
+  .sx-dono-back { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--sand); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; transition: background .15s; }
+  .sx-dono-back:hover { background: var(--stone); }
+  .sx-dono-back:focus-visible { outline: 3px solid var(--coral-500); outline-offset: 2px; }
+  .sx-dono-cab a { display: inline-block; padding: 12px 0 12px 4px; color: var(--ink) !important; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+  .sx.is-dono .sx-prog { margin-bottom: 8px; }
+  .sx.is-dono .sx-prog-lab { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 26px; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--graphite); }
+  .sx-prog-lab b { color: var(--ink); font-weight: 700; }
+  .sx.is-dono .sx-title { margin-bottom: 20px !important; }
+  .sx.is-dono .sx-par { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+  .sx.is-dono .sx-phone-dica, .sx.is-dono .sx-note { color: var(--graphite); }
+  .sx.is-dono .sx-forca { display: flex; align-items: center; flex-wrap: wrap; column-gap: 12px; margin-top: 8px; }
+  .sx.is-dono .sx-forca .sx-meter { flex: 1 0 150px; margin: 0; }
+  .sx.is-dono .sx-forca .sx-meter-txt { margin: 0; }
+  .sx.is-dono .sx-terms input { width: 24px; height: 24px; }
+  /* Card do lava-rápido: o mesmo pôster claro da home do cliente (ch-poster).
+     Preso no pé e crescendo pra cima, sem empurrar a manchete. */
+  .sx.is-dono .sx-poster { position: absolute; left: 0; bottom: 0; display: flex; flex-direction: column; justify-content: space-between; width: 320px; max-width: 100%; height: clamp(210px, calc(210px + var(--sobra) * .4), 330px); padding: 18px; border-radius: 24px; background: var(--sand); color: var(--ink); opacity: 0; visibility: hidden; transform: translateY(18px); transition: opacity .25s ease, transform .35s cubic-bezier(.2,.8,.2,1), visibility 0s .25s; }
+  .sx.is-dono.tem-nome .sx-poster { opacity: 1; visibility: visible; transform: none; transition-delay: .12s, .12s, 0s; }
+  .sx-poster-selo { width: 96px; height: 96px; padding: 10px; border-radius: 22px; background: var(--paper); box-shadow: 0 10px 24px -14px rgba(40,35,28,.35); }
+  .sx-poster-selo svg { display: block; width: 100%; height: 100%; }
+  .sx-poster small { display: block; font-size: 13px; line-height: 1.4; color: var(--graphite); }
+  .sx-poster-nome { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; margin: 5px 0 4px; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 26px; line-height: 1.1; letter-spacing: -.7px; }
+  .sx-poster-preco { display: inline-block; margin-top: 11px; padding: 5px 12px; border: 1px dashed var(--ash); border-radius: 100px; font-size: 12px; color: var(--graphite); }
+
+  @media (max-height: 780px) {
+    .sx-poster-selo { width: 68px; height: 68px; padding: 7px; border-radius: 17px; }
+    .sx-poster-nome { -webkit-line-clamp: 1; font-size: 23px; }
+    .sx-poster-preco { margin-top: 8px; padding: 3px 11px; }
+  }
+
   /* ── Celular: vira a tela do app ─────────────────────────────────── */
   @media (max-width: 900px) {
     .sx { grid-template-columns: 1fr; }
@@ -134,11 +185,17 @@
     .sx-mobile-head h2 { margin: 0 !important; font-family: 'Space Grotesk', sans-serif !important; font-weight: 700; font-size: 30px; line-height: 1.08; letter-spacing: -0.03em; color: var(--ink) !important; }
     .sx-mobile-head em { font-family: 'Fraunces', Georgia, serif; font-style: italic; font-weight: 600; font-variation-settings: 'SOFT' 100, 'WONK' 1, 'opsz' 144; color: var(--coral-500); }
     .sx-title { font-size: 28px; }
+    .sx.is-dono .sx-panel { padding-top: 18px; }
+    .sx.is-dono .sx-title { font-size: clamp(28px, 8.6vw, 34px); }
+  }
+  @media (max-width: 480px) {
+    .sx.is-dono .sx-par { display: block; }
   }
   @media (prefers-reduced-motion: reduce) {
     .sx-kinetic span, .sx-perks li { animation: none; opacity: 1; transform: none; filter: none; }
     .sx-stage::before { animation: none; }
     .sx-step.is-on { animation: none; }
+    .sx.is-dono .sx-perks, .sx.is-dono .sx-poster { transition: none; }
   }
 </style>
 
@@ -150,8 +207,19 @@
     <div>
       <h1 class="sx-kinetic" id="sx-kinetic"><span>Sem fila.</span><span>Sem espera.</span><span>Só brilho.</span></h1>
     </div>
-    <div>
+    <div class="sx-pe">
       <ul class="sx-perks" id="sx-perks"></ul>
+      <%# Conta do dono: o card que o cliente vai ver, com o nome digitado.
+          Só aparece depois da primeira letra (.tem-nome). %>
+      <div class="sx-poster">
+        <div class="sx-poster-selo" id="sx-poster-selo"></div>
+        <div>
+          <small>Horário</small>
+          <span class="sx-poster-nome" id="sx-poster-nome"></span>
+          <small>Seu bairro</small>
+          <span class="sx-poster-preco">Seu preço aqui</span>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -159,7 +227,13 @@
     <canvas class="curvas" data-curvas="claro"></canvas>
     <div class="sx-wrap">
       <div class="sx-mobile-head"><h2>Seu carro <em>limpo</em>,<br>sem fila.</h2></div>
+      <%# Topo da conta do dono: voltar para o perfil e entrar. %>
+      <div class="sx-dono-cab">
+        <button type="button" class="sx-dono-back" id="sx-dono-back" aria-label="Trocar perfil"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg></button>
+        <span>Já tem conta? <%= link_to "Entrar", new_session_path(resource_name) %></span>
+      </div>
       <div class="sx-prog"><i class="is-on"></i><i id="sx-prog2"></i></div>
+      <div class="sx-prog-lab"><span>Perfil</span><b>Conta</b></div>
 
       <%# ── Passo 1 ── %>
       <div class="sx-step" id="sx-step1">
@@ -194,6 +268,7 @@
         <%= form_for(resource, as: resource_name, url: registration_path(resource_name), html: { id: "sx-form", novalidate: true, data: { turbo: false } }) do |f| %>
           <%= f.hidden_field :role, id: "sx-role", value: picked_role || "client" %>
 
+          <div class="sx-par">
           <div class="sx-field" data-only="owner">
             <label class="sx-label" for="sx-cwname">Nome do lava-rápido</label>
             <input type="text" class="sx-input" id="sx-cwname" placeholder="Ex.: Lava Rápido do Zé" autocomplete="organization" maxlength="80">
@@ -204,6 +279,7 @@
             <%= f.label :full_name, "Seu nome", class: "sx-label" %>
             <%= f.text_field :full_name, class: "sx-input#{' is-err' if err.(:full_name)}", id: "sx-name", placeholder: "Seu nome completo", autocomplete: "name" %>
             <div class="sx-ferr" data-for="sx-name"><%= err.(:full_name) %></div>
+          </div>
           </div>
 
           <div class="sx-field">
@@ -233,8 +309,10 @@
               <%= f.password_field :password, class: "sx-input#{' is-err' if err.(:password)}", id: "sx-pass", placeholder: "Mínimo #{min_pass} caracteres", autocomplete: "new-password" %>
               <button type="button" class="sx-eye" id="sx-eye" aria-label="Mostrar senha" aria-controls="sx-pass" aria-pressed="false"></button>
             </div>
-            <div class="sx-meter" id="sx-meter" data-lvl="0" aria-hidden="true"><i></i><i></i><i></i></div>
-            <div class="sx-meter-txt" id="sx-meter-txt"></div>
+            <div class="sx-forca">
+              <div class="sx-meter" id="sx-meter" data-lvl="0" aria-hidden="true"><i></i><i></i><i></i></div>
+              <div class="sx-meter-txt" id="sx-meter-txt"></div>
+            </div>
             <div class="sx-ferr" data-for="sx-pass"><%= err.(:password) %></div>
           </div>
           <%# Confirmação = a própria senha (o olho já permite conferir). %>
@@ -302,7 +380,21 @@
     $('sx-step1').classList.toggle('is-on', step === 1);
     $('sx-step2').classList.toggle('is-on', step === 2);
     $('sx-prog2').classList.toggle('is-on', step === 2);
+    root.classList.toggle('is-dono', step === 2 && role === 'owner');
   }
+
+  // ── Card do lava-rápido (conta do dono) ───────────────────────────────────
+  // Escuta o nome: na primeira letra o card entra no lugar dos benefícios; sem
+  // nome, eles voltam. O logo é o de prévia da home: sai do nome, então segue
+  // igual depois. Ao apagar, o conteúdo fica até o card terminar de sumir.
+  function paintPoster() {
+    var nome = $('sx-cwname').value.trim();
+    root.classList.toggle('tem-nome', !!nome);
+    if (!nome) return;
+    $('sx-poster-nome').textContent = nome;
+    $('sx-poster-selo').innerHTML = window.LoovLogos ? LoovLogos.logoOf({ name: nome }) : '';
+  }
+  $('sx-cwname').addEventListener('input', paintPoster);
   function pick(r, focus) {
     role = r;
     document.querySelectorAll('.sx-role').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.role === r ? 'true' : 'false'); });
@@ -328,7 +420,9 @@
     });
     b.addEventListener('mouseleave', function () { clearTimeout(hoverT); });
   });
-  $('sx-back').addEventListener('click', function () { show(1); var b = document.querySelector('.sx-role[data-role="' + role + '"]'); if (b) b.focus(); });
+  function voltar() { show(1); var b = document.querySelector('.sx-role[data-role="' + role + '"]'); if (b) b.focus(); }
+  $('sx-back').addEventListener('click', voltar);
+  $('sx-dono-back').addEventListener('click', voltar);
 
   // ── Máscaras ──────────────────────────────────────────────────────────────
   function maskPhone(t) {
@@ -422,5 +516,6 @@
   if (START_ROLE) { pick(START_ROLE, false); }
   else { paintStage('client'); show(1); }
   try { var saved = localStorage.getItem('loov_pending_car_wash_name'); if (saved && !$('sx-cwname').value) $('sx-cwname').value = saved; } catch (x) {}
+  paintPoster();
 })();
 </script>
