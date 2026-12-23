@@ -62,6 +62,37 @@ class Service < ApplicationRecord
   # limites só evitam preço zerado e erro de digitação absurdo (10000%).
   validates :last_minute_pct, numericality: { only_integer: true, greater_than: -100, less_than_or_equal_to: 1000 }
 
+  # ── ESCRITA ───────────────────────────────────────────────────────────────
+  # Uma regra só pra todas as telas do site e do app. Só mexe no que mudou:
+  # serviço antigo fica como está até o dono editar o nome ou a descrição.
+  before_validation :arruma_escrita
+
+  LIGACOES = %w[a à ao aos às as com da das de do dos e em na nas no nos o os ou para por pra sem].freeze
+  # Siglas do ramo, reconhecidas mesmo digitadas em minúsculas.
+  SIGLAS = %w[PPF SUV SUVS LED UV PU VIP].freeze
+
+  # "lavagem de motor" => "Lavagem de Motor"; "APLICAÇÃO DE PPF" => "Aplicação de PPF".
+  def self.arruma_titulo(texto)
+    texto    = texto.to_s.squish
+    gritando = texto == texto.upcase
+    texto.gsub(/[[:alnum:]]+/) do |palavra|
+      antes, depois = $~.pre_match, $~.post_match
+      minuscula = palavra.downcase
+      if SIGLAS.include?(palavra.upcase) then palavra.upcase
+      elsif palavra.match?(/\d/) then palavra                         # 3M, N1, 30min
+      elsif antes.match?(/[[:alnum:]][-'’]\z/) then minuscula         # lava-rápido, d'água
+      elsif antes.present? && depois.present? && LIGACOES.include?(minuscula) then minuscula
+      elsif !gritando && palavra.length.between?(2, 3) && palavra == palavra.upcase then palavra
+      else palavra.capitalize
+      end
+    end
+  end
+
+  # Só a primeira letra: o resto é o texto do dono.
+  def self.arruma_descricao(texto)
+    texto.to_s.strip.sub(/\A[[:alpha:]]/, &:upcase).presence
+  end
+
   # Preço fixo por serviço (versão anterior) — substituído pelo ajuste em %.
   self.ignored_columns += ["last_minute_price"]
 
@@ -81,5 +112,12 @@ class Service < ApplicationRecord
     cat = category.to_s.strip
     return cat == WASH_CATEGORY if cat.present?
     title.to_s.downcase.include?("lavagem")
+  end
+
+  private
+
+  def arruma_escrita
+    self.title       = self.class.arruma_titulo(title)          if title_changed?
+    self.description = self.class.arruma_descricao(description) if description_changed?
   end
 end

@@ -423,7 +423,18 @@
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function icon(n, size) { return window.feather && feather.icons[n] ? feather.icons[n].toSvg({ width: size, height: size }) : ''; }
-  function titleCase(s) { return s.trim().split(/\s+/).map(function (w) { return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase(); }).join(' '); }
+  // Prévia do nome do serviço. Quem grava é o servidor (Service.arruma_titulo).
+  var LIGACOES = ' <%= Service::LIGACOES.join(" ") %> ', SIGLAS = ' <%= Service::SIGLAS.join(" ") %> ';
+  function titleCase(s) {
+    var t = s.trim().split(/\s+/), gritando = s === s.toUpperCase();
+    return t.map(function (w, i) {
+      var b = w.toLowerCase(), c = w.toUpperCase();
+      if (SIGLAS.indexOf(' ' + c + ' ') >= 0) return c;
+      if (i > 0 && i < t.length - 1 && LIGACOES.indexOf(' ' + b + ' ') >= 0) return b;
+      if (/\d/.test(w) || (!gritando && w === c && w.length > 1 && w.length < 4)) return w;
+      return c.charAt(0) + b.slice(1);
+    }).join(' ');
+  }
   // "45,90" e "45.90" valem 45.90; "1.200" e "1.200,50" são milhar. Antes todo
   // ponto era tratado como milhar, e 45.90 virava R$ 4.590.
   function parsePrice(t) {
@@ -755,7 +766,7 @@
     });
     if (errs) { var f = document.querySelector('#ob-svcs .is-aberto .is-err') || document.querySelector('#ob-svcs .is-err'); if (f) { abre(f.closest('[data-svc]').dataset.svc); f.focus(); } return; }
     var payload = {};
-    st.services.forEach(function (s, i) { payload[i] = { title: titleCase(s.title), category: s.category, description: s.description.trim(), price: parsePrice(s.price), duration: Number(s.duration) }; });
+    st.services.forEach(function (s, i) { payload[i] = { title: s.title.trim(), category: s.category, description: s.description.trim(), price: parsePrice(s.price), duration: Number(s.duration) }; });
     saving(true);
     post('<%= owner_onboarding_services_path %>', { car_wash_id: st.carWashId, services: payload })
       .then(function (res) {

@@ -134,4 +134,21 @@ class CadastroDoDonoTest < ActionDispatch::IntegrationTest
     assert_not final["needs_onboarding"]
     assert_nil final["cadastro"]
   end
+
+  test "nome e descrição saem arrumados na configuração e em Meu negócio" do
+    id = cria["car_wash_id"]
+    manda owner_onboarding_hours_path, car_wash_id: id, hours: { "1" => dia }
+    manda owner_onboarding_services_path, car_wash_id: id,
+          services: { "0" => servico("lavagem de motor", 45).merge(description: "externa e PPF") }
+    s = CarWash.find(id).services.first
+    assert_equal ["Lavagem de Motor", "Externa e PPF"], [s.title, s.description]
+
+    novo = { title: "aplicação de ppf", category: "Outros", description: "capô e teto", price: 900, duration: 120 }
+    patch car_wash_path(id), params: { car_wash: { services_attributes: { "0" => novo } } }, as: :json
+    assert_response :success
+    patch owner_car_wash_path, params: { car_wash: { services_attributes: { "0" => novo.merge(title: "cera líquida") } } }, as: :json
+    assert_response :success
+    assert_equal ["Aplicação de PPF", "Cera Líquida", "Lavagem de Motor"], CarWash.find(id).services.pluck(:title).sort
+    assert_equal ["Capô e teto", "Externa e PPF"], CarWash.find(id).services.pluck(:description).uniq.sort
+  end
 end

@@ -117,12 +117,12 @@ class Owner::OnboardingController < ApplicationController
     Service.transaction do
       servicos.each do |service|
         @car_wash.services.create!(
-          title: service[:title].to_s.split.map(&:capitalize).join(" "),
+          title: service[:title],
           category: service[:category],
           # O que está incluído: "lavagem simples" com aspiração num lava-rápido e
           # sem no outro é o mesmo título com serviço diferente. Aparece no card
           # que o cliente vê, então vale já no cadastro.
-          description: service[:description].to_s.strip.presence,
+          description: service[:description],
           price: service[:price].to_f,
           duration: service[:duration].to_i
         )
