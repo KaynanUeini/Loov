@@ -29,7 +29,7 @@ module Owner
                             .where(status: "confirmed")
                             .joins(:service)
                             .where(scheduled_at: Date.today..date.end_of_month)
-                            .sum("COALESCE(appointments.price_override, services.price) - COALESCE(appointments.commission_amount, 0)").to_f
+                            .sum("COALESCE(appointments.price_override, services.price) - #{Appointment::TAXAS_SQL}").to_f
 
         total_cost = cost&.total.to_f
         profit     = revenue - total_cost

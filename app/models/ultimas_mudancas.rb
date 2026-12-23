@@ -82,7 +82,7 @@ class UltimasMudancas
     return "#{brl(pago)} devolvidos ao cliente (Não fui atendido)" if a.nao_atendido&.contado?
     taxa = a.commission_amount.to_f
     if taxa.positive?
-      "#{brl(a.receita_falta)} ficam com você (#{brl(pago)} pagos no app, menos #{brl(taxa)} da Loov) · entra no faturado"
+      "#{brl(a.receita_falta)} ficam com você (#{brl(pago)} pagos no app, menos #{brl(taxa)} da Loov e #{brl(a.taxa_pagamento)} do pagamento) · entra no faturado"
     else
       "os #{brl(pago)} do sinal ficam com você · entra no faturado"
     end

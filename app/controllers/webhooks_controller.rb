@@ -82,6 +82,8 @@ class WebhooksController < ApplicationController
     return unless appointment
 
     Rails.logger.info("Stripe: PaymentIntent #{intent.id} pago — appointment ##{appointment.id} (#{appointment.status})")
+    # Cartão capturado ou Pix pago: a taxa estimada vira a que o Stripe cobrou.
+    appointment.registrar_taxa_real!
     return unless appointment.pix?
     unless valor_confere?(intent, appointment)
       Rails.logger.error("Stripe: Pix #{intent.id} com valor/moeda diferente do pedido ##{appointment.id} " \

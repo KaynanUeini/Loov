@@ -163,7 +163,8 @@ class FinancialReport
         falta      = a.status == "no_show"
         # Falta paga: o bruto é o que o cliente pagou no app.
         gross      = falta ? a.prepayment_amount.to_f : a.effective_price
-        commission = a.commission_amount.to_f
+        # As taxas do Last Minute: a da Loov e a do pagamento (Stripe).
+        commission = a.taxas_total
         local      = a.scheduled_at.in_time_zone
         reward     = a.reward_discount.to_f
         # Quanto a Hora Off tirou (negativo) ou a Hora Pico pôs (positivo),

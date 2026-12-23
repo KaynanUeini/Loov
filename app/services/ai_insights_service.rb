@@ -266,7 +266,7 @@ class AiInsightsService
     valores_ticket_90d = car_wash.appointments
       .where(status: "attended").joins(:service)
       .where(scheduled_at: 90.days.ago..Time.current)
-      .pluck(Arel.sql("COALESCE(appointments.price_override, services.price) - COALESCE(appointments.commission_amount, 0)"))
+      .pluck(Arel.sql("COALESCE(appointments.price_override, services.price) - #{Appointment::TAXAS_SQL}"))
       .map(&:to_f).sort
 
     ticket_medio = if valores_ticket_90d.empty?
@@ -863,7 +863,7 @@ class AiInsightsService
       .where(status: "confirmed")
       .where(scheduled_at: Time.current..7.days.from_now)
       .joins(:service)
-      .sum("COALESCE(appointments.price_override, services.price) - COALESCE(appointments.commission_amount, 0)").to_f
+      .sum("COALESCE(appointments.price_override, services.price) - #{Appointment::TAXAS_SQL}").to_f
 
     total_sales        = fat.sum(Appointment::NET_REVENUE_SQL).to_f
     total_appointments = base.count
@@ -912,7 +912,7 @@ class AiInsightsService
 
     services_perf = base
       .group("services.title")
-      .select("services.title, COUNT(*) AS total_count, SUM(COALESCE(appointments.price_override, services.price) - COALESCE(appointments.commission_amount, 0)) AS total_revenue")
+      .select("services.title, COUNT(*) AS total_count, SUM(COALESCE(appointments.price_override, services.price) - #{Appointment::TAXAS_SQL}) AS total_revenue")
       .order(Arel.sql("total_revenue DESC"))
       .map do |s|
         last_m   = base.where(services: { title: s.title }, scheduled_at: 30.days.ago..Time.current).count
@@ -953,7 +953,7 @@ class AiInsightsService
     end
 
     at_risk_receita_historica = if at_risk_count > 0
-      base.where(user_id: at_risk_user_ids).sum("COALESCE(appointments.price_override, services.price) - COALESCE(appointments.commission_amount, 0)").to_f.round(2)
+      base.where(user_id: at_risk_user_ids).sum("COALESCE(appointments.price_override, services.price) - #{Appointment::TAXAS_SQL}").to_f.round(2)
     else
       0.0
     end

@@ -470,8 +470,8 @@
         (top ? '<div class="fn-op-line"><span class="fn-op-ic">' + icon('award', 15) + '</span><span><small>Serviço que mais rende</small><strong>' + esc(top.title) + '</strong></span><em>' + moneyC(top.revenue) + (top.share != null ? '<small>' + Number(top.share).toFixed(0) + '% do total</small>' : '') + '</em></div>' : '') +
         '<div class="fn-op-line"><span class="fn-op-ic is-lm">' + icon('zap', 15) + '</span><span><small>Last Minute</small><strong>' + (lm.count ? lm.count + (lm.count === 1 ? ' vaga vendida' : ' vagas vendidas') : 'Nenhuma vaga vendida') + '</strong></span><em>' + moneyC(lm.revenue) + (lm.share != null && lm.count ? '<small>' + Number(lm.share).toFixed(0) + '% do total</small>' : '') + '</em></div>' +
         // A taxa Loov às claras: sai do que o cliente pagou no app, nunca do balcão.
-        (fee.total > 0 ? '<div class="fn-op-line"><span class="fn-op-ic">' + icon('percent', 15) + '</span><span><small>Taxa Loov · ' + (fee.pct || 5) + '% do total do Last Minute</small><strong>Pago no app ' + moneyC(fee.prepaid) + ' − taxa ' + moneyC(fee.total) + '</strong></span><em>' + moneyC(fee.net_app) + '<small>seu, do app</small></em></div>' : '') +
-        '<p class="fn-why-note" style="margin:10px 0 0">Agendamento comum não paga taxa. No Last Minute, a Loov fica com ' + (fee.pct || 5) + '% do valor total, descontados da parte paga no app; o que o cliente paga no balcão é todo seu.</p>' +
+        (fee.total > 0 ? '<div class="fn-op-line"><span class="fn-op-ic">' + icon('percent', 15) + '</span><span><small>Taxa Loov · ' + (fee.pct || 5) + '% do total do Last Minute</small><strong>Pago no app ' + moneyC(fee.prepaid) + ' − Loov ' + moneyC(fee.total) + (Number(fee.payment) > 0 ? ' − pagamento ' + moneyC(fee.payment) : '') + '</strong></span><em>' + moneyC(fee.net_app) + '<small>fica com você</small></em></div>' : '') +
+        '<p class="fn-why-note" style="margin:10px 0 0">Agendamento comum não paga taxa. No Last Minute, a Loov fica com ' + (fee.pct || 5) + '% do valor total e o Stripe cobra a taxa do pagamento (cartão ou Pix), as duas descontadas da parte paga no app; o que o cliente paga no lava-rápido é todo seu.</p>' +
       '</div>';
     }
     if (open > 0) out += '<div class="fn-card fn-open"><span class="fn-open-ic">' + icon('calendar', 16) + '</span><div><div class="fn-mono">Em aberto</div><p>Serviços já confirmados que ainda vão acontecer. Entram no lucro quando forem atendidos.</p></div><b>' + moneyC(open) + '</b></div>';
@@ -586,11 +586,12 @@
   }
   // A conta por trás do valor: preço cheio menos o vale e/ou a comissão.
   function contaHtml(a) {
-    var vale = Number(a.reward) || 0, com = Number(a.commission) || 0;
-    if (!vale && !com) return '';
+    var vale = Number(a.reward) || 0, com = Number(a.commission) || 0, pag = Number(a.payment_fee) || 0;
+    if (!vale && !com && !pag) return '';
     var partes = [money(Number(a.gross) + vale)];
     if (vale) partes.push(money(vale) + ' vale');
     if (com) partes.push(money(com) + ' taxa Loov (5%)');
+    if (pag) partes.push(money(pag) + ' pagamento');
     return '<small>' + partes.join(' − ') + '</small>';
   }
   // Os mesmos símbolos do painel do dono: o raio do Last Minute, o presente

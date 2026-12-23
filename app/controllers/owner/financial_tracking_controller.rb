@@ -370,6 +370,7 @@ module Owner
         # Falta paga: o bruto é o que o cliente pagou no app.
         bruto    = falta ? a.prepayment_amount.to_f : (a.price_override || a.service&.price).to_f
         comissao = a.commission_amount.to_f
+        pagamento = a.taxa_pagamento.to_f
         tags = []
         tags << a.rotulo_falta    if falta
         tags << "Avulso"          if a.walk_in?
@@ -387,7 +388,9 @@ module Owner
           # (serviço grátis entra como R$ 0,00), isto só explica a conta.
           reward:     a.reward_discount.to_f.round(2),
           commission: comissao.round(2),
-          value:      (bruto - comissao).round(2),
+          # Taxa do pagamento (Stripe), também só no Last Minute.
+          payment_fee: pagamento.round(2),
+          value:      (bruto - comissao - pagamento).round(2),
           tags:       tags
         }
       end
@@ -525,8 +528,10 @@ module Owner
       lm_count = count.zero? ? 0 : lm.count
       lm_rev   = lm_count.zero? ? 0.0 : lm.sum(Appointment::NET_REVENUE_SQL).to_f
       # Taxa Loov: 5% do total de cada Last Minute, descontada da parte que o
-      # cliente pagou no app. Agendamento comum não paga taxa.
+      # cliente pagou no app; a taxa do pagamento (Stripe) também sai dela.
+      # Agendamento comum não paga taxa.
       taxa     = lm_count.zero? ? 0.0 : lm.sum(:commission_amount).to_f
+      stripe   = lm_count.zero? ? 0.0 : lm.sum(:taxa_pagamento).to_f
       pago_app = lm_count.zero? ? 0.0 : lm.sum(:prepayment_amount).to_f
       # Faltas pagas: entram no faturamento (não no ticket médio, que é de
       # atendimento). As do Last Minute também pagam a taxa da Loov.
@@ -536,6 +541,7 @@ module Owner
       faltas_rec  = faltas_n.zero? ? 0.0 : faltas.sum(Appointment::FALTA_NET_SQL).to_f
       faltas_lm   = faltas.where(appointment_type: "disponivel")
       taxa       += faltas_lm.sum(:commission_amount).to_f if faltas_n.positive?
+      stripe     += faltas_lm.sum(:taxa_pagamento).to_f if faltas_n.positive?
       pago_app   += faltas_lm.sum(:prepayment_amount).to_f if faltas_n.positive?
       {
         attended:   count,
@@ -561,7 +567,8 @@ module Owner
           pct:      (Appointment::COMMISSION_PCT * 100).round,
           total:    taxa.round(2),
           prepaid:  pago_app.round(2),
-          net_app:  (pago_app - taxa).round(2)
+          payment:  stripe.round(2),
+          net_app:  (pago_app - taxa - stripe).round(2)
         }
       }
     end

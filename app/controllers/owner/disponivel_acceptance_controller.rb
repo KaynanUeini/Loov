@@ -299,6 +299,7 @@ module Owner
         service_price:  appointment.effective_price,
         prepayment:     appointment.prepayment_amount,
         commission:     appointment.commission_amount,
+        payment_fee:    appointment.taxa_pagamento,
         owner_net:      appointment.owner_prepayment_net,
         # O que o dono recebe no balcão quando o cliente chega: o serviço menos
         # o que já ficou garantido no cartão. É o "Você recebe" do aceite.

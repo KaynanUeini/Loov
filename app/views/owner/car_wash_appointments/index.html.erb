@@ -388,7 +388,8 @@
         <div class="ag-vr total"><span>Valor total</span><b>${brl(d.price)}</b></div>
         ${d.prepayment_amount ? `<div class="ag-vr"><span>Pago no app pelo cliente</span><b>${brl(d.prepayment_amount)}</b></div>` : ''}
         ${d.commission_amount ? `<div class="ag-vr"><span>Taxa Loov · 5% do total</span><b>− ${brl(d.commission_amount)}</b></div>
-        <div class="ag-vr"><span>Fica com você do app</span><b>${brl(Math.max(0, Number(d.prepayment_amount || 0) - Number(d.commission_amount)))}</b></div>` : ''}
+        ${d.taxa_pagamento ? `<div class="ag-vr"><span>Taxa do pagamento · ${d.metodo_pagamento === 'pix' ? 'Pix' : 'cartão'}</span><b>− ${brl(d.taxa_pagamento)}</b></div>` : ''}
+        <div class="ag-vr"><span>Fica com você do app</span><b>${brl(Math.max(0, Number(d.prepayment_amount || 0) - Number(d.commission_amount) - Number(d.taxa_pagamento || 0)))}</b></div>` : ''}
         ${due != null ? `<div class="ag-vr due"><span>A receber na loja</span><b>${brl(due)}</b></div>` : ''}
       </div>
       <div class="ag-block">

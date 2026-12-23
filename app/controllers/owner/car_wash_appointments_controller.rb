@@ -151,7 +151,9 @@ module Owner
           service_desc:      a.service&.description,
           walk_in_name:      a.walk_in_name,
           created_at:        a.created_at.iso8601,
-          commission_amount: a.commission_amount&.to_f
+          commission_amount: a.commission_amount&.to_f,
+          taxa_pagamento:    a.taxa_pagamento&.to_f,
+          metodo_pagamento:  a.metodo_pagamento
         )
       end
       hash

@@ -25,6 +25,9 @@ class Appointment < ApplicationRecord
   # "compareceu" desfaz os dois. after_commit: o aviso de vale novo só sai com
   # o atendimento gravado.
   after_commit :sincronizar_fidelidade, on: [:create, :update], if: -> { saved_change_to_status? }
+  # Last Minute: estima a taxa do pagamento pelo meio escolhido até o Stripe
+  # dizer o valor real (registrar_taxa_real!).
+  before_save :estimar_taxa_pagamento, if: -> { disponivel? && !taxa_pagamento_real? && (will_save_change_to_prepayment_amount? || will_save_change_to_metodo_pagamento? || taxa_pagamento.nil?) }
 
   # ── TIPOS ─────────────────────────────────────────────────────────────────
   TYPES = %w[regular disponivel].freeze
@@ -57,6 +60,14 @@ class Appointment < ApplicationRecord
   # app e o sinal fica com o lava-rápido se ele não for.
   ARREPENDIMENTO_LM = 2.minutes
   COMMISSION_PCT   = 0.05  # 5% do valor total retido pela Loov
+  # Taxa do Stripe sobre o que passa no app, por meio de pagamento. Quem paga
+  # é o lava-rápido, no Last Minute. Serve só de estimativa até o pagamento
+  # cair: aí vale o que o Stripe cobrou (registrar_taxa_real!). Conferir estes
+  # números no painel do Stripe; mudou lá, muda aqui e na página inicial.
+  TAXA_STRIPE = {
+    "cartao" => { pct: 0.0399, fixo: 0.39 },
+    "pix"    => { pct: 0.0119, fixo: 0.0 }
+  }.freeze
   PREPAGO_MINIMO   = 0.50  # abaixo disso o Stripe não cobra: sem pré-pagamento
   ACCEPTANCE_TTL   = 3.minutes # timeout para aceite do dono
 
@@ -75,11 +86,13 @@ class Appointment < ApplicationRecord
     AND NOT EXISTS (SELECT 1 FROM nao_atendidos na
                     WHERE na.appointment_id = appointments.id AND na.contado_em IS NOT NULL)
   SQL
-  FALTA_NET_SQL = "COALESCE(appointments.prepayment_amount, 0) - COALESCE(appointments.commission_amount, 0)".freeze
+  # O que sai da parte do app no Last Minute: a taxa da Loov e a do pagamento.
+  TAXAS_SQL = "(COALESCE(appointments.commission_amount, 0) + COALESCE(appointments.taxa_pagamento, 0))".freeze
+  FALTA_NET_SQL = "COALESCE(appointments.prepayment_amount, 0) - #{TAXAS_SQL}".freeze
   # Receita líquida do dono: atendido rende o preço menos a taxa; falta paga
   # rende o que foi pago no app menos a taxa. Somar só sobre .faturados.
   NET_REVENUE_SQL = "(CASE WHEN appointments.status = 'no_show' THEN #{FALTA_NET_SQL} " \
-                    "ELSE #{GROSS_PRICE_SQL} - COALESCE(appointments.commission_amount, 0) END)".freeze
+                    "ELSE #{GROSS_PRICE_SQL} - #{TAXAS_SQL} END)".freeze
 
   # ── VALIDAÇÕES ────────────────────────────────────────────────────────────
   validates :scheduled_at,  presence: true
@@ -286,7 +299,7 @@ class Appointment < ApplicationRecord
 
   # O que a falta paga deixa pro lava-rápido (0 se não é falta paga).
   def receita_falta
-    falta_paga? ? (prepayment_amount.to_f - commission_amount.to_f).round(2) : 0.0
+    falta_paga? ? (prepayment_amount.to_f - taxas_total).round(2) : 0.0
   end
 
   def regular?
@@ -472,10 +485,43 @@ class Appointment < ApplicationRecord
     self.commission_amount = (total * COMMISSION_PCT).round(2)
   end
 
-  # Valor que vai para o dono após a comissão (do pré-pagamento)
+  # Valor que vai para o dono do que foi pago no app: menos a taxa da Loov e
+  # a do pagamento.
   def owner_prepayment_net
     return 0 unless prepayment_amount.present? && commission_amount.present?
-    (prepayment_amount - commission_amount).round(2)
+    (prepayment_amount.to_f - taxas_total).round(2)
+  end
+
+  def estimar_taxa_pagamento
+    self.taxa_pagamento = self.class.estimar_taxa_pagamento(prepayment_amount, metodo_pagamento)
+  end
+
+  # Taxa da Loov + taxa do pagamento (as duas só no Last Minute).
+  def taxas_total
+    (commission_amount.to_f + taxa_pagamento.to_f).round(2)
+  end
+
+  # Quanto o Stripe cobra por um pagamento desse valor nesse meio.
+  def self.estimar_taxa_pagamento(valor, metodo)
+    return 0.0 if valor.to_f < PREPAGO_MINIMO
+    t = TAXA_STRIPE.fetch(metodo.to_s, TAXA_STRIPE["cartao"])
+    (valor.to_f * t[:pct] + t[:fixo]).round(2)
+  end
+
+  # Troca a estimativa pelo que o Stripe cobrou de fato (a taxa da cobrança,
+  # na moeda da conta). Se o Stripe não responder, a estimativa fica e o erro
+  # vai pro log: o número do dono não some, só continua estimado.
+  def registrar_taxa_real!(intent = nil)
+    return unless disponivel? && stripe_payment_intent_id.present?
+    intent = Stripe::PaymentIntent.retrieve(id: stripe_payment_intent_id, expand: ["latest_charge.balance_transaction"]) if intent.nil? || !intent.latest_charge.is_a?(Stripe::Charge)
+    bt = intent.latest_charge&.balance_transaction
+    unless bt.respond_to?(:fee)
+      Rails.logger.warn("[Appointment##{id}] taxa real do Stripe ainda indisponível; fica a estimada")
+      return
+    end
+    update_columns(taxa_pagamento: (bt.fee / 100.0).round(2), taxa_pagamento_real: true, updated_at: Time.current)
+  rescue Stripe::StripeError => e
+    Rails.logger.error("[Appointment##{id}] taxa real do Stripe falhou: #{e.class}: #{e.message}; fica a estimada")
   end
 
   # ── DISPLAY ───────────────────────────────────────────────────────────────

@@ -182,7 +182,7 @@ class FinancialReportXlsx
       card_row(sh, [
         ["LUCRO LÍQUIDO", s[:profit], :money, "Faturamento menos custos", loss ? ROSE : CORAL],
         ["FATURAMENTO",   s[:revenue], :money,
-         s[:no_show_count].to_i.positive? ? "Líquido · inclui #{s[:no_show_count]} falta(s) com reserva ou sinal" : "Líquido de comissão"],
+         s[:no_show_count].to_i.positive? ? "Líquido · inclui #{s[:no_show_count]} falta(s) com reserva ou sinal" : "Líquido das taxas do Last Minute"],
         ["CUSTOS",        s[:costs_total], :money, "Fixos + variáveis"],
         ["MARGEM",        pct(s[:margin]), :pct, "Lucro ÷ faturamento", loss ? ROSE : INK]
       ])
@@ -190,7 +190,7 @@ class FinancialReportXlsx
       card_row(sh, [
         ["ATENDIMENTOS",  s[:attended_count], :int, "Concluídos no período"],
         ["TICKET MÉDIO",  s[:avg_ticket], :money, "Por atendimento"],
-        ["COMISSÃO LOOV", s[:commission], :money, "Só vagas Last Minute"],
+        ["TAXAS LAST MINUTE", s[:commission], :money, "Loov 5% + pagamento (Stripe)"],
         ["EM ABERTO",     s[:open_revenue], :money, "Agendado, a receber"]
       ])
       blank(sh, 9, height: 28)
@@ -206,7 +206,7 @@ class FinancialReportXlsx
 
       left = [
         ["Faturamento bruto", s[:gross_revenue], money_style(s[:gross_revenue], border: :hair)],
-        ["Comissão Loov",     -s[:commission].to_f, deduction_style(s[:commission], border: :hair)],
+        ["Taxas Last Minute", -s[:commission].to_f, deduction_style(s[:commission], border: :hair)],
         ["Faturamento líquido", s[:revenue], money_style(s[:revenue], b: true, border: :hair)]
       ]
       right = [
@@ -331,7 +331,7 @@ class FinancialReportXlsx
       band(sh, 12, "Faturamento por serviço")
 
       row(sh, [nil, head("#"), head("SERVIÇO"), head("CATEGORIA"), head("QTD.", right: true),
-               head("TICKET MÉDIO", right: true), head("BRUTO", right: true), head("COMISSÃO", right: true),
+               head("TICKET MÉDIO", right: true), head("BRUTO", right: true), head("TAXAS", right: true),
                head("LÍQUIDO", right: true), head("%", right: true), head(""), nil], height: 26)
 
       if services.empty?
@@ -376,7 +376,7 @@ class FinancialReportXlsx
         blank(sh, 12, height: 30)
         row(sh, [nil, nil, ["Por canal", sty(sz: 13, b: true, v: :bottom)]], height: 24)
         row(sh, [nil, head(""), head("CANAL"), head(""), head("QTD.", right: true), head(""), head(""),
-                 head("COMISSÃO", right: true), head("LÍQUIDO", right: true), head("%", right: true), head(""), nil], height: 24)
+                 head("TAXAS", right: true), head("LÍQUIDO", right: true), head("%", right: true), head(""), nil], height: 24)
         first = sh.rows.size + 1
         channels.each do |c|
           n = sh.rows.size + 1
@@ -570,7 +570,7 @@ class FinancialReportXlsx
 
       extra_heads = wide ? [head("PREÇO CHEIO", right: true), head("HORA OFF/PICO", right: true), head("VALE", right: true)] : []
       row(sh, [nil, head("DATA"), head("HORA"), head("CLIENTE"), head("SERVIÇO"), head("CANAL"), *extra_heads,
-               head("BRUTO", right: true), head("COMISSÃO", right: true), head("LÍQUIDO", right: true), nil], height: 26)
+               head("BRUTO", right: true), head("TAXAS", right: true), head("LÍQUIDO", right: true), nil], height: 26)
 
       list.each do |a|
         service = a[:price_adjusted] ? "#{a[:service]} (preço ajustado)" : a[:service]
