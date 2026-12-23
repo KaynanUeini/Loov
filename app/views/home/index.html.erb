@@ -749,8 +749,8 @@
   }
 
   /* Terceira coluna (Tempo, Vagas livres, Amanhã): ocupa o espaço que sobra
-     à direita. Com o menu recolhido aparece a partir de 1260 px (cobre telas
-     de ~1280 px); com ele aberto, a partir de 1440 px. */
+     à direita. Aparece a partir de 1440 px, com o menu aberto ou recolhido;
+     abaixo disso entra pela escolha "Tempo e vagas". */
   .od-rail2 { display:none; flex:0 0 clamp(300px, 20vw, 380px); align-self:flex-start; position:sticky; top:60px; max-height:calc(100vh - 60px); overflow-y:auto; padding:2rem 2rem 2rem 0; }
   /* Blocos da terceira coluna: mesmos cartões, etiquetas mono e cores do
      painel. Chuva em azul (pool), Hora Off em mint, Pico em coral. */
@@ -798,15 +798,7 @@
   .od-x-kv div { border-radius:12px; background:var(--od-sand); padding:10px 12px; min-width:0; }
   .od-x-kv b { display:block; font-family:'Space Grotesk',sans-serif; font-size:20px; font-weight:500; color:var(--od-ink); line-height:1.15; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .od-x-kv span { font-family:'JetBrains Mono',monospace; font-size:.56rem; letter-spacing:.1em; text-transform:uppercase; color:var(--od-ash); }
-  @media (min-width:1260px) { .owner-wrap.sb-min .od-rail2 { display:block; } }
   @media (min-width:1440px) { .od-rail2 { display:block; } }
-  /* Telas de ~1280 px (notebook Full HD com zoom de 150%): as duas colunas
-     laterais ficam um pouco mais estreitas pro meio não apertar. */
-  @media (min-width:1260px) and (max-width:1599px) {
-    .owner-wrap.sb-min .od-rail2, .owner-wrap.sb-min .od-rail { flex-basis:280px; padding-right:1.5rem; }
-    .owner-wrap.sb-min .owner-content { padding-left:1.5rem; padding-right:1.5rem; }
-    .owner-wrap.sb-min .od-x-card { padding:14px 14px; }
-  }
   @media (min-width:1440px) and (max-width:1599px) {
     .od-rail2, .od-rail { flex-basis:280px; padding-right:1.5rem; }
     .owner-content { padding-left:1.5rem; padding-right:1.5rem; }
@@ -818,9 +810,10 @@
 
 
   /* ── Colunas da direita: qual aparece e "Mais abaixo" ──────────────────
-     Quando só cabe uma coluna (menu aberto), a barra do topo é a escolha
-     "Mudanças | Tempo e vagas". Ao recolher o menu, a escolhida fica colada
-     no meio e a outra aparece ao lado dela. Embaixo, se a coluna tiver mais
+     Quando só cabe uma coluna (abaixo de 1440 px), a barra do topo é a escolha
+     "Mudanças | Tempo e vagas". A partir de 1440 px as duas aparecem e a
+     escolhida fica colada no meio. Recolher o menu não muda as colunas: só
+     alarga as da direita. Embaixo, se a coluna tiver mais
      conteúdo que a tela, aparece o degradê com "Mais abaixo". */
   .owner-content { order:1; } .od-rail { order:2; } .od-rail2 { order:3; }
   .owner-wrap.col-invertida .od-rail { order:3; } .owner-wrap.col-invertida .od-rail2 { order:2; }
@@ -830,8 +823,22 @@
   .od-col-seg button[aria-selected="true"] { background:var(--od-ink); color:var(--od-cream); }
   .owner-wrap.uma-col .od-col-bar { display:block; }
   @media (min-width:901px) {
+    .owner-wrap.uma-col:not(.mostra-tempo) .od-rail2 { display:none !important; }
     .owner-wrap.uma-col.mostra-tempo .od-rail { display:none !important; }
     .owner-wrap.uma-col.mostra-tempo .od-rail2 { display:block; flex-basis:clamp(300px, 21vw, 400px); }
+  }
+  /* Meio do mesmo tamanho com o menu aberto ou recolhido (a partir de 1200 px,
+     onde o menu empurra o conteúdo). Recolhido, o meio fica com a largura que
+     teria com o menu aberto (tela − 220 px do menu − colunas da direita) e os
+     152 px que o menu libera vão pras colunas da direita. */
+  @media (min-width:1200px) {
+    .owner-wrap { --od-rails:clamp(300px, 21vw, 400px); }
+    .owner-wrap:not(.uma-col) { --od-rails:calc(clamp(300px, 21vw, 400px) + clamp(300px, 20vw, 380px)); }
+    .owner-wrap.sb-min .owner-content { flex:0 0 calc(100% - 220px - var(--od-rails)); }
+    .owner-wrap.sb-min .od-rail, .owner-wrap.sb-min .od-rail2 { flex-grow:1; }
+  }
+  @media (min-width:1440px) and (max-width:1599px) {
+    .owner-wrap:not(.uma-col) { --od-rails:560px; }
   }
   /* "Mais abaixo": degradê preso ao pé da coluna, com o botão no meio. */
   /* Sem barra de rolagem visível: no Chromium do Linux/Windows ela ficava
@@ -2024,20 +2031,20 @@
 
 
   // ── Colunas da direita: qual aparece e "Mais abaixo" ─────────────────
-  // loov.colunas.uma ("mud" | "tempo"): a coluna escolhida com o menu aberto.
-  // Com o menu recolhido cabem as duas: a escolhida fica colada no meio e a
-  // outra aparece ao lado.
+  // loov.colunas.uma ("mud" | "tempo"): a coluna escolhida quando só cabe uma.
+  // A partir de 1440 px cabem as duas: a escolhida fica colada no meio e a
+  // outra aparece ao lado. Aberto ou recolhido, o menu não muda isso.
   (function () {
     const wrap = document.querySelector('.owner-wrap');
     const r1 = document.getElementById('od-rail'), r2 = document.getElementById('od-rail2');
     if (!wrap || !r1 || !r2) return;
     const lerPref = (k, p) => { try { return localStorage.getItem(k) ?? p; } catch (e) { return p; } };
     const salvar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
-    const mqFechado = matchMedia('(min-width:1260px)'), mqAberto = matchMedia('(min-width:1440px)'), mqPc = matchMedia('(min-width:901px)');
+    const mqDuas = matchMedia('(min-width:1440px)'), mqPc = matchMedia('(min-width:901px)');
 
     function aplicar() {
       const escolha = lerPref('loov.colunas.uma', 'mud');
-      const duas = wrap.classList.contains('sb-min') ? mqFechado.matches : mqAberto.matches;
+      const duas = mqDuas.matches;
       const uma = mqPc.matches && !duas;
       wrap.classList.toggle('col-invertida', escolha === 'tempo');
       wrap.classList.toggle('uma-col', uma);
