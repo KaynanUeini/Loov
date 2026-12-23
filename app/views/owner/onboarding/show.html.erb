@@ -3,11 +3,11 @@
   curtos (LOCAL · OPERAÇÃO · HORÁRIOS · SERVIÇOS) + "Tudo pronto!". Cada tela
   pede uma coisa só: saber que o próximo é "só marcar os dias" reduz abandono.
 
-  Mesma divisão do login e do cadastro: à direita o formulário; à esquerda,
-  sobre escuro, uma PRÉVIA AO VIVO do cartão do lava-rápido como o cliente vai
-  ver na busca — nome, logo, bairro, horário de hoje, serviços e preço se
-  montam enquanto o dono preenche (o "objeto" mostrado antes de existir, como
-  a Apple faz ao configurar um produto; tipo grande e respiro do wiemer).
+  No computador (acima de 900px), mesma divisão e mesmo visual da criação de
+  conta: à esquerda, sobre escuro, o card do lava-rápido como o cliente vê na
+  home, que se completa a cada passo; à direita, o passo inteiro na tela, sem
+  rolar. No celular segue o desenho anterior: tudo que é só do computador está
+  no @media (min-width: 901px), nas classes .so-pc/.so-cel e em `pc.matches`.
 
   Endpoints (os mesmos do app): POST /owner/onboarding/car_wash (fim do passo
   2, com os dados dos passos 1 e 2), /hours e /services. Lava-rápido já criado
@@ -16,6 +16,8 @@
   O CEP chama o ViaCEP direto do navegador (liberado na política de
   segurança); o nome digitado no cadastro chega por localStorage.
 %>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@1,9..144,500..700,0..100,0..1&display=swap">
+<%= render "shared/curvas" %>
 <%= render "shared/loov_logos" %>
 <%= render "shared/pino_mapa" %>
 <script src="/vendor/feather-4.29.2.min.js" nonce="<%= csp_nonce %>"></script>
@@ -26,36 +28,22 @@
   .ob button { font-family: inherit; cursor: pointer; }
   .ob svg.feather { display: block; }
 
-  /* ── Prévia (metade escura) ──────────────────────────────────────── */
-  .ob-stage { align-self: start; position: sticky; top: 60px; height: calc(100vh - 60px); min-height: 600px; overflow: hidden; isolation: isolate; background: var(--obsidian); color: var(--cream); display: flex; flex-direction: column; justify-content: center; padding: 48px 56px; }
-  .ob-stage::before { content: ""; position: absolute; width: 760px; height: 760px; left: -240px; bottom: -320px; z-index: -1; background: radial-gradient(closest-side, rgba(75,142,192,.34), rgba(0,0,0,0) 70%); filter: blur(10px); animation: ob-breathe 10s ease-in-out infinite; }
-  @keyframes ob-breathe { 0%, 100% { transform: none; opacity: .85; } 50% { transform: translate(40px, -30px) scale(1.08); opacity: 1; } }
+  /* ── Prévia (metade escura, só no computador) ────────────────────── */
+  .ob-stage { position: sticky; top: 60px; align-self: start; height: calc(100vh - 60px); min-height: 520px; overflow: hidden; isolation: isolate; background: var(--obsidian); color: var(--cream); display: flex; flex-direction: column; justify-content: space-between; gap: 24px; padding: 56px 64px 48px; }
   .ob-top { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--ash); }
-  .ob-stage h2 { margin: 12px 0 28px !important; font-family: 'Space Grotesk', sans-serif !important; font-weight: 700; font-size: clamp(34px, 3.6vw, 56px); line-height: 1; letter-spacing: -0.04em; color: var(--cream) !important; }
-  .ob-stage h2 em { font-style: normal; color: #7fb6dd; }
-  /* O cartão — mesmo desenho do "Perto de você" da home do cliente. */
-  .ob-card { width: 100%; max-width: 420px; padding: 18px; border-radius: 22px; background: var(--paper); color: var(--ink); box-shadow: 0 30px 60px -28px rgba(0,0,0,.7); transform: rotate(-1.2deg); transition: transform .4s cubic-bezier(.2,.8,.2,1); }
-  .ob-card:hover { transform: rotate(0deg) translateY(-3px); }
-  .ob-card-top { display: flex; align-items: center; gap: 14px; }
-  .ob-card-logo { flex: 0 0 56px; height: 56px; }
-  .ob-card-logo svg { width: 100%; height: 100%; display: block; }
-  .ob-card-t { flex: 1; min-width: 0; }
-  .ob-card-name { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 19px; letter-spacing: -0.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ob-card-name.is-ph { color: var(--ash); }
-  .ob-card-sub { margin-top: 3px; font-size: 13px; color: var(--graphite); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ob-card-badge { flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 100px; background: #d1ebd6; color: #2d6b42; font-size: 11px; font-weight: 600; }
-  .ob-card-badge.is-off { background: var(--sand); color: var(--graphite); }
-  .ob-card-meta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--stone); font-size: 12.5px; font-weight: 600; color: var(--graphite); }
-  .ob-card-meta span { display: inline-flex; align-items: center; gap: 5px; }
-  .ob-card-svcs { display: grid; gap: 8px; margin-top: 14px; }
-  .ob-card-svc { display: flex; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--sand); font-size: 13.5px; }
-  .ob-card-svc b { font-family: 'Space Grotesk', sans-serif; font-weight: 700; }
-  .ob-card-svc.is-ph { color: var(--ash); background: transparent; border: 1px dashed var(--stone); }
-  .ob-card-cta { margin-top: 14px; display: flex; justify-content: space-between; align-items: center; }
-  .ob-card-cta small { font-size: 12.5px; color: var(--graphite); }
-  .ob-card-cta b { font-family: 'Space Grotesk', sans-serif; font-size: 18px; }
-  .ob-card-cta span { padding: 9px 14px; border-radius: 100px; background: var(--coral-500); color: var(--cream); font-size: 13px; font-weight: 600; }
-  .ob-stage-note { margin-top: 26px; max-width: 36ch; font-size: 14.5px; line-height: 1.5; color: #cfc8bb; }
+  .ob-stage h2 { margin: 26px 0 0 !important; font-family: 'Space Grotesk', sans-serif !important; font-weight: 700; font-size: clamp(44px, 5vw, 92px); line-height: .95; letter-spacing: -0.045em; color: var(--cream) !important; }
+  .ob-stage h2 em { font-family: 'Fraunces', Georgia, serif; font-style: italic; font-weight: 600; font-variation-settings: 'SOFT' 100, 'WONK' 1, 'opsz' 144; letter-spacing: -0.03em; color: var(--coral-500); }
+  /* O card: o mesmo pôster da home do cliente e da criação de conta. */
+  .ob-poster { display: flex; flex-direction: column; justify-content: space-between; width: 320px; max-width: 100%; height: clamp(210px, 37vh, 330px); padding: 18px; border-radius: 24px; background: var(--sand); color: var(--ink); }
+  .ob-poster-selo { width: 96px; height: 96px; padding: 10px; border-radius: 22px; background: var(--paper); box-shadow: 0 10px 24px -14px rgba(40,35,28,.35); }
+  .ob-poster-selo svg { display: block; width: 100%; height: 100%; }
+  .ob-poster small { display: flex; align-items: center; gap: 6px; font-size: 13px; line-height: 1.4; color: var(--graphite); }
+  .ob-poster small i { width: 7px; height: 7px; border-radius: 50%; background: #3fa66b; }
+  .ob-poster-nome { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; margin: 5px 0 4px; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 26px; line-height: 1.1; letter-spacing: -.7px; }
+  .ob-poster-nome.is-ph { color: var(--ash); }
+  .ob-poster-preco { display: inline-block; margin-top: 11px; padding: 5px 12px; border: 1px dashed var(--ash); border-radius: 100px; font-size: 12px; color: var(--graphite); }
+  .ob-poster-preco.is-on { background: var(--ink); border: 1px solid var(--ink); color: var(--cream); }
+  .ob-poster-preco b { font-size: 14px; }
 
   /* ── Formulário ──────────────────────────────────────────────────── */
   .ob-panel { padding: 32px 40px 120px; display: flex; justify-content: center; }
@@ -169,20 +157,169 @@
     .ob-row-uf { grid-template-columns: 1fr 90px; }
     .ob-row-2 { grid-template-columns: 1fr 1fr; }
   }
+  /* Peças que só existem num dos dois desenhos. */
+  .so-pc { display: none !important; }
+  .ob-panel > canvas.curvas { display: none; }
+
+  /* ── Computador: cada passo inteiro na tela ──────────────────────── */
+  @media (min-width: 901px) {
+    .so-pc { display: revert !important; }
+    .so-cel { display: none !important; }
+    .ob { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); }
+    .ob-panel { position: relative; isolation: isolate; padding: 24px 40px 0; min-height: calc(100vh - 60px); }
+    .ob-panel > canvas.curvas { display: block; }
+    .ob-panel > canvas.curvas[hidden] { display: none; }
+    .ob-wrap { max-width: 448px; display: flex; flex-direction: column; }
+    .ob-head { min-height: 44px; margin-bottom: 6px; }
+    .ob-back { width: 44px; height: 44px; }
+    .ob-back:focus-visible { outline: 3px solid var(--coral-500); outline-offset: 2px; }
+    .ob-head form { display: none; } /* o topo do site já tem Sair */
+    .ob-prog { margin: 0 0 18px; }
+    .ob-prog i { background: var(--stone); }
+    .ob-prog span { color: var(--graphite); }
+    .ob-lab, .ob-step:not([data-step="5"]) > .ob-sub { display: none; }
+    .ob-title { margin-bottom: 18px !important; font-size: 34px; white-space: nowrap; }
+    .ob-in { height: 50px; }
+    .ob-f { margin-bottom: 13px; min-width: 0; }
+    .ob-f label { margin-bottom: 5px; line-height: 14px; white-space: nowrap; }
+    .ob-step.is-on { flex: 1; display: flex; flex-direction: column; }
+    /* O botão fica no fim da coluna e gruda no pé quando o passo é maior que a tela. */
+    .ob-bar { position: sticky; right: auto; bottom: 0; width: auto; margin-top: auto; padding: 12px 0 30px; background: linear-gradient(to top, var(--cream) 78%, rgba(250,250,246,0)); }
+    .ob-cta { max-width: none; }
+    .ob-formerr { margin: 8px 0 0; }
+
+    /* Local: endereço em duas linhas; o mapa fica com o resto da altura. */
+    .ob-end { flex: 1; display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); grid-template-rows: auto auto auto 1fr; column-gap: 10px; }
+    .ob-end .ob-row { display: contents; }
+    .ob-end .e-nome, .ob-end .e-mapa { grid-column: span 24; }
+    .ob-end .e-cep { grid-column: span 7; }
+    .ob-end .e-num { grid-column: span 5; }
+    .ob-end .e-rua { grid-column: span 12; }
+    .ob-end .e-bai, .ob-end .e-cid { grid-column: span 10; }
+    .ob-end .e-uf { grid-column: span 4; }
+    .ob-end .e-num .ob-in, .ob-end .e-uf .ob-in { padding: 0 12px; }
+    .ob-end .e-cep .ob-in { padding: 0 0 0 12px; }
+    .ob-end .e-cep .ob-spin { right: 8px; }
+    .ob-end .e-mapa { display: flex; flex-direction: column; margin-bottom: 0; }
+    .ob-end .e-mapa > div, .ob-end .lp { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+    .ob-end .lp { gap: 6px; }
+    .ob-end .lp-mapa { flex: 1 1 130px; height: auto; min-height: 130px; }
+    .ob-end .lp-txt { font-size: 12.5px; line-height: 1.35; }
+
+    /* Operação: o que manda na agenda é o número grande. */
+    .ob-stepper { padding: 0; border: 0; border-radius: 0; background: transparent; }
+    .ob-stepper-c button { width: 44px; height: 44px; border: 1.5px solid var(--ink); }
+    .ob-stepper-c output { min-width: 54px; font-size: 32px; }
+    .ob-stepper.is-big { display: block; margin: 0; }
+    .ob-stepper.is-big small { display: none; }
+    .ob-stepper.is-big .ob-stepper-c { justify-content: space-between; margin: 4px 0; }
+    .ob-stepper.is-big button { width: 60px; height: 60px; }
+    .ob-stepper.is-big output { font-size: 118px; line-height: 1; letter-spacing: -.05em; }
+    .ob-cap { margin: 0; font-size: 14.5px; line-height: 1.45; color: var(--graphite); }
+    .ob-stepper.is-equipe { margin: 16px 0 0; padding-top: 16px; border-top: 1px solid var(--stone); }
+    .ob-stepper.is-equipe b { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 18px; letter-spacing: -.3px; text-transform: none; color: var(--ink); }
+
+    /* Horários: uma linha por dia. */
+    .ob-chips { margin-bottom: 10px; }
+    .ob-chip.is-on { background: var(--ink); border-color: var(--ink); color: var(--cream); }
+    .ob-days { margin-bottom: 10px; }
+    .ob-day { height: 44px; }
+    .ob-hours { gap: 6px; }
+    .ob-hour, .ob-hours-cab { display: grid !important; grid-template-columns: 1fr 112px 112px; gap: 8px; align-items: center; padding: 0; border: 0; border-radius: 0; background: transparent; }
+    .ob-hours-cab span { text-align: center; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: 1.5px; color: var(--graphite); }
+    .ob-hour b { font-weight: 600; font-size: 16px; }
+    .ob-hour label { display: block; font-size: 0; letter-spacing: 0; }
+    .ob-hour select { height: 44px; padding: 0 30px 0 16px; background-position: right 11px center !important; }
+    .ob-link { justify-self: start; padding: 6px 0; border: 0; background: transparent; color: var(--ink); font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+    .ob-link:focus-visible { outline: 2px solid var(--coral-500); outline-offset: 2px; border-radius: 4px; }
+
+    /* Serviços: um aberto por vez; os outros viram uma linha. */
+    .ob-svc { padding: 0; margin: 0 0 8px; border: 0; border-radius: 0; background: transparent; }
+    .ob-svc-res { width: 100%; display: flex !important; align-items: center; gap: 8px; min-height: 44px; padding: 0 0 10px; border: 0; border-bottom: 1px solid var(--stone); background: transparent; color: var(--ink); text-align: left; }
+    .ob-svc-res b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 16px; }
+    .ob-svc-res small { flex: none; font-size: 13px; color: var(--graphite); }
+    .ob-svc-res span { flex: none; margin-left: auto; font-size: 14.5px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+    .ob-svc.is-aberto .ob-svc-res, .ob-svc:not(.is-aberto) > :not(.ob-svc-res) { display: none !important; }
+    .ob-svc.is-so .ob-svc-h { display: none; }
+    .ob-svc-h { margin: -6px 0 0; }
+    .ob-svc-h span { color: var(--graphite); }
+    .ob-svc-h button { width: 36px; height: 36px; display: grid; place-items: center; color: var(--graphite); }
+    .ob-svc textarea.ob-in { height: 72px; min-height: 0; padding: 11px 16px; resize: none; }
+    .ob-add { width: auto; align-self: flex-start; padding: 6px 0; border: 0; border-radius: 4px; background: transparent; color: var(--ink); font-size: 14.5px; text-decoration: underline; text-underline-offset: 3px; }
+    .ob-add:hover { background: transparent; color: var(--coral-700); }
+    .ob .ob-add svg { display: none; }
+
+    /* Pronto: o card da esquerda já está completo. */
+    .ob.is-pronto .ob-prog, .ob.is-pronto .ob-done-ic { display: none; }
+    .ob-done { flex: none !important; text-align: left; padding-top: 0; }
+    .ob-done .ob-title { font-size: 52px; }
+    .ob-done .ob-sub { margin: 0 0 14px; font-size: 16px; }
+    .ob.is-pronto .ob-bar { margin-top: 0; }
+  }
+  /* Notebook: tira dos intervalos antes de precisar rolar. */
+  @media (min-width: 901px) and (max-height: 800px) {
+    .ob-stage { padding: 32px 56px 28px; }
+    .ob-stage h2 { margin-top: 16px !important; font-size: clamp(40px, 4.4vw, 64px); }
+    .ob-poster-selo { width: 68px; height: 68px; padding: 7px; border-radius: 17px; }
+    .ob-poster-nome { -webkit-line-clamp: 1; font-size: 23px; }
+    .ob-poster-preco { margin-top: 8px; padding: 3px 11px; }
+    .ob-panel { padding-top: 10px; }
+    .ob-head { margin-bottom: 2px; }
+    .ob-prog { margin-bottom: 12px; }
+    .ob-title { margin-bottom: 10px !important; font-size: 28px; }
+    .ob-in { height: 46px; }
+    .ob-f { margin-bottom: 9px; }
+    .ob-bar { padding: 8px 0 14px; }
+    .ob-cta { height: 50px; }
+    .ob-end .lp-mapa { flex-basis: 90px; min-height: 90px; }
+    .ob-stepper.is-big output { font-size: 96px; }
+    .ob-chips, .ob-days { margin-bottom: 8px; }
+    .ob-chip { padding: 7px 13px; }
+    .ob-day { height: 40px; }
+    .ob-hours { gap: 3px; }
+    .ob-hour select { height: 36px; }
+    .ob-link { padding: 2px 0; }
+    .ob-svc-res { min-height: 36px; padding-bottom: 6px; }
+    .ob-svc textarea.ob-in { height: 62px; padding-top: 8px; }
+  }
+  @media (min-width: 901px) and (max-height: 700px) {
+    .ob-end .e-mapa > label { display: none; }
+    .ob-end .e-mapa { margin-top: 4px; }
+    .ob-end .lp-mapa { flex-basis: 80px; min-height: 80px; }
+    /* Nome e categoria lado a lado. */
+    .ob-svc.is-aberto { display: grid; grid-template-columns: 1.15fr 1fr; column-gap: 10px; }
+    .ob-svc.is-aberto > * { grid-column: 1 / -1; }
+    .ob-svc.is-aberto > .e-meio { grid-column: auto; }
+    .ob-svc.is-aberto > .e-meio .ob-in { padding-left: 12px; padding-right: 12px; }
+  }
+  @media (min-width: 901px) and (max-height: 630px) {
+    .ob-panel { padding-top: 4px; }
+    .ob-title { margin-bottom: 6px !important; font-size: 24px; }
+    .ob-prog { margin-bottom: 8px; }
+    .ob-f { margin-bottom: 6px; }
+    .ob-bar { padding: 6px 0 10px; }
+    .ob-day { height: 36px; }
+    .ob-chip { padding: 5px 13px; }
+    .ob-hours { gap: 2px; }
+    .ob-hour select { height: 34px; }
+  }
   @media (prefers-reduced-motion: reduce) {
-    .ob-stage::before, .ob-step.is-on, .ob-done-ic { animation: none; }
+    .ob-step.is-on, .ob-done-ic { animation: none; }
   }
 </style>
 
-<div class="ob">
+<div class="ob" id="ob">
   <section class="ob-stage" aria-hidden="true">
-    <div class="ob-top">Prévia · como o cliente vê</div>
-    <h2>Seu lava-rápido,<br><em>na palma da mão</em><br>de quem está perto.</h2>
-    <div class="ob-card" id="pv"></div>
-    <p class="ob-stage-note" id="pv-note">O cartão se monta enquanto você preenche. É assim que ele aparece na busca e no mapa.</p>
+    <canvas class="curvas" data-curvas="escuro"></canvas>
+    <div>
+      <div class="ob-top">Prévia, como o cliente vê</div>
+      <h2>É assim que<br>o cliente vai<br>te <em>achar.</em></h2>
+    </div>
+    <div class="ob-poster" id="pv"></div>
   </section>
 
   <section class="ob-panel">
+    <canvas class="curvas" data-curvas="claro"></canvas>
     <div class="ob-wrap">
       <div class="ob-head">
         <button type="button" class="ob-back" id="ob-back" aria-label="Voltar" hidden><i data-feather="chevron-left" style="width:18px;height:18px"></i></button>
@@ -200,18 +337,20 @@
         <div class="ob-lab">PASSO 1 DE 4</div>
         <h1 class="ob-title">Onde o cliente te encontra.</h1>
         <p class="ob-sub">Nome e endereço são o que aparece na busca e no mapa. O CEP preenche o resto pra você.</p>
-        <div class="ob-f"><label for="f-name">Nome do lava-rápido</label><input class="ob-in" id="f-name" placeholder="Ex.: Lava Car Premium" autocomplete="organization"><div class="ob-ferr" data-for="f-name"></div></div>
+        <div class="ob-end">
+        <div class="ob-f e-nome"><label for="f-name">Nome do lava-rápido</label><input type="text" class="ob-in" id="f-name" placeholder="Ex.: Lava Car Premium" autocomplete="organization"><div class="ob-ferr" data-for="f-name"></div></div>
         <div class="ob-row ob-row-cep">
-          <div class="ob-f"><label for="f-cep">CEP</label><div class="ob-cep"><input class="ob-in" id="f-cep" placeholder="00000-000" inputmode="numeric" maxlength="9" autocomplete="postal-code"><span class="ob-spin is-off" id="cep-spin"></span></div><div class="ob-ferr" data-for="f-cep"></div></div>
-          <div class="ob-f"><label for="f-numero">Número</label><input class="ob-in" id="f-numero" placeholder="123" inputmode="numeric"></div>
+          <div class="ob-f e-cep"><label for="f-cep">CEP</label><div class="ob-cep"><input type="text" class="ob-in" id="f-cep" placeholder="00000-000" inputmode="numeric" maxlength="9" autocomplete="postal-code"><span class="ob-spin is-off" id="cep-spin"></span></div><div class="ob-ferr" data-for="f-cep"></div></div>
+          <div class="ob-f e-num"><label for="f-numero">Número</label><input type="text" class="ob-in" id="f-numero" placeholder="123" inputmode="numeric"></div>
         </div>
-        <div class="ob-f"><label for="f-rua">Rua / avenida</label><input class="ob-in" id="f-rua" placeholder="Preenchido pelo CEP" autocomplete="address-line1"><div class="ob-ferr" data-for="f-rua"></div></div>
+        <div class="ob-f e-rua"><label for="f-rua">Rua / avenida</label><input type="text" class="ob-in" id="f-rua" placeholder="Preenchido pelo CEP" autocomplete="address-line1"><div class="ob-ferr" data-for="f-rua"></div></div>
         <div class="ob-row ob-row-uf">
-          <div class="ob-f"><label for="f-bairro">Bairro</label><input class="ob-in" id="f-bairro" placeholder="Bairro"></div>
-          <div class="ob-f"><label for="f-uf">UF</label><input class="ob-in" id="f-uf" placeholder="SP" maxlength="2" style="text-transform:uppercase"></div>
+          <div class="ob-f e-bai"><label for="f-bairro">Bairro</label><input type="text" class="ob-in" id="f-bairro" placeholder="Bairro"></div>
+          <div class="ob-f e-uf"><label for="f-uf">UF</label><input type="text" class="ob-in" id="f-uf" placeholder="SP" maxlength="2" style="text-transform:uppercase"></div>
         </div>
-        <div class="ob-f"><label for="f-cidade">Cidade</label><input class="ob-in" id="f-cidade" placeholder="Cidade" autocomplete="address-level2"><div class="ob-ferr" data-for="f-cidade"></div></div>
-        <div class="ob-f"><label>Entrada no mapa</label><div id="ob-pino"></div></div>
+        <div class="ob-f e-cid"><label for="f-cidade">Cidade</label><input type="text" class="ob-in" id="f-cidade" placeholder="Cidade" autocomplete="address-level2"><div class="ob-ferr" data-for="f-cidade"></div></div>
+        <div class="ob-f e-mapa"><label>Entrada no mapa</label><div id="ob-pino"></div></div>
+        </div>
       </div>
 
       <%# ── 2 · Operação ── %>
@@ -219,9 +358,10 @@
         <div class="ob-lab">PASSO 2 DE 4</div>
         <h1 class="ob-title">Como você opera.</h1>
         <p class="ob-sub">A capacidade define quantos agendamentos a Loov aceita no mesmo horário. Se mudar conforme o dia, você ajusta depois no painel.</p>
-        <div class="ob-stepper"><div class="ob-stepper-t"><b>CARROS AO MESMO TEMPO</b><small>Quantos você consegue atender em paralelo</small></div>
+        <div class="ob-stepper is-big"><div class="ob-stepper-t"><b>CARROS AO MESMO TEMPO</b><small>Quantos você consegue atender em paralelo</small></div>
           <div class="ob-stepper-c" data-counter="capacity" data-min="1" data-max="30"><button type="button" data-d="-1" aria-label="Menos"><i data-feather="minus" style="width:16px;height:16px"></i></button><output>1</output><button type="button" data-d="1" aria-label="Mais"><i data-feather="plus" style="width:16px;height:16px"></i></button></div></div>
-        <div class="ob-stepper"><div class="ob-stepper-t"><b>FUNCIONÁRIOS</b><small>Só informativo, não afeta a agenda</small></div>
+        <p class="ob-cap so-pc" id="ob-cap" aria-live="polite"></p>
+        <div class="ob-stepper is-equipe"><div class="ob-stepper-t"><b><span class="so-cel">FUNCIONÁRIOS</span><span class="so-pc">Funcionários</span></b><small>Só informativo, não afeta a agenda</small></div>
           <div class="ob-stepper-c" data-counter="employees" data-min="1" data-max="50"><button type="button" data-d="-1" aria-label="Menos"><i data-feather="minus" style="width:16px;height:16px"></i></button><output>1</output><button type="button" data-d="1" aria-label="Mais"><i data-feather="plus" style="width:16px;height:16px"></i></button></div></div>
       </div>
 
@@ -247,15 +387,14 @@
       <%# ── Pronto ── %>
       <div class="ob-step ob-done" data-step="5">
         <div class="ob-done-ic"><i data-feather="check" style="width:36px;height:36px"></i></div>
-        <h1 class="ob-title">Tudo pronto!</h1>
+        <h1 class="ob-title">Tudo pronto<span class="so-cel">!</span><span class="so-pc">.</span></h1>
         <p class="ob-sub" id="ob-done-sub"></p>
       </div>
 
       <div class="ob-formerr" id="ob-err" role="alert"></div>
+      <div class="ob-bar"><button type="button" class="ob-cta" id="ob-cta"></button></div>
     </div>
   </section>
-
-  <div class="ob-bar"><button type="button" class="ob-cta" id="ob-cta"></button></div>
 </div>
 
 <script nonce="<%= csp_nonce %>">
@@ -263,6 +402,8 @@
   var RESUME = <%= raw json_escape((@resume || {}).to_json) %>;
   var CATEGORIES = ['Lavagem', 'Polimento', 'Higienização', 'Cristalização', 'Vitrificação', 'Enceramento', 'Hidratação de Couro', 'Limpeza de Motor', 'Revitalização de Plásticos', 'Polimento de Faróis', 'Impermeabilização', 'Oxi-sanitização', 'Outros'];
   var DAY_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  var DAY_NOME = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+  var pc = window.matchMedia('(min-width: 901px)');
   var DAY_LONG = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
   var TIMES = []; for (var i = 0; i < 96; i++) TIMES.push(String(Math.floor(i / 4)).padStart(2, '0') + ':' + String((i % 4) * 15).padStart(2, '0'));
   var OPEN = '08:00', CLOSE = '18:00';
@@ -281,35 +422,28 @@
   }
   function money(n) { return 'R$ ' + (Number(n) || 0).toFixed(2).replace('.', ',').replace(/,00$/, ''); }
 
-  var st = { step: 1, carWashId: null, capacity: 1, employees: 1, days: {}, services: [], saving: false };
+  var st = { step: 1, carWashId: null, capacity: 1, employees: 1, days: {}, services: [], aberto: null, saving: false };
   var seq = 0;
   function newService() { return { key: 's' + (++seq), category: st.services.length ? '' : 'Lavagem', title: '', description: '', price: '', duration: '' }; }
 
   // ── Prévia ao vivo ────────────────────────────────────────────────────────
-  function todayLabel() {
+  // O card do cliente: nome, bairro, horário de hoje e menor preço, na ordem em
+  // que os passos preenchem. O logo sai do nome, como na criação de conta.
+  function hoje() {
+    if (!Object.keys(st.days).length) return 'Horário';
     var d = st.days[new Date().getDay()];
-    if (!Object.keys(st.days).length) return null;
-    return d ? (d.opens.replace(/:00$/, '').replace(/^0/, '') + '–' + d.closes.replace(/:00$/, '').replace(/^0/, '') + 'h') : 'Fechado hoje';
+    return d ? '<i></i>Aberto até ' + d.closes : 'Fechado hoje';
   }
   function renderPreview() {
     var name = $('f-name').value.trim() || RESUME.name || '';
     var bairro = $('f-bairro').value.trim() || RESUME.bairro || '', cidade = $('f-cidade').value.trim() || RESUME.cidade || '';
-    var hood = [bairro, cidade].filter(Boolean).join(' · ');
-    var svcs = st.services.filter(function (s) { return s.title.trim(); });
-    var prices = svcs.map(function (s) { return parsePrice(s.price); }).filter(function (n) { return n > 0; });
-    var hrs = todayLabel();
-    var open = hrs && hrs !== 'Fechado hoje';
+    var prices = st.services.map(function (s) { return parsePrice(s.price); }).filter(function (n) { return n > 0; });
     $('pv').innerHTML =
-      '<div class="ob-card-top"><div class="ob-card-logo">' + LoovLogos.logoOf({ id: 'preview', name: name || 'Seu Lava-Rápido' }) + '</div>' +
-        '<div class="ob-card-t"><div class="ob-card-name' + (name ? '' : ' is-ph') + '">' + esc(name || 'Seu lava-rápido') + '</div>' +
-        '<div class="ob-card-sub">' + esc(hood || 'Bairro · Cidade') + '</div></div>' +
-        (hrs ? '<span class="ob-card-badge' + (open ? '' : ' is-off') + '">' + (open ? 'Aberto' : 'Fechado') + '</span>' : '') + '</div>' +
-      '<div class="ob-card-meta"><span>' + icon('clock', 12) + esc(hrs || 'Horário') + '</span><span>' + icon('layers', 12) + st.capacity + (st.capacity === 1 ? ' carro' : ' carros') + ' por vez</span></div>' +
-      '<div class="ob-card-svcs">' + (svcs.length ? svcs.slice(0, 3).map(function (s) {
-          var p = parsePrice(s.price);
-          return '<div class="ob-card-svc"><span>' + esc(titleCase(s.title)) + (s.duration ? ' · ' + esc(s.duration) + ' min' : '') + '</span><b>' + (p > 0 ? money(p) : '—') + '</b></div>';
-        }).join('') : '<div class="ob-card-svc is-ph"><span>Seus serviços aparecem aqui</span><b>R$ —</b></div>') + '</div>' +
-      '<div class="ob-card-cta"><small>a partir de <b>' + (prices.length ? money(Math.min.apply(null, prices)) : 'R$ —') + '</b></small><span>Ver horários</span></div>';
+      '<div class="ob-poster-selo">' + (window.LoovLogos ? LoovLogos.logoOf({ name: name || 'Seu Lava-Rápido' }) : '') + '</div>' +
+      '<div><small>' + hoje() + '</small>' +
+        '<span class="ob-poster-nome' + (name ? '' : ' is-ph') + '">' + esc(name || 'Seu lava-rápido') + '</span>' +
+        '<small>' + esc([bairro, cidade].filter(Boolean).join(', ') || 'Seu bairro') + '</small>' +
+        (prices.length ? '<span class="ob-poster-preco is-on">a partir de <b>' + money(Math.min.apply(null, prices)) + '</b></span>' : '<span class="ob-poster-preco">Seu preço aqui</span>') + '</div>';
   }
 
   // ── Passos ────────────────────────────────────────────────────────────────
@@ -320,11 +454,18 @@
     if (n === 1 && window.pinoOb) setTimeout(function () { window.pinoOb.montar(); }, 0);
     document.querySelectorAll('#ob-prog > div').forEach(function (d) { var k = Number(d.dataset.n); d.classList.toggle('is-on', k <= n); d.classList.toggle('is-now', k === n); });
     $('ob-prog').style.visibility = n === 5 ? 'hidden' : '';
-    // Voltar só antes de o lava-rápido existir (passo 2) ou entre horários e serviços.
-    $('ob-back').hidden = !(n === 2 || n === 4) || (n === 4 && RESUME.step === 4);
+    $('ob').classList.toggle('is-pronto', n === 5);
+    setBack();
     setCta();
     window.scrollTo(0, 0);
     renderPreview();
+  }
+  // Voltar entre os passos. De Horários pra Operação só com o endereço ainda na
+  // tela: o reenvio atualiza o mesmo lava-rápido, mas quem retomou o cadastro
+  // está com os campos vazios e apagaria o endereço.
+  function setBack() {
+    var n = st.step;
+    $('ob-back').hidden = !(n === 2 || (n === 3 && pc.matches && !RESUME.car_wash_id) || (n === 4 && RESUME.step !== 4));
   }
   function setCta() {
     var b = $('ob-cta');
@@ -333,6 +474,8 @@
     b.innerHTML = st.saving ? '<span class="ob-spin"></span>Salvando…' : CTA[st.step] + ' ' + icon(st.step === 4 ? 'check' : 'arrow-right', 17);
   }
   function err(m) { $('ob-err').textContent = m || ''; }
+  // Mexeu em algum campo: o aviso geral já não vale; os de cada campo ficam.
+  document.addEventListener('input', function () { err(''); });
   function fieldErr(id, m) { var el = $(id), box = document.querySelector('[data-for="' + id + '"]'); if (el) el.classList.toggle('is-err', !!m); if (box) box.textContent = m || ''; }
 
   // ── Passo 1: CEP ──────────────────────────────────────────────────────────
@@ -393,7 +536,8 @@
   // ── Passo 2: contadores; aqui o lava-rápido é criado ──────────────────────
   document.querySelectorAll('[data-counter]').forEach(function (c) {
     var key = c.dataset.counter, min = Number(c.dataset.min), max = Number(c.dataset.max);
-    function paint() { c.querySelector('output').textContent = st[key]; c.querySelector('[data-d="-1"]').disabled = st[key] <= min; c.querySelector('[data-d="1"]').disabled = st[key] >= max; }
+    function paint() { c.querySelector('output').textContent = st[key]; c.querySelector('[data-d="-1"]').disabled = st[key] <= min; c.querySelector('[data-d="1"]').disabled = st[key] >= max;
+      if (key === 'capacity') $('ob-cap').textContent = 'A agenda aceita ' + (st.capacity === 1 ? '1 cliente' : 'até ' + st.capacity + ' clientes') + ' no mesmo horário. Se mudar conforme o dia, você ajusta depois.'; }
     c.addEventListener('click', function (e) { var b = e.target.closest('[data-d]'); if (!b) return; st[key] = Math.min(max, Math.max(min, st[key] + Number(b.dataset.d))); paint(); renderPreview(); });
     paint();
   });
@@ -430,21 +574,23 @@
   function renderDays() {
     $('ob-days').innerHTML = [1, 2, 3, 4, 5, 6, 0].map(function (d) { return '<button type="button" class="ob-day" data-day="' + d + '" aria-pressed="' + (!!st.days[d]) + '">' + DAY_SHORT[d] + '</button>'; }).join('');
     var active = Object.keys(st.days).map(Number).sort(function (a, b) { return (a || 7) - (b || 7); });
+    var chave = active.slice().sort().join(',');
+    document.querySelectorAll('[data-preset]').forEach(function (b) { b.classList.toggle('is-on', b.dataset.preset === chave); });
     $('ob-hours').innerHTML = !active.length
       ? '<div class="ob-empty">' + icon('calendar', 15) + 'Toque nos dias em que você abre.</div>'
-      : '<div class="ob-hours">' + active.map(function (d) {
-          return '<div class="ob-hour"><b>' + DAY_SHORT[d] + '</b>' +
+      : '<div class="ob-hours"><div class="ob-hours-cab so-pc">' + (active.length > 1 ? '<button type="button" class="ob-link" data-copy title="Aplicar ' + st.days[active[0]].opens + '–' + st.days[active[0]].closes + ' em todos os dias">Igualar todos</button>' : '<i></i>') + '<span aria-hidden="true">ABRE</span><span aria-hidden="true">FECHA</span></div>' + active.map(function (d) {
+          return '<div class="ob-hour"><b><span class="so-cel">' + DAY_SHORT[d] + '</span><span class="so-pc">' + DAY_NOME[d] + '</span></b>' +
             '<label>ABRE<select class="ob-in" data-time="' + d + '" data-kind="opens">' + opts(st.days[d].opens) + '</select></label>' +
             '<label>FECHA<select class="ob-in" data-time="' + d + '" data-kind="closes">' + opts(st.days[d].closes) + '</select></label></div>';
         }).join('') + '</div>' +
-        (active.length > 1 ? '<button type="button" class="ob-copy" id="ob-copy">' + icon('copy', 13) + 'Aplicar ' + st.days[active[0]].opens + '–' + st.days[active[0]].closes + ' em todos os dias</button>' : '');
+        (active.length > 1 ? '<button type="button" class="ob-copy so-cel" data-copy>' + icon('copy', 13) + 'Aplicar ' + st.days[active[0]].opens + '–' + st.days[active[0]].closes + ' em todos os dias</button>' : '');
     renderPreview();
   }
   document.addEventListener('click', function (e) {
     var t;
     if ((t = e.target.closest('[data-day]'))) { var d = Number(t.dataset.day); if (st.days[d]) delete st.days[d]; else st.days[d] = { opens: OPEN, closes: CLOSE }; renderDays(); return; }
     if ((t = e.target.closest('[data-preset]'))) { var next = {}; t.dataset.preset.split(',').map(Number).forEach(function (d) { next[d] = st.days[d] || { opens: OPEN, closes: CLOSE }; }); st.days = next; renderDays(); return; }
-    if (e.target.closest('#ob-copy')) { var a = Object.keys(st.days).map(Number).sort(function (x, y) { return (x || 7) - (y || 7); }); var base = st.days[a[0]]; a.forEach(function (d) { st.days[d] = { opens: base.opens, closes: base.closes }; }); renderDays(); return; }
+    if (e.target.closest('[data-copy]')) { var a = Object.keys(st.days).map(Number).sort(function (x, y) { return (x || 7) - (y || 7); }); var base = st.days[a[0]]; a.forEach(function (d) { st.days[d] = { opens: base.opens, closes: base.closes }; }); renderDays(); return; }
   });
   document.addEventListener('change', function (e) {
     var s = e.target.closest('[data-time]');
@@ -463,16 +609,34 @@
   }
 
   // ── Passo 4: serviços ─────────────────────────────────────────────────────
+  // No computador só um fica aberto (st.aberto); os outros viram uma linha
+  // (.ob-svc-res). No celular o CSS mostra todos abertos.
+  function abertoAgora() { return st.services.filter(function (s) { return s.key === st.aberto; })[0] || st.services[st.services.length - 1]; }
+  function resumoSvc(s) {
+    var p = parsePrice(s.price);
+    return '<b>' + esc(s.title.trim() ? titleCase(s.title) : 'Serviço sem nome') + '</b>' + (Number(s.duration) > 0 ? '<small>' + esc(s.duration) + ' min</small>' : '') + '<span>' + (p > 0 ? money(p) : 'Completar') + '</span>';
+  }
   function renderSvcs() {
+    var ab = abertoAgora();
     $('ob-svcs').innerHTML = st.services.map(function (s, i) {
-      return '<div class="ob-svc" data-svc="' + s.key + '"><div class="ob-svc-h"><span>SERVIÇO ' + (i + 1) + '</span>' + (st.services.length > 1 ? '<button type="button" data-rm="' + s.key + '" aria-label="Remover serviço">' + icon('trash-2', 15) + '</button>' : '') + '</div>' +
-        '<div class="ob-f"><label>Categoria</label><select class="ob-in" data-k="category"><option value="">Selecione</option>' + CATEGORIES.map(function (c) { return '<option' + (c === s.category ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select><div class="ob-ferr" data-for="' + s.key + '_category"></div></div>' +
-        '<div class="ob-f"><label>Nome do serviço</label><input class="ob-in" data-k="title" placeholder="Ex.: Lavagem Simples" value="' + esc(s.title) + '"><div class="ob-ferr" data-for="' + s.key + '_title"></div></div>' +
-        '<div class="ob-f"><label>O que está incluído</label><textarea class="ob-in" data-k="description" maxlength="140" placeholder="Ex.: lavagem externa, aspiração e limpeza do painel">' + esc(s.description) + '</textarea><div class="ob-ferr" data-for="' + s.key + '_description"></div></div>' +
-        '<div class="ob-row ob-row-2"><div class="ob-f"><label>Preço (R$)</label><input class="ob-in" data-k="price" inputmode="decimal" placeholder="45,00" value="' + esc(s.price) + '"><div class="ob-ferr" data-for="' + s.key + '_price"></div></div>' +
-        '<div class="ob-f"><label>Duração (min)</label><input class="ob-in" data-k="duration" inputmode="numeric" maxlength="3" placeholder="60" value="' + esc(s.duration) + '"><div class="ob-ferr" data-for="' + s.key + '_duration"></div></div></div></div>';
+      var categoria = '<div class="ob-f e-meio"><label for="' + s.key + '_c">Categoria</label><select class="ob-in" id="' + s.key + '_c" data-k="category"><option value="">Selecione</option>' + CATEGORIES.map(function (c) { return '<option' + (c === s.category ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select><div class="ob-ferr" data-for="' + s.key + '_category"></div></div>';
+      var nome = '<div class="ob-f e-meio"><label for="' + s.key + '_t">Nome do serviço</label><input type="text" class="ob-in" id="' + s.key + '_t" data-k="title" placeholder="Ex.: Lavagem Simples" value="' + esc(s.title) + '"><div class="ob-ferr" data-for="' + s.key + '_title"></div></div>';
+      return '<div class="ob-svc' + (s === ab ? ' is-aberto' : '') + (st.services.length > 1 ? '' : ' is-so') + '" data-svc="' + s.key + '"><button type="button" class="ob-svc-res so-pc" data-abre>' + resumoSvc(s) + '</button><div class="ob-svc-h"><span>SERVIÇO ' + (i + 1) + '</span>' + (st.services.length > 1 ? '<button type="button" data-rm="' + s.key + '" aria-label="Remover serviço">' + icon('trash-2', 15) + '</button>' : '') + '</div>' +
+        (pc.matches ? nome + categoria : categoria + nome) +
+        '<div class="ob-f"><label for="' + s.key + '_i">O que está incluído</label><textarea class="ob-in" id="' + s.key + '_i" data-k="description" maxlength="140" placeholder="Ex.: lavagem externa, aspiração e limpeza do painel">' + esc(s.description) + '</textarea><div class="ob-ferr" data-for="' + s.key + '_description"></div></div>' +
+        '<div class="ob-row ob-row-2"><div class="ob-f"><label for="' + s.key + '_p">Preço (R$)</label><input type="text" class="ob-in" id="' + s.key + '_p" data-k="price" inputmode="decimal" placeholder="45,00" value="' + esc(s.price) + '"><div class="ob-ferr" data-for="' + s.key + '_price"></div></div>' +
+        '<div class="ob-f"><label for="' + s.key + '_d">Duração (min)</label><input type="text" class="ob-in" id="' + s.key + '_d" data-k="duration" inputmode="numeric" maxlength="3" placeholder="60" value="' + esc(s.duration) + '"><div class="ob-ferr" data-for="' + s.key + '_duration"></div></div></div></div>';
     }).join('');
     renderPreview();
+  }
+  // Troca o aberto sem redesenhar: os avisos de erro dos campos continuam.
+  function abre(key) {
+    st.aberto = key;
+    st.services.forEach(function (s) {
+      var c = document.querySelector('[data-svc="' + s.key + '"]');
+      c.querySelector('.ob-svc-res').innerHTML = resumoSvc(s);
+      c.classList.toggle('is-aberto', s.key === key);
+    });
   }
   function svcOf(el) { var c = el.closest('[data-svc]'); return c && st.services.filter(function (s) { return s.key === c.dataset.svc; })[0]; }
   document.addEventListener('input', function (e) {
@@ -486,7 +650,8 @@
   document.addEventListener('change', function (e) { var k = e.target.dataset && e.target.dataset.k, s = k && svcOf(e.target); if (s) { s[k] = e.target.value; renderPreview(); } });
   document.addEventListener('click', function (e) {
     var t = e.target.closest('[data-rm]'); if (t && st.services.length > 1) { st.services = st.services.filter(function (s) { return s.key !== t.dataset.rm; }); renderSvcs(); return; }
-    if (e.target.closest('#ob-add')) { st.services.push(newService()); renderSvcs(); var last = document.querySelector('#ob-svcs .ob-svc:last-child select'); if (last) last.focus(); }
+    if ((t = e.target.closest('[data-abre]'))) { var card = t.closest('[data-svc]'); abre(card.dataset.svc); card.querySelector('[data-k]').focus(); return; }
+    if (e.target.closest('#ob-add')) { var novo = newService(); st.services.push(novo); st.aberto = novo.key; renderSvcs(); var last = document.querySelector('#ob-svcs .ob-svc:last-child [data-k]'); if (last) last.focus(); }
   });
   function step4() {
     var errs = 0;
@@ -503,7 +668,7 @@
         if (box) box.textContent = e[k]; if (el) el.classList.toggle('is-err', !!e[k]); if (e[k]) errs++;
       });
     });
-    if (errs) { err('Preencha todos os campos de cada serviço.'); var f = document.querySelector('#ob-svcs .is-err'); if (f) f.focus(); return; }
+    if (errs) { err('Preencha todos os campos de cada serviço.'); var f = document.querySelector('#ob-svcs .is-aberto .is-err') || document.querySelector('#ob-svcs .is-err'); if (f) { abre(f.closest('[data-svc]').dataset.svc); f.focus(); } return; }
     var payload = {};
     st.services.forEach(function (s, i) { payload[i] = { title: titleCase(s.title), category: s.category, description: s.description.trim(), price: parsePrice(s.price), duration: Number(s.duration) }; });
     saving(true);
@@ -512,7 +677,6 @@
         saving(false);
         if (!res.ok) { err(errText(res, 'Não foi possível salvar os serviços.')); return; }
         $('ob-done-sub').textContent = ($('f-name').value.trim() || RESUME.name || 'Seu lava-rápido') + ' já está no ar e pode receber agendamentos. No painel você acompanha os atendimentos do dia e ajusta serviços, equipe e fidelidade.';
-        $('pv-note').textContent = 'Pronto. É assim que os clientes por perto já te encontram.';
         go(5);
       })
       .catch(function () { saving(false); err('Erro de conexão. Tente novamente.'); });
@@ -522,10 +686,18 @@
     if (st.saving) return;
     ({ 1: step1, 2: step2, 3: step3, 4: step4, 5: function () { location.href = '/'; } })[st.step]();
   });
-  $('ob-back').addEventListener('click', function () { if (st.step === 2) go(1); else if (st.step === 4) go(3); });
+  $('ob-back').addEventListener('click', function () { if (st.step > 1 && st.step < 5 && !st.saving) go(st.step - 1); });
 
   // ── Início ────────────────────────────────────────────────────────────────
   if (window.feather) feather.replace();
+  // Computador: bairro, cidade e UF na mesma linha. A ordem muda na página, não
+  // só no desenho, pra tecla Tab seguir o que se vê.
+  function ordem() {
+    var cid = document.querySelector('.e-cid'), uf = document.querySelector('.e-uf');
+    if (pc.matches) uf.parentNode.insertBefore(cid, uf); else uf.parentNode.parentNode.insertBefore(cid, uf.parentNode.nextSibling);
+  }
+  ordem();
+  pc.addEventListener('change', function () { ordem(); renderSvcs(); setBack(); if (st.step === 1) pino.montar(); });
   st.services.push(newService());
   renderSvcs(); renderDays();
   if (RESUME.car_wash_id) {
