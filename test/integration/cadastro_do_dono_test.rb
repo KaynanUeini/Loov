@@ -115,4 +115,23 @@ class CadastroDoDonoTest < ActionDispatch::IntegrationTest
     assert_equal 4, retomado["step"]
     assert_equal({ "6" => { "opens" => "08:00", "closes" => "14:00" } }, retomado["days"])
   end
+
+  test "status manda pro app o que já foi salvo, só enquanto falta algo" do
+    get owner_onboarding_status_path, as: :json
+    assert_nil JSON.parse(response.body)["cadastro"]
+
+    id = cria["car_wash_id"]
+    manda owner_onboarding_hours_path, car_wash_id: id, hours: { "6" => dia("08:00", "14:00") }
+    get owner_onboarding_status_path, as: :json
+    salvo = JSON.parse(response.body)["cadastro"]
+    assert_equal ["13070-712", "1482", 1], salvo.values_at("cep", "numero", "num_employees")
+    assert_in_delta(-47.07, salvo["longitude"].to_f)
+    assert_equal({ "6" => { "opens" => "08:00", "closes" => "14:00" } }, salvo["days"])
+
+    manda owner_onboarding_services_path, car_wash_id: id, services: { "0" => servico("Lavagem Simples", 45) }
+    get owner_onboarding_status_path, as: :json
+    final = JSON.parse(response.body)
+    assert_not final["needs_onboarding"]
+    assert_nil final["cadastro"]
+  end
 end
