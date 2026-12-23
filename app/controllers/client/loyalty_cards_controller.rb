@@ -86,7 +86,8 @@ module Client
     PERTO_LIMITE = 10
 
     def programas_perto(excluir_ids)
-      programas = LoyaltyProgram.where(active: true).where.not(car_wash_id: excluir_ids)
+      programas = LoyaltyProgram.where(active: true, car_wash_id: CarWash.no_ar.select(:id))
+                                .where.not(car_wash_id: excluir_ids)
                                 .includes(:car_wash).to_a
       lat = params[:latitude].presence&.to_f
       lng = params[:longitude].presence&.to_f

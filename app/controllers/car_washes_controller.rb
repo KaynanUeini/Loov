@@ -21,7 +21,7 @@ class CarWashesController < ApplicationController
   before_action -> { Appointment.expire_stale_disponivel_acceptances! }, only: [:index, :show, :available_times]
 
   def index
-    @car_washes = CarWash.where(active: true) # desativado some das listas
+    @car_washes = CarWash.no_ar # desativado ou sem terminar o cadastro não aparece
 
     if params[:search].present?
       @car_washes = @car_washes.where("name ILIKE ? OR address ILIKE ?", "%#{params[:search]}%", "%#{params[:search]}%")
@@ -612,11 +612,11 @@ class CarWashesController < ApplicationController
 
     private
 
-    # Loja desativada só existe pra quem é dela (dono, atendente) e pro
+    # Loja desativada ou ainda em configuração só existe pra quem é dela (dono, atendente) e pro
     # admin; pro resto é 404, como se não existisse.
     def set_car_wash
       @car_wash = CarWash.find(params[:id] || params[:car_wash_id])
-      return if @car_wash.active?
+      return if @car_wash.active? && !@car_wash.em_configuracao?
       return if current_user && (current_user.admin? || @car_wash.user_id == current_user.id ||
                                  (current_user.attendant? && current_car_wash&.id == @car_wash.id))
       raise ActiveRecord::RecordNotFound
