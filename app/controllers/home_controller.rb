@@ -26,7 +26,7 @@ class HomeController < ApplicationController
       .to_set
 
     # ── BASE ───────────────────────────────────────────────────────────────
-    @car_washes = CarWash.where(active: true) # desativado some das listas
+    @car_washes = CarWash.no_ar # desativado ou sem terminar o cadastro não aparece
 
     # ── ORDENAR POR DISTÂNCIA ──────────────────────────────────────────────
     if params[:latitude].present? && params[:longitude].present?
@@ -79,7 +79,7 @@ class HomeController < ApplicationController
     if user_signed_in? && current_user.client? && @disponivel_has_location
       lat        = params[:latitude].to_f
       lon        = params[:longitude].to_f
-      nearby_open = CarWash
+      nearby_open = CarWash.no_ar
         .where(id: @open_car_wash_ids.to_a)
         .select(&:has_valid_coordinates?)
         .select { |cw| cw.distance_to([lat, lon], :km) <= 5.0 }

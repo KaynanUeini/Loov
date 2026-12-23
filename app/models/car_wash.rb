@@ -131,9 +131,24 @@ class CarWash < ApplicationRecord
     nil
   end
 
+  # O que o cliente encontra: ativo (não desativado pelo admin) e com a
+  # configuração terminada. Toda lista, busca e reserva do cliente parte daqui.
+  # A mesma regra de `configurado?`, em SQL: as duas precisam concordar.
+  scope :no_ar, -> {
+    where(active: true)
+      .where(id: OperatingHour.select(:car_wash_id))
+      .where(id: Service.select(:car_wash_id))
+  }
+
   # Tem o que o cliente precisa pra agendar.
   def configurado?
     operating_hours.exists? && services.exists?
+  end
+
+  # Ainda na configuração inicial. Quem já teve atendimento passou por isso,
+  # mesmo que tenha apagado os horários pra refazer.
+  def em_configuracao?
+    !(configurado? || appointments.exists?)
   end
 
   def has_valid_coordinates?

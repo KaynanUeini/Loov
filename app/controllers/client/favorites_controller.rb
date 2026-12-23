@@ -9,6 +9,7 @@ module Client
     # GET /client/favorites
     def index
       list = current_user.favorite_car_washes
+        .where(car_wash_id: CarWash.no_ar.select(:id)) # fora do ar some, e volta quando voltar
         .includes(car_wash: [:services, :operating_hours])
         .order(created_at: :desc)
 
@@ -38,7 +39,7 @@ module Client
 
     # POST /client/favorites { car_wash_id }
     def create
-      car_wash = CarWash.find(params[:car_wash_id])
+      car_wash = CarWash.no_ar.find(params[:car_wash_id])
       current_user.favorite_car_washes.find_or_create_by!(car_wash_id: car_wash.id)
       render json: { ok: true, favorited: true }
     rescue ActiveRecord::RecordNotFound

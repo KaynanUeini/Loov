@@ -177,7 +177,7 @@ class User < ApplicationRecord
   def cadastro_pendente?
     return false unless owner?
     cw = car_washes.order(:created_at).first
-    cw.nil? || !(cw.configurado? || cw.appointments.exists?)
+    cw.nil? || cw.em_configuracao?
   end
 
   def linked_car_wash

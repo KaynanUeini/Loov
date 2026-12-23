@@ -30,7 +30,7 @@ class DisponivelController < ApplicationController
     }
     .map(&:car_wash_id).uniq
 
-    car_washes_scope = CarWash.where(id: open_car_wash_ids, active: true).distinct # desativado não entra
+    car_washes_scope = CarWash.no_ar.where(id: open_car_wash_ids).distinct # só pronto e ativo
     car_washes_scope = car_washes_scope.near([@lat, @lon], RelevanciaLastMinute::RAIO_KM, units: :km) if @lat && @lon
 
     # Exclui lava-rápidos com fechamento ativo cobrindo HOJE (férias,
@@ -189,7 +189,7 @@ class DisponivelController < ApplicationController
   # Mostra o resumo da reserva.
   # A verificação de cartão acontece apenas no POST /disponivel (create).
   def checkout
-    @car_wash = CarWash.where(active: true).find(params[:car_wash_id])
+    @car_wash = CarWash.no_ar.find(params[:car_wash_id])
     @service  = @car_wash.services.find(params[:service_id])
     @slot     = Time.zone.parse(params[:slot])
 
@@ -249,7 +249,7 @@ class DisponivelController < ApplicationController
              status: :unprocessable_entity
       return
     end
-    alvo = CarWash.where(active: true).find(params[:car_wash_id]) # desativado: 404
+    alvo = CarWash.no_ar.find(params[:car_wash_id]) # desativado ou sem terminar o cadastro: 404
     if !alvo.has_valid_coordinates? || alvo.distance_to([lat, lng], :km) > RelevanciaLastMinute::RAIO_KM
       Rails.logger.warn("#{log_tag} fora_do_raio car_wash_id=#{alvo.id}")
       render json: { error: "Fora do raio do Last Minute: ele vale para lava-rápidos a até #{RelevanciaLastMinute::RAIO_KM.to_i} km de você.",
@@ -268,7 +268,7 @@ class DisponivelController < ApplicationController
       return
     end
 
-    car_wash = CarWash.where(active: true).find(params[:car_wash_id])
+    car_wash = CarWash.no_ar.find(params[:car_wash_id])
     service  = car_wash.services.find(params[:service_id])
     slot     = params[:slot].present? ? Time.zone.parse(params[:slot].to_s) : nil
 

@@ -628,11 +628,11 @@ class AppointmentsController < ApplicationController
     end
   end
 
-  # Só lava-rápido ativo recebe agendamento: o desativado some das listas e
-  # não pode ser reservado por um link antigo.
+  # Só lava-rápido no ar (ativo e configurado) recebe agendamento: o resto
+  # some das listas e não pode ser reservado por um link antigo.
   def set_car_wash
     car_wash_id = params[:car_wash_id] || params[:appointment]&.dig(:car_wash_id)
-    @car_wash   = CarWash.where(active: true).find_by(id: car_wash_id) if car_wash_id.present?
+    @car_wash   = CarWash.no_ar.find_by(id: car_wash_id) if car_wash_id.present?
   end
 
   def appointment_params
