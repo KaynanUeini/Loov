@@ -22,6 +22,7 @@
 <%= render "shared/curvas" %>
 <%= render "shared/loov_logos" %>
 <%= render "shared/pino_mapa" %>
+<%= render "shared/lista_loov" %>
 <script src="/vendor/feather-4.29.2.min.js" nonce="<%= csp_nonce %>"></script>
 <style>
   html, body { overflow-x: clip !important; } /* senão o sticky da prévia não funciona */
@@ -657,8 +658,8 @@
       ? '<div class="ob-empty">' + icon('calendar', 15) + 'Toque nos dias em que você abre.</div>'
       : '<div class="ob-hours' + (active.length === 7 ? ' is-7' : '') + '"><div class="ob-hours-cab">' + (active.length > 1 ? '<button type="button" class="ob-link" data-copy title="Aplicar ' + st.days[active[0]].opens + '–' + st.days[active[0]].closes + ' em todos os dias">Igualar todos</button>' : '<i></i>') + '<span aria-hidden="true">ABRE</span><span aria-hidden="true">FECHA</span></div>' + active.map(function (d) {
           return '<div class="ob-hour"><b>' + DAY_NOME[d] + '</b>' +
-            '<label>ABRE<select class="ob-in" data-time="' + d + '" data-kind="opens">' + opts(st.days[d].opens) + '</select></label>' +
-            '<label>FECHA<select class="ob-in" data-time="' + d + '" data-kind="closes">' + opts(st.days[d].closes) + '</select></label></div>';
+            '<label>ABRE<select class="ob-in" data-lista data-time="' + d + '" data-kind="opens" aria-label="' + DAY_NOME[d] + ', abre">' + opts(st.days[d].opens) + '</select></label>' +
+            '<label>FECHA<select class="ob-in" data-lista data-time="' + d + '" data-kind="closes" aria-label="' + DAY_NOME[d] + ', fecha">' + opts(st.days[d].closes) + '</select></label></div>';
         }).join('') + '</div>';
     renderPreview();
   }
@@ -695,7 +696,7 @@
   function renderSvcs() {
     var ab = abertoAgora();
     $('ob-svcs').innerHTML = st.services.map(function (s, i) {
-      var categoria = '<div class="ob-f e-meio"><label for="' + s.key + '_c">Categoria</label><select class="ob-in" id="' + s.key + '_c" data-k="category"><option value="">Selecione</option>' + CATEGORIES.map(function (c) { return '<option' + (c === s.category ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select><div class="ob-ferr" data-for="' + s.key + '_category"></div></div>';
+      var categoria = '<div class="ob-f e-meio"><label for="' + s.key + '_c">Categoria</label><select class="ob-in" data-lista id="' + s.key + '_c" data-k="category"><option value="">Selecione</option>' + CATEGORIES.map(function (c) { return '<option' + (c === s.category ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select><div class="ob-ferr" data-for="' + s.key + '_category"></div></div>';
       var nome = '<div class="ob-f e-meio"><label for="' + s.key + '_t">Nome do serviço</label><input type="text" class="ob-in" id="' + s.key + '_t" data-k="title" placeholder="Ex.: Lavagem Simples" value="' + esc(s.title) + '"><div class="ob-ferr" data-for="' + s.key + '_title"></div></div>';
       return '<div class="ob-svc' + (s === ab ? ' is-aberto' : '') + (st.services.length > 1 ? '' : ' is-so') + '" data-svc="' + s.key + '"><button type="button" class="ob-svc-res" data-abre>' + resumoSvc(s) + '</button><div class="ob-svc-h"><span>SERVIÇO ' + (i + 1) + '</span>' + (st.services.length > 1 ? '<button type="button" data-rm="' + s.key + '" aria-label="Remover serviço">' + icon('trash-2', 15) + '</button>' : '') + '</div>' +
         nome + categoria +
