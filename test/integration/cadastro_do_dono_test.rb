@@ -40,6 +40,27 @@ class CadastroDoDonoTest < ActionDispatch::IntegrationTest
     assert_in_delta(-22.9, CarWash.find(id).latitude.to_f, 0.0001)
   end
 
+  test "sem número ou sem pino não cadastra" do
+    assert_no_difference -> { CarWash.count } do
+      assert_match "número", cria(numero: " ")["errors"].join
+      assert_response :unprocessable_entity
+      assert_match "mapa", cria(latitude: nil, longitude: nil)["errors"].join
+      assert_match "mapa", cria(latitude: 0, longitude: 0)["errors"].join
+    end
+  end
+
+  test "endereço novo sem pino não herda o pino antigo" do
+    id = cria["car_wash_id"]
+    assert_not cria(logradouro: "Rua Erasmo Braga", latitude: nil, longitude: nil)["success"]
+    assert_equal "Rua do Bonfim", CarWash.find(id).logradouro
+  end
+
+  test "lugar sem número cadastra como S/N e não procura o número no mapa" do
+    cw = CarWash.find(cria(numero: "S/N")["car_wash_id"])
+    assert_equal "Rua do Bonfim, S/N, Bonfim, Campinas, SP", cw.address
+    assert_nil cw.geocoding_address_numero
+  end
+
   test "cadastro completo não é sobrescrito" do
     id = cria["car_wash_id"]
     manda owner_onboarding_hours_path, car_wash_id: id, hours: { "1" => dia }

@@ -68,22 +68,17 @@ class Owner::OnboardingController < ApplicationController
     @car_wash.assign_attributes(dados)
     @car_wash.address = address
 
+    # Sem número ou sem pino, a rota do cliente termina no lugar errado. Quem
+    # não tem número manda "S/N".
+    faltas = []
+    faltas << "Informe o número do endereço." if @car_wash.numero.blank?
+    faltas << "Marque no mapa a entrada do lava-rápido." unless @car_wash.has_valid_coordinates?
+    return recusa(faltas) if faltas.any?
+
     if @car_wash.save
-      # O dono confirmou o pino no mapa: a coordenada dele vale e não há o
-      # que geocodificar.
-      return render(json: { success: true, car_wash_id: @car_wash.id }) if @car_wash.has_valid_coordinates?
-
-      # Geocoding em background para não travar o wizard
-      begin
-        @car_wash.geocode
-        @car_wash.save if @car_wash.latitude.present?
-      rescue => e
-        Rails.logger.warn("Geocoding falhou para #{@car_wash.name}: #{e.message}")
-      end
-
       render json: { success: true, car_wash_id: @car_wash.id }
     else
-      render json: { success: false, errors: @car_wash.errors.full_messages }, status: :unprocessable_entity
+      recusa(@car_wash.errors.full_messages)
     end
   end
 

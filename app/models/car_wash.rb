@@ -78,7 +78,7 @@ class CarWash < ApplicationRecord
   # Brasil; quando tem, a coordenada cai na porta em vez do meio da rua.
   # Sem resultado, a cascata segue pra rua sem número.
   def geocoding_address_numero
-    return nil unless logradouro.present? && numero.present?
+    return nil unless logradouro.present? && numero.to_s.match?(/\d/) # "S/N" não se procura
     ["#{logradouro}, #{numero}", cidade.presence, uf.presence, "Brasil"].compact.join(", ")
   end
 
