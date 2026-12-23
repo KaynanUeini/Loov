@@ -131,6 +131,11 @@ class CarWash < ApplicationRecord
     nil
   end
 
+  # Tem o que o cliente precisa pra agendar.
+  def configurado?
+    operating_hours.exists? && services.exists?
+  end
+
   def has_valid_coordinates?
     latitude.present? && longitude.present? && latitude != 0.0 && longitude != 0.0
   end

@@ -171,6 +171,15 @@ class User < ApplicationRecord
     [vehicle_plate_display, vehicle_model.presence].compact.join(" · ").presence
   end
 
+  # Dono que ainda não terminou a configuração (local, operação, horários e
+  # serviços): só tem acesso ao assistente. Quem já teve atendimento passou por
+  # isso: se apagar os horários pra refazer, não volta a ficar preso.
+  def cadastro_pendente?
+    return false unless owner?
+    cw = car_washes.order(:created_at).first
+    cw.nil? || !(cw.configurado? || cw.appointments.exists?)
+  end
+
   def linked_car_wash
     if owner?
       car_washes.first

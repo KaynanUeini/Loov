@@ -20,7 +20,7 @@ class Owner::OnboardingController < ApplicationController
 
   # GET /owner/onboarding/status — o app usa pra decidir se abre o wizard e em
   # qual passo entrar. No web isso não é preciso: o redirect do
-  # ApplicationController já leva o dono sem lava-rápido pra cá.
+  # ApplicationController já traz pra cá o dono que não terminou.
   def status
     car_wash = current_user.car_washes.order(:created_at).first
     has_hours    = car_wash.present? && car_wash.operating_hours.any?
@@ -30,6 +30,8 @@ class Owner::OnboardingController < ApplicationController
 
     render json: {
       needs_onboarding: falta,
+      # Sem acesso ao painel até terminar (User#cadastro_pendente?).
+      bloqueado:        current_user.cadastro_pendente?,
       car_wash_id:      car_wash&.id,
       car_wash_name:    car_wash&.name,
       has_car_wash:     car_wash.present?,
