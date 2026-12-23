@@ -3,7 +3,7 @@ class ApplicationController < ActionController::Base
   before_action :redirect_owner_without_car_wash
 
   def after_sign_in_path_for(resource)
-    if resource.owner? && resource.car_washes.empty?
+    if resource.cadastro_pendente?
       owner_onboarding_path
     else
       root_path
@@ -61,16 +61,24 @@ class ApplicationController < ActionController::Base
     request.format.json? || request.headers['Authorization'].present?
   end
 
+  # Enquanto a configuração não termina, qualquer página do dono leva de volta
+  # ao assistente (que retoma no passo que falta). Ficam livres o próprio
+  # assistente, entrar/sair/criar conta e as páginas públicas (PaginasController).
   def redirect_owner_without_car_wash
-    return unless user_signed_in?
-    return unless current_user.owner?
-    return if current_user.car_washes.any?
     return if api_request?
     return if controller_name == 'onboarding'
     return if controller_name == 'sessions'
-    return if controller_name == 'registrations'
+    return if controller_name == 'registrations' && action_name != 'edit'
+    return unless cadastro_pendente?
     redirect_to owner_onboarding_path
   end
+
+  # A mesma resposta vale pro bloqueio e pro menu, numa consulta só por página.
+  def cadastro_pendente?
+    return @cadastro_pendente if defined?(@cadastro_pendente)
+    @cadastro_pendente = user_signed_in? && current_user.cadastro_pendente?
+  end
+  helper_method :cadastro_pendente?
 
   # Retorna o lava-rápido do usuário logado (owner ou attendant)
   def current_car_wash
