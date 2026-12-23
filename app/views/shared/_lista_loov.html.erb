@@ -1,0 +1,138 @@
+<%#
+  Lista de escolha da Loov no computador, no lugar da lista do navegador (que
+  no Mac abre em cima do campo e escolhe ao soltar o botão).
+
+  Vale pra todo <select data-lista>. O <select> continua na página: a lista só
+  escreve o valor nele e dispara `change`, então o resto da tela não muda. No
+  toque (celular e tablet) segue a lista do próprio aparelho.
+
+  Um clique abre e fica aberta; outro clique, Esc, Tab ou clicar fora fecha.
+  Pelo teclado: setas, Home/End, Enter, e digitar pula pra opção ("14" → 14:00).
+%>
+<style>
+  .ll { position: fixed; z-index: 1200; box-sizing: border-box; margin: 0; padding: 6px; overflow-y: auto; overscroll-behavior: contain; outline: 0; border: 1px solid var(--stone); border-radius: 16px; background: var(--paper); box-shadow: 0 18px 40px -16px rgba(40,35,28,.38); font-family: 'Inter', sans-serif; scrollbar-width: thin; scrollbar-color: var(--stone) transparent; animation: ll-in .14s ease-out; }
+  @keyframes ll-in { from { opacity: 0; transform: translateY(-4px); } }
+  .ll div { display: flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 10px; font-size: 15px; font-weight: 500; line-height: 1.25; color: var(--ink); cursor: pointer; user-select: none; -webkit-user-select: none; }
+  .ll div.is-foco { background: var(--sand); }
+  .ll div[aria-selected="true"] { background: #fcefe8; font-weight: 600; }
+  .ll div[aria-selected="true"]::after { content: ''; flex: none; width: 10px; height: 5px; margin: -4px 2px 0 auto; border: solid var(--coral-500); border-width: 0 0 2px 2px; transform: rotate(-45deg); }
+  .ll div[aria-selected="true"].is-foco { background: #f8e2d7; }
+  select[data-lista].is-aberta { border-color: var(--coral-500) !important; box-shadow: 0 0 0 4px rgba(221,120,82,.16); }
+  @media (prefers-reduced-motion: reduce) { .ll { animation: none; } }
+</style>
+<script nonce="<%= csp_nonce %>">
+(function () {
+  if (window.LoovLista) return;
+  window.LoovLista = true;
+  var fino = window.matchMedia('(hover: hover) and (pointer: fine)');
+  var toque = false, el = null, sel = null, foco = -1, busca = '', buscaT = null;
+
+  function itens() { return el.children; }
+  function marca(i, rola) {
+    i = Math.max(0, Math.min(itens().length - 1, i));
+    if (itens()[foco]) itens()[foco].classList.remove('is-foco');
+    foco = i;
+    itens()[i].classList.add('is-foco');
+    el.setAttribute('aria-activedescendant', itens()[i].id);
+    if (rola) itens()[i].scrollIntoView({ block: 'nearest' });
+  }
+  // Escolher pode redesenhar a tela e trocar o <select>: acha o novo pelo id
+  // ou pelos data-*.
+  function mesmo(s) {
+    if (s.isConnected) return s;
+    if (s.id) return document.getElementById(s.id);
+    var q = Object.keys(s.dataset).map(function (k) { return '[data-' + k.replace(/[A-Z]/g, function (c) { return '-' + c.toLowerCase(); }) + '="' + CSS.escape(s.dataset[k]) + '"]'; }).join('');
+    return document.querySelector('select' + q);
+  }
+  function fecha(volta) {
+    if (!el) return;
+    var s = sel, caixa = el;
+    el = null; sel = null; // antes de tirar da página: tirar dispara o blur
+    caixa.remove(); foco = -1; busca = '';
+    s.classList.remove('is-aberta');
+    if (volta && (s = mesmo(s))) s.focus({ preventScroll: true });
+  }
+  function escolhe(i) {
+    var s = sel, v = s.options[i].value, mudou = s.value !== v;
+    s.value = v;
+    fecha(false);
+    if (mudou) s.dispatchEvent(new Event('change', { bubbles: true }));
+    if ((s = mesmo(s))) s.focus({ preventScroll: true });
+  }
+  function abre(s) {
+    fecha(false);
+    sel = s;
+    el = document.createElement('div');
+    el.className = 'll'; el.tabIndex = -1;
+    el.setAttribute('role', 'listbox');
+    var nome = s.getAttribute('aria-label') || (s.labels[0] && s.labels[0].firstChild ? s.labels[0].firstChild.textContent : '');
+    if (nome) el.setAttribute('aria-label', nome);
+    Array.prototype.forEach.call(s.options, function (o, i) {
+      var d = document.createElement('div');
+      d.id = 'll-' + i; d.setAttribute('role', 'option');
+      d.setAttribute('aria-selected', String(i === s.selectedIndex));
+      d.textContent = o.textContent;
+      el.appendChild(d);
+    });
+    document.body.appendChild(el);
+    s.classList.add('is-aberta');
+    // Embaixo do campo; sem espaço, em cima.
+    var r = s.getBoundingClientRect(), abaixo = innerHeight - r.bottom - 14, acima = r.top - 14;
+    var alt = Math.min(el.scrollHeight + 2, 294), sobe = abaixo < Math.min(alt, 210) && acima > abaixo;
+    alt = Math.min(alt, sobe ? acima : abaixo);
+    el.style.width = r.width + 'px'; el.style.left = r.left + 'px'; el.style.height = alt + 'px';
+    el.style.top = (sobe ? r.top - alt - 6 : r.bottom + 6) + 'px';
+    marca(Math.max(0, s.selectedIndex), false);
+    // Abre com a opção atual no meio.
+    var o = itens()[foco];
+    el.scrollTop = o.offsetTop - (alt - o.offsetHeight) / 2;
+    el.focus({ preventScroll: true });
+    el.addEventListener('mousemove', function (e) { var d = e.target.closest('[role="option"]'); if (d) marca(Array.prototype.indexOf.call(itens(), d), false); });
+    // Só o clique inteiro na opção escolhe: soltar o botão vindo do campo, não.
+    el.addEventListener('click', function (e) { var d = e.target.closest('[role="option"]'); if (d) escolhe(Array.prototype.indexOf.call(itens(), d)); });
+    el.addEventListener('keydown', tecla);
+    el.addEventListener('blur', function () { fecha(false); });
+  }
+  function tecla(e) {
+    var k = e.key, salto = { ArrowDown: 1, ArrowUp: -1, PageDown: 6, PageUp: -6 }[k];
+    if (e.ctrlKey || e.metaKey || e.altKey && !salto) return;
+    if (salto) marca(foco + salto, true);
+    else if (k === 'Home') marca(0, true);
+    else if (k === 'End') marca(itens().length - 1, true);
+    else if (k === 'Enter' || k === ' ' && !busca) escolhe(foco);
+    else if (k === 'Escape') fecha(true);
+    else if (k === 'Tab') { fecha(true); return; } // o Tab segue a partir do campo
+    else if (k.length === 1) {
+      clearTimeout(buscaT); buscaT = setTimeout(function () { busca = ''; }, 900);
+      busca += k.toLowerCase();
+      var limpa = function (t) { return t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); };
+      // "8" vale 08:00; "1430" vale 14:30.
+      var horas = /^\d/.test(busca), alvo = limpa(busca).replace(':', '');
+      for (var i = 0; i < itens().length; i++) {
+        var t = limpa(itens()[i].textContent); if (horas) t = t.replace(':', '');
+        if (t.indexOf(alvo) === 0 || horas && alvo.length === 1 && alvo > '2' && t.indexOf('0' + alvo) === 0) { marca(i, true); break; }
+      }
+    } else return;
+    e.preventDefault(); e.stopPropagation();
+  }
+
+  function alvo(e) { var s = e.target.closest && e.target.closest('select[data-lista]'); return s && !s.disabled ? s : null; }
+  document.addEventListener('pointerdown', function (e) { toque = e.pointerType === 'touch'; }, true);
+  document.addEventListener('mousedown', function (e) {
+    if (el && el.contains(e.target)) { if (e.target !== el) e.preventDefault(); return; }
+    var s = alvo(e), era = sel;
+    if (!s) { fecha(false); return; }
+    if (toque || e.button !== 0) return;
+    e.preventDefault();
+    if (era === s) fecha(true); else abre(s);
+  });
+  document.addEventListener('keydown', function (e) {
+    var s = alvo(e);
+    if (!s || !fino.matches || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); abre(s); }
+  });
+  // A página rolou ou mudou de tamanho: a lista ficaria longe do campo.
+  window.addEventListener('scroll', function (e) { if (el && e.target !== el) fecha(false); }, true);
+  window.addEventListener('resize', function () { fecha(false); });
+})();
+</script>
