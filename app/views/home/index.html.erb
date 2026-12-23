@@ -729,6 +729,12 @@
   .od-mud-zap { width:16px; height:16px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; background:var(--od-ink); color:var(--od-cream); font-size:8px; }
   .od-mud-tx small { display:block; margin-top:2px; color:var(--od-graphite); font-size:12.5px; line-height:17px; }
   .od-mud-tx small em { font-style:normal; font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--od-ash); }
+  /* Sem mudanças: o card explica o que costuma aparecer aqui, pra coluna não
+     sumir do painel (e com ela, no notebook, o Tempo e vagas). */
+  .od-mud-vazio { display:grid; grid-template-columns:40px 1fr; gap:12px; align-items:center; padding:16px; border:1px solid var(--od-stone); border-radius:18px; background:var(--od-paper); }
+  .od-mud-vazio-ic { width:40px; height:40px; border-radius:50%; background:var(--od-sand); display:flex; align-items:center; justify-content:center; color:var(--od-ink); font-size:15px; }
+  .od-mud-vazio-t { font-size:14px; font-weight:600; color:var(--od-ink); line-height:18px; }
+  .od-mud-vazio-s { margin-top:2px; font-size:12.5px; color:var(--od-graphite); line-height:17px; }
   /* A partir de 1200 px: cobre notebook Full HD com zoom do Windows em 150%
      (sobram ~1265 px de área útil), onde a coluna antes não aparecia. */
   @media (min-width:901px) {
@@ -2063,7 +2069,7 @@
   })();
 
   // ── Últimas mudanças (coluna da direita, só no computador) ─────────────
-  // A coluna aparece se houver mudança ou aprovação pendente.
+  // A coluna aparece sempre que o painel carregou: sem mudança, mostra o aviso.
   let railApv = false, railMud = false;
   function atualizarRail() {
     const rail = document.getElementById('od-rail');
@@ -2074,9 +2080,20 @@
   function renderMudancas(itens) {
     const box = document.getElementById('od-mud');
     if (!box) return;
-    railMud = itens.length > 0;
-    box.hidden = !railMud;
-    document.getElementById('od-mud-list').innerHTML = itens.map(m => `
+    railMud = true;
+    box.hidden = false;
+    const lista = document.getElementById('od-mud-list');
+    if (!itens.length) {
+      lista.innerHTML = `
+      <div class="od-mud-vazio">
+        <div class="od-mud-vazio-ic"><i class="fas fa-check"></i></div>
+        <div><div class="od-mud-vazio-t">Nenhuma mudança por enquanto</div>
+          <div class="od-mud-vazio-s">Cancelamentos, faltas e recusas aparecem aqui assim que acontecem.</div></div>
+      </div>`;
+      atualizarRail();
+      return;
+    }
+    lista.innerHTML = itens.map(m => `
       <div class="od-mud-it">
         <div class="od-mud-hr">${escapeHtml(m.hora)}</div>
         <div class="od-mud-tx">
