@@ -724,6 +724,18 @@
     b.innerHTML = naRota ? icon('check', 16) + 'Na sua rota agora' : 'Usar como carro da rota';
     $('ct-dt-padrao').hidden = !naRota;
   }
+  // Aviso curto no pé da tela, no lugar da caixa do navegador.
+  var avisoT = null;
+  function aviso(msg) {
+    var e = $('ct-aviso');
+    if (!e) {
+      e = document.createElement('div'); e.id = 'ct-aviso'; e.setAttribute('role', 'alert');
+      e.style.cssText = 'position:fixed;left:16px;right:16px;bottom:calc(24px + env(safe-area-inset-bottom, 0px));z-index:2147483000;max-width:440px;margin:0 auto;padding:13px 16px;border-radius:14px;background:var(--coral-50);color:var(--ink);font:500 14px/1.4 Inter,sans-serif;box-shadow:0 14px 36px -16px rgba(40,35,28,.4)';
+      document.body.appendChild(e);
+    }
+    e.textContent = msg; e.hidden = false;
+    clearTimeout(avisoT); avisoT = setTimeout(function () { e.hidden = true; }, 4500);
+  }
   function salvaRota(chave) {
     return fetch('/client/cartas/rota', { method: 'PATCH', credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': CSRF },
@@ -733,11 +745,11 @@
   }
   $('ct-dt-rota').addEventListener('click', function () {
     if (!aberta || aberta.chave === DADOS.carta_rota) return;
-    salvaRota(aberta.chave).then(botaoRota).catch(function (e) { alert(e.message); });
+    salvaRota(aberta.chave).then(botaoRota).catch(function (e) { aviso(e.message); });
   });
   $('ct-dt-story').addEventListener('pointerdown', function () { if (aberta) videoStory(aberta); });
   $('ct-dt-story').addEventListener('click', function () { if (aberta) compartilhaStory(aberta, this); });
-  $('ct-dt-padrao').addEventListener('click', function () { salvaRota(null).then(botaoRota).catch(function (e) { alert(e.message); }); });
+  $('ct-dt-padrao').addEventListener('click', function () { salvaRota(null).then(botaoRota).catch(function (e) { aviso(e.message); }); });
 
   // ── Abrir carta ──────────────────────────────────────────────────────
   var LUZ = { creme: 'rgba(221,120,82,.35)', oceano: 'rgba(124,192,234,.5)', obsidiana: 'rgba(214,177,74,.45)', carbono: 'rgba(243,226,160,.55)' };
@@ -823,7 +835,7 @@
   $('ct-ab-rota').addEventListener('click', function () {
     if (!sorteada) return;
     var b = this;
-    salvaRota(sorteada.carta.chave).then(function () { b.innerHTML = icon('check', 16) + 'Na sua rota agora'; }).catch(function (e) { alert(e.message); });
+    salvaRota(sorteada.carta.chave).then(function () { b.innerHTML = icon('check', 16) + 'Na sua rota agora'; }).catch(function (e) { aviso(e.message); });
   });
   // ?abrir=1 (vindo da tela Agendado) já abre a escolha
   if (DADOS.para_abrir > 0 && /[?&]abrir=1/.test(location.search)) abreAbrir();
@@ -860,7 +872,7 @@
       var rotulo = botao.innerHTML; botao.disabled = true; botao.textContent = 'Preparando o vídeo…';
       window.loovStoryFim = function (ok) {
         botao.disabled = false; botao.innerHTML = rotulo; window.loovStoryFim = null;
-        if (!ok) alert('Não deu pra baixar o vídeo agora. Tente de novo.');
+        if (!ok) aviso('Não deu pra baixar o vídeo agora. Tente de novo.');
       };
       window.ReactNativeWebView.postMessage(JSON.stringify({
         tipo: 'story', url: new URL(c.story, location.href).href,
@@ -876,7 +888,7 @@
       p.then(function (f) {
         botao.disabled = false; botao.innerHTML = antes;
         entrega(c, f, function () { botao.innerHTML = icon('instagram', 16) + 'Pronto · toque pra compartilhar'; });
-      }).catch(function () { botao.disabled = false; botao.innerHTML = antes; alert('Não deu pra baixar o vídeo agora. Tente de novo.'); });
+      }).catch(function () { botao.disabled = false; botao.innerHTML = antes; aviso('Não deu pra baixar o vídeo agora. Tente de novo.'); });
       return;
     }
     entrega(c, arq, function () {});
@@ -1111,7 +1123,7 @@
           (naRota ? icon('check', 16) + 'Na sua rota agora' : 'Pôr na rota') + '</button>' +
           '<button type="button" class="ct-btn is-linha-clara" id="ct-sr-ver">Ver carta</button>' +
           '<button type="button" class="ct-btn is-linha-clara" id="ct-sr-story">' + icon('instagram', 16) + 'Compartilhar no story</button>';
-        $('ct-sr-rota').addEventListener('click', function () { salvaRota(c.chave).then(acoes).catch(function (e) { alert(e.message); }); });
+        $('ct-sr-rota').addEventListener('click', function () { salvaRota(c.chave).then(acoes).catch(function (e) { aviso(e.message); }); });
         $('ct-sr-ver').addEventListener('click', function () { abreDetalhe(c); });
         $('ct-sr-story').addEventListener('pointerdown', function () { videoStory(c); });
         $('ct-sr-story').addEventListener('click', function () { compartilhaStory(c, this); });

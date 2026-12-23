@@ -8,8 +8,6 @@ class Owner::OnboardingController < ApplicationController
   def show
     # Lava-rápido já criado (aqui ou no app) mas sem horários ou serviços:
     # retoma no primeiro passo que falta, como o app. Completo: vai pro painel.
-    # Vai tudo o que já foi salvo: a tela deixa voltar, e o reenvio de um passo
-    # com campos vazios apagaria o cadastro.
     car_wash = current_user.car_washes.order(:created_at).first
     return unless car_wash
 
@@ -17,12 +15,7 @@ class Owner::OnboardingController < ApplicationController
     has_services = car_wash.services.any?
     return redirect_to root_path if has_hours && has_services
 
-    campos = %w[name cep logradouro numero bairro cidade uf capacity_per_slot num_employees]
-    campos += %w[latitude longitude] if car_wash.has_valid_coordinates?
-    @resume = car_wash.slice(*campos).merge(
-      car_wash_id: car_wash.id, step: has_hours ? 4 : 3,
-      days: car_wash.operating_hours.to_h { |h| [h.day_of_week, { opens: h.opens_at.strftime("%H:%M"), closes: h.closes_at.strftime("%H:%M") }] }
-    )
+    @resume = cadastro_salvo(car_wash).merge(car_wash_id: car_wash.id, step: has_hours ? 4 : 3)
   end
 
   # GET /owner/onboarding/status — o app usa pra decidir se abre o wizard e em
@@ -33,13 +26,16 @@ class Owner::OnboardingController < ApplicationController
     has_hours    = car_wash.present? && car_wash.operating_hours.any?
     has_services = car_wash.present? && car_wash.services.any?
 
+    falta = !(car_wash.present? && has_hours && has_services)
+
     render json: {
-      needs_onboarding: !(car_wash.present? && has_hours && has_services),
+      needs_onboarding: falta,
       car_wash_id:      car_wash&.id,
       car_wash_name:    car_wash&.name,
       has_car_wash:     car_wash.present?,
       has_hours:        has_hours,
-      has_services:     has_services
+      has_services:     has_services,
+      cadastro:         (cadastro_salvo(car_wash) if car_wash && falta)
     }
   end
 
@@ -138,6 +134,16 @@ class Owner::OnboardingController < ApplicationController
   end
 
   private
+
+  # Tudo o que já foi salvo, pra quem retoma o cadastro poder voltar: reenviar
+  # um passo com campos vazios apagaria o que estava lá.
+  def cadastro_salvo(car_wash)
+    campos = %w[name cep logradouro numero bairro cidade uf capacity_per_slot num_employees]
+    campos += %w[latitude longitude] if car_wash.has_valid_coordinates?
+    car_wash.slice(*campos).merge(
+      days: car_wash.operating_hours.to_h { |h| [h.day_of_week, { opens: h.opens_at.strftime("%H:%M"), closes: h.closes_at.strftime("%H:%M") }] }
+    )
+  end
 
   # O lava-rápido criado neste assistente e ainda sem horário ou sem serviço.
   def cadastro_em_andamento

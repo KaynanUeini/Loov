@@ -77,8 +77,8 @@
   textarea.ob-in { height: 72px; padding: 11px 16px; resize: none; line-height: 1.45; }
   select.ob-in { appearance: none; -webkit-appearance: none; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23ada699' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>") !important; background-repeat: no-repeat !important; background-position: right 14px center !important; padding-right: 40px; }
   .ob-in:focus { background-color: var(--cream) !important; box-shadow: 0 0 0 4px rgba(221,120,82,.16); }
-  .ob-in.is-err { border-color: var(--rose-500, #c0392b) !important; }
-  .ob-ferr { margin-top: 6px; font-size: 12.5px; font-weight: 600; color: var(--rose-500, #c0392b); }
+  .ob-in.is-err { border-color: var(--coral-700) !important; }
+  .ob-ferr { margin-top: 6px; font-size: 12.5px; font-weight: 600; color: var(--coral-700); }
   .ob-ferr:empty { display: none; }
   .ob-cep { position: relative; }
   .ob-cep .ob-spin { position: absolute; right: 8px; top: 50%; margin-top: -9px; }
@@ -87,7 +87,8 @@
   @keyframes ob-spin { to { transform: rotate(360deg); } }
   .ob-filled { animation: ob-flash 1s ease; }
   @keyframes ob-flash { 0% { background-color: #e7f4ea; } 100% { } }
-  .ob-formerr { display: flex; gap: 8px; margin: 8px 0 0; padding: 12px 14px; border-radius: 14px; background: #f6d4d4; color: var(--rose-500, #c0392b); font-size: 13.5px; font-weight: 600; line-height: 1.4; }
+  .ob-formerr { scroll-margin-bottom: 110px; }
+  .ob-formerr { display: flex; gap: 8px; margin: 8px 0 0; padding: 12px 14px; border-radius: 14px; background: #f6d4d4; color: var(--coral-700); font-size: 13.5px; font-weight: 600; line-height: 1.4; }
   .ob-formerr:empty { display: none; }
   .ob-link { justify-self: start; padding: 6px 0; border: 0; background: transparent; color: var(--ink); font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
   .ob-link:focus-visible { outline: 2px solid var(--coral-500); outline-offset: 2px; border-radius: 4px; }
@@ -124,7 +125,7 @@
   .ob-end .lp { display: flex; flex-direction: column; gap: 10px; }
   .ob-end .lp-txt { order: -1; min-height: 2.9em; font-size: 14.5px; }
   .ob-end .lp-mapa { height: 420px; }
-  .e-mapa.is-err .lp-mapa { border-color: var(--rose-500, #c0392b); }
+  .e-mapa.is-err .lp-mapa { border-color: var(--coral-700); }
   .ob-ajusta { position: absolute; right: 10px; bottom: 300px; z-index: 2; height: 40px; padding: 0 16px; border: 0; border-radius: 20px; background: var(--paper); color: var(--ink); font-size: 13.5px; font-weight: 600; box-shadow: 0 4px 14px -6px rgba(40,35,28,.5); }
   .ob-ajusta:focus-visible, .ob-conf button:focus-visible { outline: 3px solid var(--coral-500); outline-offset: 2px; }
   .ob-conf { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; margin-top: 12px; }
@@ -186,7 +187,7 @@
   .ob-svc-h { display: flex; justify-content: space-between; align-items: center; margin: -6px 0 0; }
   .ob-svc-h span { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: 1.6px; color: var(--graphite); }
   .ob-svc-h button { width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--graphite); }
-  .ob-svc-h button:hover { color: var(--rose-500, #c0392b); background: #fdf0f0; }
+  .ob-svc-h button:hover { color: var(--coral-700); background: #fdf0f0; }
   .ob-svc .ob-f:last-child { margin-bottom: 0; }
   .ob-add { align-self: flex-start; padding: 6px 0; border: 0; border-radius: 4px; background: transparent; color: var(--ink); font-size: 14.5px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
   .ob-add:hover { color: var(--coral-700); }
@@ -489,7 +490,10 @@
     b.classList.toggle('is-nav', st.step === 5);
     b.innerHTML = st.saving ? '<span class="ob-spin"></span>Salvando…' : CTA[st.step] + ' ' + icon(st.step === 4 ? 'check' : 'arrow-right', 17);
   }
-  function err(m) { $('ob-err').textContent = m || ''; }
+  function err(m) {
+    $('ob-err').textContent = m || '';
+    if (m) $('ob-err').scrollIntoView({ block: 'nearest' }); // não fica atrás do botão
+  }
   // Mexeu em algum campo: o aviso geral já não vale; os de cada campo ficam.
   document.addEventListener('input', function () { err(''); });
   function fieldErr(id, m) { var el = $(id), box = document.querySelector('[data-for="' + id + '"]'); if (el) el.classList.toggle('is-err', !!m); if (box) box.textContent = m || ''; }
@@ -749,7 +753,7 @@
         if (box) box.textContent = e[k]; if (el) el.classList.toggle('is-err', !!e[k]); if (e[k]) errs++;
       });
     });
-    if (errs) { err('Preencha todos os campos de cada serviço.'); var f = document.querySelector('#ob-svcs .is-aberto .is-err') || document.querySelector('#ob-svcs .is-err'); if (f) { abre(f.closest('[data-svc]').dataset.svc); f.focus(); } return; }
+    if (errs) { var f = document.querySelector('#ob-svcs .is-aberto .is-err') || document.querySelector('#ob-svcs .is-err'); if (f) { abre(f.closest('[data-svc]').dataset.svc); f.focus(); } return; }
     var payload = {};
     st.services.forEach(function (s, i) { payload[i] = { title: titleCase(s.title), category: s.category, description: s.description.trim(), price: parsePrice(s.price), duration: Number(s.duration) }; });
     saving(true);
