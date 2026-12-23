@@ -10,6 +10,7 @@
     p.localizar(campos)    { cep, logradouro, numero, bairro, cidade, uf }:
                            põe o pino onde o endereço cai (GET /owner/localizar),
                            a não ser que o dono já tenha arrastado
+    p.centrar()            depois de o bloco mudar de tamanho
     p.coords()             { lat, lng } ou null (sem pino ainda)
 %>
 <link rel="stylesheet" href="/vendor/leaflet-1.9.4/leaflet.css">
@@ -63,7 +64,13 @@
           icon: L.divIcon({ className: '', html: '<div class="lp-pino"></div>', iconSize: [30, 30], iconAnchor: [15, 34] }) }).addTo(mapa);
         pino.on('dragend', function () { var p = pino.getLatLng(); mudou(p.lat, p.lng); });
       } else pino.setLatLng(pos);
-      mapa.setView(pos, zoom || Math.max(mapa.getZoom(), 17));
+      foca(zoom || Math.max(mapa.getZoom(), 17));
+    }
+    // O pino fica acima do ponto que marca: em mapa baixo, desce a vista pra ele
+    // caber inteiro.
+    function foca(zoom) {
+      mapa.setView(pos, zoom, { animate: false });
+      if (caixa.offsetHeight < 140) mapa.panBy([0, -14], { animate: false });
     }
     function mudou(lat, lng) {
       pos = [lat, lng]; api.mexeu = true; diz('mexeu');
@@ -78,6 +85,11 @@
       // Clicar no mapa também leva o pino, mais fácil que arrastar de longe.
       mapa.on('click', function (e) { poe(e.latlng.lat, e.latlng.lng); mudou(e.latlng.lat, e.latlng.lng); });
       if (pos) poe(pos[0], pos[1], 17);
+    };
+    api.centrar = function () {
+      if (!mapa) { api.montar(); return; }
+      mapa.invalidateSize({ animate: false });
+      if (pos) foca(mapa.getZoom());
     };
     api.localizar = function (c) {
       if (api.mexeu || !c || !(c.logradouro || c.cep) || !c.cidade && !c.cep) return;

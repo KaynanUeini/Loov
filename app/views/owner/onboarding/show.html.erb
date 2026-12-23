@@ -3,11 +3,12 @@
   curtos (LOCAL · OPERAÇÃO · HORÁRIOS · SERVIÇOS) + "Tudo pronto!". Cada tela
   pede uma coisa só: saber que o próximo é "só marcar os dias" reduz abandono.
 
-  No computador (acima de 900px), mesma divisão e mesmo visual da criação de
-  conta: à esquerda, sobre escuro, o card do lava-rápido como o cliente vê na
-  home, que se completa a cada passo; à direita, o passo inteiro na tela, sem
-  rolar. No celular segue o desenho anterior: tudo que é só do computador está
-  no @media (min-width: 901px), nas classes .so-pc/.so-cel e em `pc.matches`.
+  Mesmo visual da criação de conta, e cada passo inteiro na tela, sem rolar:
+  campo e botão nunca menores que o dedo, e o que encolhe em tela baixa são os
+  intervalos (os @media de max-height). No computador (acima de 900px), à
+  esquerda fica o card do lava-rápido como o cliente vê na home, que se
+  completa a cada passo; no celular ele aparece no fim, e o mapa vira uma
+  faixa que abre em tela cheia pra ajustar o pino.
 
   Endpoints (os mesmos do app): POST /owner/onboarding/car_wash (fim do passo
   2, com os dados dos passos 1 e 2), /hours e /services. Lava-rápido já criado
@@ -46,214 +47,218 @@
   .ob-poster-preco b { font-size: 14px; }
 
   /* ── Formulário ──────────────────────────────────────────────────── */
-  .ob-panel { padding: 32px 40px 120px; display: flex; justify-content: center; }
-  .ob-wrap { width: 100%; max-width: 480px; }
-  .ob-head { display: flex; align-items: center; justify-content: space-between; min-height: 40px; }
-  .ob-back { width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--sand); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; transition: background .15s; }
+  .ob-panel { position: relative; isolation: isolate; display: flex; justify-content: center; min-height: calc(100vh - 60px); min-height: calc(100dvh - 60px); padding: 10px 20px 0; }
+  .ob-wrap { width: 100%; max-width: 448px; display: flex; flex-direction: column; }
+  .ob-head { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-bottom: 6px; }
+  .ob-back { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--sand); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; transition: background .15s; }
   .ob-back:hover { background: var(--stone); }
+  .ob-back:focus-visible { outline: 3px solid var(--coral-500); outline-offset: 2px; }
   .ob-back[hidden] { visibility: hidden; display: inline-flex !important; }
-  .ob-exit { border: 0 !important; background: transparent !important; box-shadow: none !important; width: auto !important; height: auto !important; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 1px; color: var(--ash); padding: 10px; }
-  /* O layout pinta todo button[type=submit] de coral; o "SAIR" é discreto. */
-  .ob-head button[type="submit"].ob-exit { background: transparent !important; color: var(--ash) !important; padding: 10px !important; border-radius: 10px !important; font-family: 'JetBrains Mono', monospace !important; font-size: 11px !important; letter-spacing: 1px !important; }
-  .ob-head button[type="submit"].ob-exit:hover { background: #fdf0f0 !important; color: var(--rose-500, #c0392b) !important; }
-  .ob-prog { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 14px 0 26px; }
+  .ob-head form { margin: 0; }
+  /* O layout pinta todo button[type=submit] de coral; o "Sair" é discreto. */
+  .ob-head button[type="submit"].ob-exit { width: auto !important; height: 44px !important; border: 0 !important; background: transparent !important; box-shadow: none !important; color: var(--ink) !important; padding: 0 0 0 16px !important; border-radius: 10px !important; font-family: 'Inter', sans-serif !important; font-size: 14.5px !important; font-weight: 600 !important; letter-spacing: 0 !important; text-transform: none !important; }
+  .ob-prog { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0 0 16px; }
   .ob-prog div { display: grid; gap: 7px; }
-  .ob-prog i { height: 4px; border-radius: 2px; background: var(--sand); transition: background .3s; }
-  .ob-prog span { font-family: 'JetBrains Mono', monospace; font-size: 9.5px; letter-spacing: 1.2px; color: var(--ash); transition: color .3s; }
+  .ob-prog i { height: 4px; border-radius: 2px; background: var(--stone); transition: background .3s; }
+  .ob-prog span { font-family: 'JetBrains Mono', monospace; font-size: 9.5px; letter-spacing: 1.2px; color: var(--graphite); transition: color .3s; }
   .ob-prog .is-on i { background: var(--coral-500); }
   .ob-prog .is-now span { color: var(--ink); font-weight: 600; }
   .ob-step { display: none; }
-  .ob-step.is-on { display: block; animation: ob-in .35s cubic-bezier(.2,.8,.2,1); }
+  .ob-step.is-on { flex: 1; display: flex; flex-direction: column; animation: ob-in .35s cubic-bezier(.2,.8,.2,1); }
   @keyframes ob-in { from { opacity: 0; transform: translateX(16px); } }
-  .ob-lab { margin-bottom: 8px; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 1.5px; color: var(--ash); }
-  .ob-title { margin: 0 0 8px !important; font-family: 'Space Grotesk', sans-serif !important; font-weight: 700; font-size: 38px; line-height: 1.04; letter-spacing: -0.035em; color: var(--ink) !important; }
-  .ob-sub { margin: 0 0 24px; font-size: 15px; line-height: 1.5; color: var(--graphite); }
+  .ob-title { margin: 0 0 16px !important; font-family: 'Space Grotesk', sans-serif !important; font-weight: 700; font-size: clamp(24px, 6.9vw, 34px); line-height: 1.04; letter-spacing: -0.035em; white-space: nowrap; color: var(--ink) !important; }
   .ob-row { display: grid; gap: 12px; }
-  .ob-f { margin-bottom: 16px; }
-  .ob-f label { display: block; margin-bottom: 8px; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: 1.6px; text-transform: uppercase; color: var(--graphite); }
-  .ob-in { width: 100%; height: 52px; padding: 0 16px; font-size: 16px; font-family: 'Inter', sans-serif; border-radius: 14px !important; transition: border-color .15s ease, box-shadow .2s ease, background .2s ease !important; }
-  textarea.ob-in { height: auto; min-height: 76px; padding: 14px 16px; resize: vertical; line-height: 1.45; }
+  .ob-row-2 { grid-template-columns: 1fr 1fr; }
+  .ob-f { margin-bottom: 13px; min-width: 0; }
+  .ob-f label { display: block; margin-bottom: 5px; line-height: 14px; white-space: nowrap; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: 1.6px; text-transform: uppercase; color: var(--graphite); }
+  .ob-in { width: 100%; height: 50px; padding: 0 16px; font-size: 16px; font-family: 'Inter', sans-serif; border-radius: 14px !important; transition: border-color .15s ease, box-shadow .2s ease, background .2s ease !important; }
+  textarea.ob-in { height: 72px; padding: 11px 16px; resize: none; line-height: 1.45; }
   select.ob-in { appearance: none; -webkit-appearance: none; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23ada699' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>") !important; background-repeat: no-repeat !important; background-position: right 14px center !important; padding-right: 40px; }
   .ob-in:focus { background-color: var(--cream) !important; box-shadow: 0 0 0 4px rgba(221,120,82,.16); }
   .ob-in.is-err { border-color: var(--rose-500, #c0392b) !important; }
   .ob-ferr { margin-top: 6px; font-size: 12.5px; font-weight: 600; color: var(--rose-500, #c0392b); }
   .ob-ferr:empty { display: none; }
-  .ob-help { margin-top: 6px; font-size: 12.5px; color: var(--graphite); }
   .ob-cep { position: relative; }
-  .ob-cep .ob-spin { position: absolute; right: 16px; top: 50%; margin-top: -9px; }
+  .ob-cep .ob-spin { position: absolute; right: 8px; top: 50%; margin-top: -9px; }
   .ob-spin { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid var(--coral-100); border-top-color: var(--coral-500); animation: ob-spin .7s linear infinite; }
   .ob-spin.is-off { display: none; }
   @keyframes ob-spin { to { transform: rotate(360deg); } }
   .ob-filled { animation: ob-flash 1s ease; }
   @keyframes ob-flash { 0% { background-color: #e7f4ea; } 100% { } }
-  .ob-formerr { display: flex; gap: 8px; margin: 6px 0 14px; padding: 12px 14px; border-radius: 14px; background: #f6d4d4; color: var(--rose-500, #c0392b); font-size: 13.5px; font-weight: 600; line-height: 1.4; }
+  .ob-formerr { display: flex; gap: 8px; margin: 8px 0 0; padding: 12px 14px; border-radius: 14px; background: #f6d4d4; color: var(--rose-500, #c0392b); font-size: 13.5px; font-weight: 600; line-height: 1.4; }
   .ob-formerr:empty { display: none; }
+  .ob-link { justify-self: start; padding: 6px 0; border: 0; background: transparent; color: var(--ink); font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+  .ob-link:focus-visible { outline: 2px solid var(--coral-500); outline-offset: 2px; border-radius: 4px; }
 
-  /* Passo 2: contadores */
-  .ob-stepper { display: flex; align-items: center; gap: 16px; padding: 18px; border-radius: 18px; background: var(--paper); border: 1px solid var(--stone); margin-bottom: 12px; }
-  .ob-stepper-t { flex: 1; min-width: 0; }
-  .ob-stepper-t b { display: block; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: 1.6px; color: var(--graphite); font-weight: 400; }
-  .ob-stepper-t small { display: block; margin-top: 4px; font-size: 13px; color: var(--graphite); }
-  .ob-stepper-c { display: flex; align-items: center; gap: 4px; }
-  .ob-stepper-c button { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--stone); background: var(--cream); color: var(--ink); display: flex; align-items: center; justify-content: center; transition: background .15s; }
-  .ob-stepper-c button:hover:not([disabled]) { background: var(--sand); }
-  .ob-stepper-c button[disabled] { opacity: .35; cursor: default; }
-  .ob-stepper-c output { min-width: 44px; text-align: center; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 26px; letter-spacing: -0.5px; }
-
-  /* Passo 3: dias e horários */
-  .ob-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-  .ob-chip { padding: 9px 14px; border-radius: 100px; border: 1px solid var(--stone); background: var(--paper); color: var(--ink); font-size: 13px; font-weight: 600; transition: background .15s, border-color .15s; }
-  .ob-chip:hover { border-color: var(--ink); }
-  .ob-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 16px; }
-  .ob-day { height: 48px; border-radius: 14px; border: 1px solid var(--stone); background: var(--paper); color: var(--graphite); font-size: 13px; font-weight: 600; transition: background .15s, color .15s, border-color .15s; }
-  .ob-day[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--cream); }
-  .ob-hours { display: grid; gap: 8px; }
-  .ob-hour { display: grid; grid-template-columns: 52px 1fr 1fr; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 16px; background: var(--paper); border: 1px solid var(--stone); }
-  .ob-hour b { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 15px; }
-  .ob-hour label { display: grid; gap: 4px; font-family: 'JetBrains Mono', monospace; font-size: 9px; letter-spacing: 1.2px; color: var(--ash); }
-  .ob-hour select { height: 42px; border-radius: 12px !important; font-size: 15px; font-weight: 600; }
-  .ob-empty { display: flex; align-items: center; gap: 8px; padding: 16px; border-radius: 16px; border: 1px dashed var(--stone); color: var(--ash); font-size: 14px; }
-  /* Ação de apoio: pílula de contorno tinta, não texto coral solto. */
-  .ob-copy { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; height: 40px; padding: 0 16px; border: 1.5px solid var(--ink); border-radius: 999px; background: transparent; color: var(--ink); font-size: 13.5px; font-weight: 600; transition: background .15s; }
-  .ob-copy:hover { background: var(--sand); }
+  /* O botão fica no fim da coluna e gruda no pé quando o passo é maior que a tela. */
+  .ob-bar { position: sticky; bottom: 0; z-index: 20; margin-top: auto; padding: 12px 0 calc(14px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(to top, var(--cream) 78%, rgba(250,250,246,0)); }
+  .ob-cta { width: 100%; height: 52px; border: 0; border-radius: 9999px; background: var(--coral-500); color: var(--cream); display: inline-flex; align-items: center; justify-content: center; gap: 10px; font-size: 16px; font-weight: 600; box-shadow: 0 10px 24px -10px rgba(221,120,82,.7); transition: transform .15s, box-shadow .2s, opacity .2s; }
+  .ob-cta:hover:not([disabled]) { transform: translateY(-1px); box-shadow: 0 14px 28px -10px rgba(221,120,82,.8); }
+  .ob-cta[disabled] { opacity: .7; cursor: default; }
+  .ob-cta .ob-spin { border-color: rgba(250,250,246,.35); border-top-color: var(--cream); }
   /* Último passo só leva ao painel: tinta cheia. */
   .ob-cta.is-nav { background: var(--ink); box-shadow: none; }
   .ob-cta.is-nav:hover:not([disabled]) { box-shadow: none; }
 
-  /* Passo 4: serviços */
-  .ob-svc { padding: 18px; border-radius: 20px; background: var(--paper); border: 1px solid var(--stone); margin-bottom: 12px; }
-  .ob-svc-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-  .ob-svc-h span { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: 1.6px; color: var(--ash); }
-  .ob-svc-h button { border: 0; background: transparent; color: var(--ash); padding: 6px; border-radius: 8px; }
+  /* Local: o mapa fica com o resto da altura. */
+  .ob-end { flex: 1; display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); grid-template-rows: auto auto auto auto 1fr; column-gap: 10px; }
+  .ob-end .ob-row { display: contents; }
+  .ob-end .e-nome, .ob-end .e-rua, .ob-end .e-mapa { grid-column: span 24; }
+  .ob-end .e-cep, .ob-end .e-num { grid-column: span 12; }
+  .ob-end .e-bai, .ob-end .e-cid { grid-column: span 10; }
+  .ob-end .e-uf { grid-column: span 4; }
+  .ob-end .e-uf .ob-in { padding: 0 12px; text-transform: uppercase; }
+  .ob-end .e-mapa { position: relative; display: flex; flex-direction: column; margin-bottom: 0; }
+  .ob-end #ob-pino, .ob-end .lp { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .ob-end .lp { gap: 6px; }
+  .ob-end .lp-mapa { flex: 1 1 130px; height: auto; min-height: 130px; }
+  .ob-end .lp-txt { font-size: 12.5px; line-height: 1.35; }
+
+  /* Operação: o que manda na agenda é o número grande. */
+  .ob-stepper { display: flex; align-items: center; gap: 16px; }
+  .ob-stepper-t { flex: 1; min-width: 0; }
+  .ob-stepper-t b { display: block; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: 1.6px; color: var(--graphite); font-weight: 400; }
+  .ob-stepper-t small { display: block; margin-top: 4px; font-size: 13px; color: var(--graphite); }
+  .ob-stepper-c { display: flex; align-items: center; gap: 4px; }
+  .ob-stepper-c button { width: 44px; height: 44px; border-radius: 50%; border: 1.5px solid var(--ink); background: var(--cream); color: var(--ink); display: flex; align-items: center; justify-content: center; transition: background .15s; }
+  .ob-stepper-c button:hover:not([disabled]) { background: var(--sand); }
+  .ob-stepper-c button[disabled] { opacity: .35; cursor: default; }
+  .ob-stepper-c output { min-width: 54px; text-align: center; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 32px; letter-spacing: -0.5px; }
+  .ob-stepper.is-big { display: block; }
+  .ob-stepper.is-big .ob-stepper-c { justify-content: space-between; margin: 4px 0; }
+  .ob-stepper.is-big button { width: 60px; height: 60px; }
+  .ob-stepper.is-big output { font-size: 118px; line-height: 1; letter-spacing: -.05em; }
+  .ob-cap { margin: 0; font-size: 14.5px; line-height: 1.45; color: var(--graphite); }
+  .ob-stepper.is-equipe { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--stone); }
+  .ob-stepper.is-equipe b { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 18px; letter-spacing: -.3px; color: var(--ink); }
+
+  .ob-lin { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; align-items: center; margin-top: auto; padding: 10px 12px; border-radius: 18px; background: var(--sand); font-size: 13px; color: var(--graphite); }
+  .ob-lin svg { display: block; width: 44px; height: 44px; }
+  .ob-lin b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 15px; color: var(--ink); }
+
+  /* Horários: uma linha por dia. */
+  .ob-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .ob-chip { padding: 9px 14px; border-radius: 100px; border: 1px solid var(--stone); background: var(--paper); color: var(--ink); font-size: 13px; font-weight: 600; transition: background .15s, border-color .15s; }
+  .ob-chip:hover { border-color: var(--ink); }
+  .ob-chip.is-on { background: var(--ink); border-color: var(--ink); color: var(--cream); }
+  .ob-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-bottom: 10px; }
+  .ob-day { height: 44px; padding: 0; border-radius: 14px; border: 1px solid var(--stone); background: var(--paper); color: var(--graphite); font-size: 13px; font-weight: 600; transition: background .15s, color .15s, border-color .15s; }
+  .ob-day[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--cream); }
+  .ob-hours { display: grid; gap: 6px; }
+  .ob-hour, .ob-hours-cab { display: grid; grid-template-columns: 1fr 104px 104px; gap: 8px; align-items: center; }
+  .ob-hours-cab span { text-align: center; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: 1.5px; color: var(--graphite); }
+  .ob-hour b { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 16px; }
+  .ob-hour label { display: block; font-size: 0; } /* o nome do campo segue lá, pra leitor de tela */
+  .ob-hour select { height: 44px; border-radius: 12px !important; padding: 0 28px 0 14px; font-size: 16px; font-weight: 600; background-position: right 10px center !important; }
+  .ob-empty { display: flex; align-items: center; gap: 8px; padding: 16px; border-radius: 16px; border: 1px dashed var(--stone); color: var(--graphite); font-size: 14px; }
+
+  /* Serviços: um aberto por vez; os outros viram uma linha. */
+  .ob-svc { position: relative; margin: 0 0 8px; }
+  .ob-svc-res { width: 100%; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 0 10px; border: 0; border-bottom: 1px solid var(--stone); background: transparent; color: var(--ink); text-align: left; }
+  .ob-svc-res b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 16px; }
+  .ob-svc-res small { flex: none; font-size: 13px; color: var(--graphite); }
+  .ob-svc-res span { flex: none; margin-left: auto; font-size: 14.5px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+  .ob-svc.is-aberto .ob-svc-res, .ob-svc:not(.is-aberto) > :not(.ob-svc-res), .ob-svc.is-so .ob-svc-h { display: none; }
+  .ob-svc-h { display: flex; justify-content: space-between; align-items: center; margin: -6px 0 0; }
+  .ob-svc-h span { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: 1.6px; color: var(--graphite); }
+  .ob-svc-h button { width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--graphite); }
   .ob-svc-h button:hover { color: var(--rose-500, #c0392b); background: #fdf0f0; }
   .ob-svc .ob-f:last-child { margin-bottom: 0; }
-  .ob-add { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 14px; border-radius: 16px; border: 1.5px dashed var(--coral-300, #e8a48a); background: var(--coral-50); color: var(--coral-700); font-size: 14px; font-weight: 600; transition: background .15s; }
-  .ob-add:hover { background: var(--coral-100); }
-
-  /* Rodapé fixo com o botão — sempre à mão, como no app. */
-  .ob-bar { position: fixed; right: 0; bottom: 0; width: 50%; z-index: 20; padding: 14px 40px calc(18px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(to top, var(--cream) 72%, rgba(250,250,246,0)); display: flex; justify-content: center; }
-  .ob-cta { width: 100%; max-width: 480px; height: 56px; border: 0; border-radius: 9999px; background: var(--coral-500); color: var(--cream); display: inline-flex; align-items: center; justify-content: center; gap: 10px; font-size: 16px; font-weight: 600; box-shadow: 0 10px 24px -10px rgba(221,120,82,.7); transition: transform .15s, box-shadow .2s, opacity .2s; }
-  .ob-cta:hover:not([disabled]) { transform: translateY(-1px); box-shadow: 0 14px 28px -10px rgba(221,120,82,.8); }
-  .ob-cta[disabled] { opacity: .7; cursor: default; }
-  .ob-cta .ob-spin { border-color: rgba(250,250,246,.35); border-top-color: var(--cream); }
+  .ob-add { align-self: flex-start; padding: 6px 0; border: 0; border-radius: 4px; background: transparent; color: var(--ink); font-size: 14.5px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+  .ob-add:hover { color: var(--coral-700); }
 
   /* Pronto */
-  .ob-done { text-align: center; padding-top: 40px; }
-  .ob-done-ic { width: 88px; height: 88px; margin: 0 auto 22px; border-radius: 50%; background: var(--coral-100); color: var(--coral-700); display: flex; align-items: center; justify-content: center; animation: ob-pop .5s cubic-bezier(.2,1.4,.4,1) both; }
-  @keyframes ob-pop { from { transform: scale(.4); opacity: 0; } }
-  .ob-done .ob-sub { max-width: 40ch; margin: 0 auto 26px; }
+  .ob.is-pronto .ob-prog { display: none; }
+  .ob-done.is-on { flex: none; }
+  .ob-done .ob-title { font-size: clamp(40px, 11vw, 52px); }
+  .ob-sub { margin: 18px 0 14px; font-size: 16px; line-height: 1.5; color: var(--graphite); }
 
+  /* ── Celular ─────────────────────────────────────────────────────── */
   @media (max-width: 900px) {
     .ob { grid-template-columns: 1fr; }
     .ob-stage { display: none; }
-    .ob-panel { padding: 20px 20px 120px; }
-    .ob-bar { width: 100%; padding: 12px 20px calc(16px + env(safe-area-inset-bottom, 0px)); }
-    .ob-title { font-size: 30px; }
-    .ob-days { gap: 4px; }
-    .ob-hour { grid-template-columns: 44px 1fr 1fr; padding: 10px; }
+    /* A faixa do mapa só mostra: arrastar numa faixa brigaria com a rolagem.
+       Tocar em qualquer lugar dela abre o mapa grande (.is-grande). */
+    .ob-end .e-mapa > label, .ob-end .leaflet-control-zoom { display: none; }
+    .ob-end .lp-mapa { flex-basis: 76px; min-height: 76px; pointer-events: none; }
+    /* Na faixa cabe só o começo do aviso ("Achamos a rua, mas não o número."). */
+    .ob-end .lp-txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ob-end .lp-txt:has(b) { font-size: 0; }
+    .ob-end .lp-txt b { font-size: 12.5px; }
+    /* O crédito do mapa vai pra esquerda: não pode ficar atrás do botão. */
+    .e-mapa:not(.is-grande) .leaflet-right { right: auto; left: 0; }
+    .ob-ajusta { position: absolute; inset: 0 0 22px; z-index: 2; border: 0; padding: 0 10px 10px 0; background: transparent; display: flex; align-items: flex-end; justify-content: flex-end; }
+    .ob-ajusta span { height: 36px; padding: 0 14px; border-radius: 18px; background: var(--paper); color: var(--ink); display: flex; align-items: center; font-size: 13px; font-weight: 600; box-shadow: 0 4px 14px -6px rgba(40,35,28,.5); }
+    .ob-ajusta:focus-visible { outline: 3px solid var(--coral-500); outline-offset: 2px; border-radius: 16px; }
+    .ob-mapa-cab { display: none; }
+    .e-mapa.is-grande { position: fixed; inset: 60px 0 0; z-index: 30; padding: 20px 20px calc(14px + env(safe-area-inset-bottom, 0px)); background: var(--cream); overscroll-behavior: contain; }
+    .e-mapa.is-grande .ob-mapa-cab { display: block; margin-bottom: 14px; }
+    .ob-mapa-cab .ob-title { margin: 0 !important; }
+    .e-mapa.is-grande .ob-ajusta { display: none; }
+    .e-mapa.is-grande .lp { gap: 10px; }
+    .e-mapa.is-grande .lp-mapa { pointer-events: auto; }
+    .e-mapa.is-grande .leaflet-control-zoom { display: block; }
+    .e-mapa.is-grande .lp-txt { white-space: normal; font-size: 14px !important; line-height: 1.4; min-height: 2.8em; }
+    .e-mapa.is-grande .lp-txt b { font-size: 14px; }
+    .ob-aqui { flex: none; margin-top: 12px; }
+    .e-mapa:not(.is-grande) .ob-aqui { display: none; }
+    .ob-done .ob-poster { width: 100%; height: 280px; }
+    /* A lixeira sobe pra linha do rótulo: não gasta altura. */
+    .ob-svc-h { position: absolute; right: 0; top: -13px; margin: 0; }
+    .ob-svc-h span { display: none; }
+    .ob.is-pronto .ob-bar { margin-top: auto; }
   }
-  @media (min-width: 560px) {
-    .ob-row-cep { grid-template-columns: 1fr 120px; }
-    .ob-row-uf { grid-template-columns: 1fr 90px; }
-    .ob-row-2 { grid-template-columns: 1fr 1fr; }
+  @media (max-width: 900px) and (max-height: 740px) {
+    .ob-prog { margin-bottom: 9px; }
+    .ob-title { margin-bottom: 9px !important; }
+    .ob-in { height: 46px; }
+    .ob-f { margin-bottom: 9px; }
+    textarea.ob-in { height: 62px; padding-top: 8px; }
+    .ob-stepper.is-big output { font-size: 104px; }
+    .ob-chips, .ob-days { margin-bottom: 7px; }
+    .ob-hours { gap: 3px; }
+    .ob-link { padding: 0; }
+    .ob-hour select { height: 38px; }
+    .ob-hours.is-7 select { height: 36px; }
+    .ob-svc-res { min-height: 36px; padding-bottom: 7px; }
+    .ob-add { padding: 4px 0; }
+    .ob-bar { padding-top: 8px; }
   }
-  /* Peças que só existem num dos dois desenhos. */
-  .so-pc { display: none !important; }
-  .ob-panel > canvas.curvas { display: none; }
+  @media (max-width: 900px) and (max-height: 655px) {
+    .ob-panel { padding-top: 4px; }
+    .ob-head { margin-bottom: 2px; }
+    .ob-prog { margin-bottom: 9px; }
+    .ob-title { margin-bottom: 8px !important; }
+    .ob-f { margin-bottom: 7px; }
+    .ob-chip { padding: 7px 13px; }
+    .ob-day { height: 40px; }
+    .ob-cta { height: 50px; }
+    .ob-bar { padding: 6px 0 10px; }
+    .ob-done .ob-poster { height: 264px; }
+    .ob-lin { display: none; }
+  }
 
-  /* ── Computador: cada passo inteiro na tela ──────────────────────── */
+  /* ── Computador ──────────────────────────────────────────────────── */
   @media (min-width: 901px) {
-    .so-pc { display: revert !important; }
-    .so-cel { display: none !important; }
     .ob { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); }
-    .ob-panel { position: relative; isolation: isolate; padding: 24px 40px 0; min-height: calc(100vh - 60px); }
-    .ob-panel > canvas.curvas { display: block; }
-    .ob-panel > canvas.curvas[hidden] { display: none; }
-    .ob-wrap { max-width: 448px; display: flex; flex-direction: column; }
-    .ob-head { min-height: 44px; margin-bottom: 6px; }
-    .ob-back { width: 44px; height: 44px; }
-    .ob-back:focus-visible { outline: 3px solid var(--coral-500); outline-offset: 2px; }
+    .ob-panel { padding: 24px 40px 0; }
     .ob-head form { display: none; } /* o topo do site já tem Sair */
-    .ob-prog { margin: 0 0 18px; }
-    .ob-prog i { background: var(--stone); }
-    .ob-prog span { color: var(--graphite); }
-    .ob-lab, .ob-step:not([data-step="5"]) > .ob-sub { display: none; }
-    .ob-title { margin-bottom: 18px !important; font-size: 34px; white-space: nowrap; }
-    .ob-in { height: 50px; }
-    .ob-f { margin-bottom: 13px; min-width: 0; }
-    .ob-f label { margin-bottom: 5px; line-height: 14px; white-space: nowrap; }
-    .ob-step.is-on { flex: 1; display: flex; flex-direction: column; }
-    /* O botão fica no fim da coluna e gruda no pé quando o passo é maior que a tela. */
-    .ob-bar { position: sticky; right: auto; bottom: 0; width: auto; margin-top: auto; padding: 12px 0 30px; background: linear-gradient(to top, var(--cream) 78%, rgba(250,250,246,0)); }
-    .ob-cta { max-width: none; }
-    .ob-formerr { margin: 8px 0 0; }
-
-    /* Local: endereço em duas linhas; o mapa fica com o resto da altura. */
-    .ob-end { flex: 1; display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); grid-template-rows: auto auto auto 1fr; column-gap: 10px; }
-    .ob-end .ob-row { display: contents; }
-    .ob-end .e-nome, .ob-end .e-mapa { grid-column: span 24; }
+    .ob-prog { margin-bottom: 18px; }
+    .ob-title { margin-bottom: 18px !important; font-size: 34px; }
+    .ob-bar { padding: 12px 0 30px; }
+    .ob-cta { height: 56px; }
+    .ob-end { grid-template-rows: auto auto auto 1fr; }
     .ob-end .e-cep { grid-column: span 7; }
     .ob-end .e-num { grid-column: span 5; }
     .ob-end .e-rua { grid-column: span 12; }
-    .ob-end .e-bai, .ob-end .e-cid { grid-column: span 10; }
-    .ob-end .e-uf { grid-column: span 4; }
-    .ob-end .e-num .ob-in, .ob-end .e-uf .ob-in { padding: 0 12px; }
+    .ob-end .e-num .ob-in { padding: 0 12px; }
     .ob-end .e-cep .ob-in { padding: 0 0 0 12px; }
-    .ob-end .e-cep .ob-spin { right: 8px; }
-    .ob-end .e-mapa { display: flex; flex-direction: column; margin-bottom: 0; }
-    .ob-end .e-mapa > div, .ob-end .lp { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-    .ob-end .lp { gap: 6px; }
-    .ob-end .lp-mapa { flex: 1 1 130px; height: auto; min-height: 130px; }
-    .ob-end .lp-txt { font-size: 12.5px; line-height: 1.35; }
-
-    /* Operação: o que manda na agenda é o número grande. */
-    .ob-stepper { padding: 0; border: 0; border-radius: 0; background: transparent; }
-    .ob-stepper-c button { width: 44px; height: 44px; border: 1.5px solid var(--ink); }
-    .ob-stepper-c output { min-width: 54px; font-size: 32px; }
-    .ob-stepper.is-big { display: block; margin: 0; }
-    .ob-stepper.is-big small { display: none; }
-    .ob-stepper.is-big .ob-stepper-c { justify-content: space-between; margin: 4px 0; }
-    .ob-stepper.is-big button { width: 60px; height: 60px; }
-    .ob-stepper.is-big output { font-size: 118px; line-height: 1; letter-spacing: -.05em; }
-    .ob-cap { margin: 0; font-size: 14.5px; line-height: 1.45; color: var(--graphite); }
-    .ob-stepper.is-equipe { margin: 16px 0 0; padding-top: 16px; border-top: 1px solid var(--stone); }
-    .ob-stepper.is-equipe b { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 18px; letter-spacing: -.3px; text-transform: none; color: var(--ink); }
-
-    /* Horários: uma linha por dia. */
-    .ob-chips { margin-bottom: 10px; }
-    .ob-chip.is-on { background: var(--ink); border-color: var(--ink); color: var(--cream); }
-    .ob-days { margin-bottom: 10px; }
-    .ob-day { height: 44px; }
-    .ob-hours { gap: 6px; }
-    .ob-hour, .ob-hours-cab { display: grid !important; grid-template-columns: 1fr 112px 112px; gap: 8px; align-items: center; padding: 0; border: 0; border-radius: 0; background: transparent; }
-    .ob-hours-cab span { text-align: center; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: 1.5px; color: var(--graphite); }
-    .ob-hour b { font-weight: 600; font-size: 16px; }
-    .ob-hour label { display: block; font-size: 0; letter-spacing: 0; }
-    .ob-hour select { height: 44px; padding: 0 30px 0 16px; background-position: right 11px center !important; }
-    .ob-link { justify-self: start; padding: 6px 0; border: 0; background: transparent; color: var(--ink); font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
-    .ob-link:focus-visible { outline: 2px solid var(--coral-500); outline-offset: 2px; border-radius: 4px; }
-
-    /* Serviços: um aberto por vez; os outros viram uma linha. */
-    .ob-svc { padding: 0; margin: 0 0 8px; border: 0; border-radius: 0; background: transparent; }
-    .ob-svc-res { width: 100%; display: flex !important; align-items: center; gap: 8px; min-height: 44px; padding: 0 0 10px; border: 0; border-bottom: 1px solid var(--stone); background: transparent; color: var(--ink); text-align: left; }
-    .ob-svc-res b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 16px; }
-    .ob-svc-res small { flex: none; font-size: 13px; color: var(--graphite); }
-    .ob-svc-res span { flex: none; margin-left: auto; font-size: 14.5px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
-    .ob-svc.is-aberto .ob-svc-res, .ob-svc:not(.is-aberto) > :not(.ob-svc-res) { display: none !important; }
-    .ob-svc.is-so .ob-svc-h { display: none; }
-    .ob-svc-h { margin: -6px 0 0; }
-    .ob-svc-h span { color: var(--graphite); }
-    .ob-svc-h button { width: 36px; height: 36px; display: grid; place-items: center; color: var(--graphite); }
-    .ob-svc textarea.ob-in { height: 72px; min-height: 0; padding: 11px 16px; resize: none; }
-    .ob-add { width: auto; align-self: flex-start; padding: 6px 0; border: 0; border-radius: 4px; background: transparent; color: var(--ink); font-size: 14.5px; text-decoration: underline; text-underline-offset: 3px; }
-    .ob-add:hover { background: transparent; color: var(--coral-700); }
-    .ob .ob-add svg { display: none; }
-
-    /* Pronto: o card da esquerda já está completo. */
-    .ob.is-pronto .ob-prog, .ob.is-pronto .ob-done-ic { display: none; }
-    .ob-done { flex: none !important; text-align: left; padding-top: 0; }
+    .ob-lin, .ob-ajusta, .ob-mapa-cab, .ob-aqui, .ob-done .ob-poster { display: none; }
+    .ob-days { gap: 6px; }
+    .ob-hour, .ob-hours-cab { grid-template-columns: 1fr 112px 112px; }
+    .ob-hour select { padding: 0 30px 0 16px; font-size: 15px; background-position: right 11px center !important; }
     .ob-done .ob-title { font-size: 52px; }
-    .ob-done .ob-sub { margin: 0 0 14px; font-size: 16px; }
+    .ob-sub { margin: 0 0 14px; }
     .ob.is-pronto .ob-bar { margin-top: 0; }
   }
   /* Notebook: tira dos intervalos antes de precisar rolar. */
@@ -304,7 +309,7 @@
     .ob-hour select { height: 34px; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .ob-step.is-on, .ob-done-ic { animation: none; }
+    .ob-step.is-on { animation: none; }
   }
 </style>
 
@@ -315,7 +320,7 @@
       <div class="ob-top">Prévia, como o cliente vê</div>
       <h2>É assim que<br>o cliente vai<br>te <em>achar.</em></h2>
     </div>
-    <div class="ob-poster" id="pv"></div>
+    <div class="ob-poster" data-pv></div>
   </section>
 
   <section class="ob-panel">
@@ -323,7 +328,7 @@
     <div class="ob-wrap">
       <div class="ob-head">
         <button type="button" class="ob-back" id="ob-back" aria-label="Voltar" hidden><i data-feather="chevron-left" style="width:18px;height:18px"></i></button>
-        <%= button_to "SAIR", destroy_user_session_path, method: :delete, class: "ob-exit", form: { data: { turbo: false } } %>
+        <%= button_to "Sair", destroy_user_session_path, method: :delete, class: "ob-exit", form: { data: { turbo: false } } %>
       </div>
       <div class="ob-prog" id="ob-prog">
         <div data-n="1"><i></i><span>LOCAL</span></div>
@@ -334,42 +339,42 @@
 
       <%# ── 1 · Local ── %>
       <div class="ob-step" data-step="1">
-        <div class="ob-lab">PASSO 1 DE 4</div>
         <h1 class="ob-title">Onde o cliente te encontra.</h1>
-        <p class="ob-sub">Nome e endereço são o que aparece na busca e no mapa. O CEP preenche o resto pra você.</p>
         <div class="ob-end">
         <div class="ob-f e-nome"><label for="f-name">Nome do lava-rápido</label><input type="text" class="ob-in" id="f-name" placeholder="Ex.: Lava Car Premium" autocomplete="organization"><div class="ob-ferr" data-for="f-name"></div></div>
-        <div class="ob-row ob-row-cep">
+        <div class="ob-row">
           <div class="ob-f e-cep"><label for="f-cep">CEP</label><div class="ob-cep"><input type="text" class="ob-in" id="f-cep" placeholder="00000-000" inputmode="numeric" maxlength="9" autocomplete="postal-code"><span class="ob-spin is-off" id="cep-spin"></span></div><div class="ob-ferr" data-for="f-cep"></div></div>
           <div class="ob-f e-num"><label for="f-numero">Número</label><input type="text" class="ob-in" id="f-numero" placeholder="123" inputmode="numeric"></div>
         </div>
         <div class="ob-f e-rua"><label for="f-rua">Rua / avenida</label><input type="text" class="ob-in" id="f-rua" placeholder="Preenchido pelo CEP" autocomplete="address-line1"><div class="ob-ferr" data-for="f-rua"></div></div>
-        <div class="ob-row ob-row-uf">
+        <div class="ob-row">
           <div class="ob-f e-bai"><label for="f-bairro">Bairro</label><input type="text" class="ob-in" id="f-bairro" placeholder="Bairro"></div>
-          <div class="ob-f e-uf"><label for="f-uf">UF</label><input type="text" class="ob-in" id="f-uf" placeholder="SP" maxlength="2" style="text-transform:uppercase"></div>
+          <div class="ob-f e-cid"><label for="f-cidade">Cidade</label><input type="text" class="ob-in" id="f-cidade" placeholder="Cidade" autocomplete="address-level2"><div class="ob-ferr" data-for="f-cidade"></div></div>
+          <div class="ob-f e-uf"><label for="f-uf">UF</label><input type="text" class="ob-in" id="f-uf" placeholder="SP" maxlength="2"></div>
         </div>
-        <div class="ob-f e-cid"><label for="f-cidade">Cidade</label><input type="text" class="ob-in" id="f-cidade" placeholder="Cidade" autocomplete="address-level2"><div class="ob-ferr" data-for="f-cidade"></div></div>
-        <div class="ob-f e-mapa"><label>Entrada no mapa</label><div id="ob-pino"></div></div>
+        <div class="ob-f e-mapa" id="ob-mapa"><label>Entrada no mapa</label>
+          <div class="ob-mapa-cab"><h2 class="ob-title" id="ob-mapa-tit">Confira a entrada.</h2></div>
+          <div id="ob-pino"></div>
+          <button type="button" class="ob-ajusta" id="ob-ajusta"><span>Ajustar o pino</span></button>
+          <button type="button" class="ob-cta ob-aqui" id="ob-aqui">É aqui</button>
+        </div>
         </div>
       </div>
 
       <%# ── 2 · Operação ── %>
       <div class="ob-step" data-step="2">
-        <div class="ob-lab">PASSO 2 DE 4</div>
         <h1 class="ob-title">Como você opera.</h1>
-        <p class="ob-sub">A capacidade define quantos agendamentos a Loov aceita no mesmo horário. Se mudar conforme o dia, você ajusta depois no painel.</p>
-        <div class="ob-stepper is-big"><div class="ob-stepper-t"><b>CARROS AO MESMO TEMPO</b><small>Quantos você consegue atender em paralelo</small></div>
+        <div class="ob-stepper is-big"><div class="ob-stepper-t"><b>CARROS AO MESMO TEMPO</b></div>
           <div class="ob-stepper-c" data-counter="capacity" data-min="1" data-max="30"><button type="button" data-d="-1" aria-label="Menos"><i data-feather="minus" style="width:16px;height:16px"></i></button><output>1</output><button type="button" data-d="1" aria-label="Mais"><i data-feather="plus" style="width:16px;height:16px"></i></button></div></div>
-        <p class="ob-cap so-pc" id="ob-cap" aria-live="polite"></p>
-        <div class="ob-stepper is-equipe"><div class="ob-stepper-t"><b><span class="so-cel">FUNCIONÁRIOS</span><span class="so-pc">Funcionários</span></b><small>Só informativo, não afeta a agenda</small></div>
+        <p class="ob-cap" id="ob-cap" aria-live="polite"></p>
+        <div class="ob-stepper is-equipe"><div class="ob-stepper-t"><b>Funcionários</b><small>Não afeta a agenda</small></div>
           <div class="ob-stepper-c" data-counter="employees" data-min="1" data-max="50"><button type="button" data-d="-1" aria-label="Menos"><i data-feather="minus" style="width:16px;height:16px"></i></button><output>1</output><button type="button" data-d="1" aria-label="Mais"><i data-feather="plus" style="width:16px;height:16px"></i></button></div></div>
+        <div class="ob-lin" id="ob-lin" aria-hidden="true"></div>
       </div>
 
       <%# ── 3 · Horários ── %>
       <div class="ob-step" data-step="3">
-        <div class="ob-lab">PASSO 3 DE 4</div>
         <h1 class="ob-title">Horário de funcionamento.</h1>
-        <p class="ob-sub">Só aparecem horários pra agendar nos dias em que você abre.</p>
         <div class="ob-chips"><button type="button" class="ob-chip" data-preset="1,2,3,4,5">Seg a Sex</button><button type="button" class="ob-chip" data-preset="1,2,3,4,5,6">Seg a Sáb</button><button type="button" class="ob-chip" data-preset="0,1,2,3,4,5,6">Todos os dias</button></div>
         <div class="ob-days" id="ob-days"></div>
         <div id="ob-hours"></div>
@@ -377,17 +382,15 @@
 
       <%# ── 4 · Serviços ── %>
       <div class="ob-step" data-step="4">
-        <div class="ob-lab">PASSO 4 DE 4</div>
         <h1 class="ob-title">Seus serviços.</h1>
-        <p class="ob-sub">A duração define de quanto em quanto tempo abre uma vaga na agenda. Comece com um; dá pra adicionar mais depois.</p>
         <div id="ob-svcs"></div>
-        <button type="button" class="ob-add" id="ob-add"><i data-feather="plus" style="width:15px;height:15px"></i>Adicionar serviço</button>
+        <button type="button" class="ob-add" id="ob-add">Adicionar serviço</button>
       </div>
 
       <%# ── Pronto ── %>
       <div class="ob-step ob-done" data-step="5">
-        <div class="ob-done-ic"><i data-feather="check" style="width:36px;height:36px"></i></div>
-        <h1 class="ob-title">Tudo pronto<span class="so-cel">!</span><span class="so-pc">.</span></h1>
+        <h1 class="ob-title">Tudo pronto.</h1>
+        <div class="ob-poster" data-pv></div>
         <p class="ob-sub" id="ob-done-sub"></p>
       </div>
 
@@ -403,7 +406,6 @@
   var CATEGORIES = ['Lavagem', 'Polimento', 'Higienização', 'Cristalização', 'Vitrificação', 'Enceramento', 'Hidratação de Couro', 'Limpeza de Motor', 'Revitalização de Plásticos', 'Polimento de Faróis', 'Impermeabilização', 'Oxi-sanitização', 'Outros'];
   var DAY_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
   var DAY_NOME = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
-  var pc = window.matchMedia('(min-width: 901px)');
   var DAY_LONG = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
   var TIMES = []; for (var i = 0; i < 96; i++) TIMES.push(String(Math.floor(i / 4)).padStart(2, '0') + ':' + String((i % 4) * 15).padStart(2, '0'));
   var OPEN = '08:00', CLOSE = '18:00';
@@ -438,12 +440,14 @@
     var name = $('f-name').value.trim() || RESUME.name || '';
     var bairro = $('f-bairro').value.trim() || RESUME.bairro || '', cidade = $('f-cidade').value.trim() || RESUME.cidade || '';
     var prices = st.services.map(function (s) { return parsePrice(s.price); }).filter(function (n) { return n > 0; });
-    $('pv').innerHTML =
+    var html =
       '<div class="ob-poster-selo">' + (window.LoovLogos ? LoovLogos.logoOf({ name: name || 'Seu Lava-Rápido' }) : '') + '</div>' +
       '<div><small>' + hoje() + '</small>' +
         '<span class="ob-poster-nome' + (name ? '' : ' is-ph') + '">' + esc(name || 'Seu lava-rápido') + '</span>' +
         '<small>' + esc([bairro, cidade].filter(Boolean).join(', ') || 'Seu bairro') + '</small>' +
         (prices.length ? '<span class="ob-poster-preco is-on">a partir de <b>' + money(Math.min.apply(null, prices)) + '</b></span>' : '<span class="ob-poster-preco">Seu preço aqui</span>') + '</div>';
+    document.querySelectorAll('[data-pv]').forEach(function (c) { c.innerHTML = html; });
+    $('ob-lin').innerHTML = (window.LoovLogos ? LoovLogos.logoOf({ name: name || 'Seu Lava-Rápido' }) : '<i></i>') + '<div><b>' + esc(name || 'Seu lava-rápido') + '</b>' + esc([bairro, cidade].filter(Boolean).join(', ')) + '</div>';
   }
 
   // ── Passos ────────────────────────────────────────────────────────────────
@@ -465,7 +469,7 @@
   // está com os campos vazios e apagaria o endereço.
   function setBack() {
     var n = st.step;
-    $('ob-back').hidden = !(n === 2 || (n === 3 && pc.matches && !RESUME.car_wash_id) || (n === 4 && RESUME.step !== 4));
+    $('ob-back').hidden = !(n === 2 || (n === 3 && !RESUME.car_wash_id) || (n === 4 && RESUME.step !== 4));
   }
   function setCta() {
     var b = $('ob-cta');
@@ -526,6 +530,24 @@
   function localizaDepois() { clearTimeout(pinoT); pinoT = setTimeout(function () { pino.localizar(campos()); }, 700); }
   ['f-numero', 'f-rua', 'f-cidade', 'f-bairro', 'f-uf'].forEach(function (id) { $(id).addEventListener('change', localizaDepois); });
 
+  // ── Celular: a faixa do mapa abre em tela cheia pra ajustar o pino ────────
+  function grande(on) {
+    var m = $('ob-mapa');
+    if (m.classList.contains('is-grande') === on) return;
+    m.classList.toggle('is-grande', on);
+    // O resto da página fica fora do alcance do Tab e do leitor de tela.
+    document.querySelectorAll('.ob-head, .ob-prog, .ob-bar, .ob-end > :not(#ob-mapa):not(.ob-row), .ob-end > .ob-row > *').forEach(function (e) { e.inert = on; });
+    if (on) { m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-labelledby', 'ob-mapa-tit'); }
+    else ['role', 'aria-modal', 'aria-labelledby'].forEach(function (a) { m.removeAttribute(a); });
+    pino.centrar();
+    $(on ? 'ob-aqui' : 'ob-ajusta').focus({ preventScroll: true });
+  }
+  $('ob-ajusta').addEventListener('click', function () { grande(true); });
+  $('ob-aqui').addEventListener('click', function () { grande(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') grande(false); });
+  // Girou o aparelho ou mudou a janela: o mapa se refaz no tamanho novo.
+  window.addEventListener('resize', function () { if (window.innerWidth > 900) grande(false); if (st.step === 1) pino.centrar(); });
+
   function step1() {
     var bad = Object.keys(RULES).filter(function (id) { return !$(id).value.trim(); });
     Object.keys(RULES).forEach(function (id) { fieldErr(id, bad.indexOf(id) !== -1 ? RULES[id] : ''); });
@@ -578,12 +600,11 @@
     document.querySelectorAll('[data-preset]').forEach(function (b) { b.classList.toggle('is-on', b.dataset.preset === chave); });
     $('ob-hours').innerHTML = !active.length
       ? '<div class="ob-empty">' + icon('calendar', 15) + 'Toque nos dias em que você abre.</div>'
-      : '<div class="ob-hours"><div class="ob-hours-cab so-pc">' + (active.length > 1 ? '<button type="button" class="ob-link" data-copy title="Aplicar ' + st.days[active[0]].opens + '–' + st.days[active[0]].closes + ' em todos os dias">Igualar todos</button>' : '<i></i>') + '<span aria-hidden="true">ABRE</span><span aria-hidden="true">FECHA</span></div>' + active.map(function (d) {
-          return '<div class="ob-hour"><b><span class="so-cel">' + DAY_SHORT[d] + '</span><span class="so-pc">' + DAY_NOME[d] + '</span></b>' +
+      : '<div class="ob-hours' + (active.length === 7 ? ' is-7' : '') + '"><div class="ob-hours-cab">' + (active.length > 1 ? '<button type="button" class="ob-link" data-copy title="Aplicar ' + st.days[active[0]].opens + '–' + st.days[active[0]].closes + ' em todos os dias">Igualar todos</button>' : '<i></i>') + '<span aria-hidden="true">ABRE</span><span aria-hidden="true">FECHA</span></div>' + active.map(function (d) {
+          return '<div class="ob-hour"><b>' + DAY_NOME[d] + '</b>' +
             '<label>ABRE<select class="ob-in" data-time="' + d + '" data-kind="opens">' + opts(st.days[d].opens) + '</select></label>' +
             '<label>FECHA<select class="ob-in" data-time="' + d + '" data-kind="closes">' + opts(st.days[d].closes) + '</select></label></div>';
-        }).join('') + '</div>' +
-        (active.length > 1 ? '<button type="button" class="ob-copy so-cel" data-copy>' + icon('copy', 13) + 'Aplicar ' + st.days[active[0]].opens + '–' + st.days[active[0]].closes + ' em todos os dias</button>' : '');
+        }).join('') + '</div>';
     renderPreview();
   }
   document.addEventListener('click', function (e) {
@@ -609,8 +630,8 @@
   }
 
   // ── Passo 4: serviços ─────────────────────────────────────────────────────
-  // No computador só um fica aberto (st.aberto); os outros viram uma linha
-  // (.ob-svc-res). No celular o CSS mostra todos abertos.
+  // Só um fica aberto (st.aberto); os outros viram uma linha
+  // (.ob-svc-res).
   function abertoAgora() { return st.services.filter(function (s) { return s.key === st.aberto; })[0] || st.services[st.services.length - 1]; }
   function resumoSvc(s) {
     var p = parsePrice(s.price);
@@ -621,8 +642,8 @@
     $('ob-svcs').innerHTML = st.services.map(function (s, i) {
       var categoria = '<div class="ob-f e-meio"><label for="' + s.key + '_c">Categoria</label><select class="ob-in" id="' + s.key + '_c" data-k="category"><option value="">Selecione</option>' + CATEGORIES.map(function (c) { return '<option' + (c === s.category ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select><div class="ob-ferr" data-for="' + s.key + '_category"></div></div>';
       var nome = '<div class="ob-f e-meio"><label for="' + s.key + '_t">Nome do serviço</label><input type="text" class="ob-in" id="' + s.key + '_t" data-k="title" placeholder="Ex.: Lavagem Simples" value="' + esc(s.title) + '"><div class="ob-ferr" data-for="' + s.key + '_title"></div></div>';
-      return '<div class="ob-svc' + (s === ab ? ' is-aberto' : '') + (st.services.length > 1 ? '' : ' is-so') + '" data-svc="' + s.key + '"><button type="button" class="ob-svc-res so-pc" data-abre>' + resumoSvc(s) + '</button><div class="ob-svc-h"><span>SERVIÇO ' + (i + 1) + '</span>' + (st.services.length > 1 ? '<button type="button" data-rm="' + s.key + '" aria-label="Remover serviço">' + icon('trash-2', 15) + '</button>' : '') + '</div>' +
-        (pc.matches ? nome + categoria : categoria + nome) +
+      return '<div class="ob-svc' + (s === ab ? ' is-aberto' : '') + (st.services.length > 1 ? '' : ' is-so') + '" data-svc="' + s.key + '"><button type="button" class="ob-svc-res" data-abre>' + resumoSvc(s) + '</button><div class="ob-svc-h"><span>SERVIÇO ' + (i + 1) + '</span>' + (st.services.length > 1 ? '<button type="button" data-rm="' + s.key + '" aria-label="Remover serviço">' + icon('trash-2', 15) + '</button>' : '') + '</div>' +
+        nome + categoria +
         '<div class="ob-f"><label for="' + s.key + '_i">O que está incluído</label><textarea class="ob-in" id="' + s.key + '_i" data-k="description" maxlength="140" placeholder="Ex.: lavagem externa, aspiração e limpeza do painel">' + esc(s.description) + '</textarea><div class="ob-ferr" data-for="' + s.key + '_description"></div></div>' +
         '<div class="ob-row ob-row-2"><div class="ob-f"><label for="' + s.key + '_p">Preço (R$)</label><input type="text" class="ob-in" id="' + s.key + '_p" data-k="price" inputmode="decimal" placeholder="45,00" value="' + esc(s.price) + '"><div class="ob-ferr" data-for="' + s.key + '_price"></div></div>' +
         '<div class="ob-f"><label for="' + s.key + '_d">Duração (min)</label><input type="text" class="ob-in" id="' + s.key + '_d" data-k="duration" inputmode="numeric" maxlength="3" placeholder="60" value="' + esc(s.duration) + '"><div class="ob-ferr" data-for="' + s.key + '_duration"></div></div></div></div>';
@@ -690,14 +711,6 @@
 
   // ── Início ────────────────────────────────────────────────────────────────
   if (window.feather) feather.replace();
-  // Computador: bairro, cidade e UF na mesma linha. A ordem muda na página, não
-  // só no desenho, pra tecla Tab seguir o que se vê.
-  function ordem() {
-    var cid = document.querySelector('.e-cid'), uf = document.querySelector('.e-uf');
-    if (pc.matches) uf.parentNode.insertBefore(cid, uf); else uf.parentNode.parentNode.insertBefore(cid, uf.parentNode.nextSibling);
-  }
-  ordem();
-  pc.addEventListener('change', function () { ordem(); renderSvcs(); setBack(); if (st.step === 1) pino.montar(); });
   st.services.push(newService());
   renderSvcs(); renderDays();
   if (RESUME.car_wash_id) {
