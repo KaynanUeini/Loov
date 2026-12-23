@@ -434,6 +434,15 @@
   function money(n) { return 'R$ ' + (Number(n) || 0).toFixed(2).replace('.', ',').replace(/,00$/, ''); }
 
   var st = { step: 1, carWashId: null, capacity: 1, employees: 1, days: {}, services: [], aberto: null, saving: false };
+  // Cadastro retomado: tudo o que já foi salvo volta pra tela, então dá pra
+  // voltar a qualquer passo.
+  if (RESUME.car_wash_id) {
+    st.carWashId = RESUME.car_wash_id;
+    st.capacity = RESUME.capacity_per_slot || 1; st.employees = RESUME.num_employees || 1; st.days = RESUME.days;
+    [['f-name', 'name'], ['f-cep', 'cep'], ['f-rua', 'logradouro'], ['f-bairro', 'bairro'], ['f-cidade', 'cidade'], ['f-uf', 'uf']].forEach(function (p) { $(p[0]).value = RESUME[p[1]] || ''; });
+    if (RESUME.numero === 'S/N') { $('f-sn').checked = true; $('f-numero').disabled = true; $('f-numero').placeholder = 'S/N'; }
+    else $('f-numero').value = RESUME.numero || '';
+  }
   var seq = 0;
   function newService() { return { key: 's' + (++seq), category: st.services.length ? '' : 'Lavagem', title: '', description: '', price: '', duration: '' }; }
 
@@ -473,13 +482,7 @@
     window.scrollTo(0, 0);
     renderPreview();
   }
-  // Voltar entre os passos. De Horários pra Operação só com o endereço ainda na
-  // tela: o reenvio atualiza o mesmo lava-rápido, mas quem retomou o cadastro
-  // está com os campos vazios e apagaria o endereço.
-  function setBack() {
-    var n = st.step;
-    $('ob-back').hidden = !(n === 2 || (n === 3 && !RESUME.car_wash_id) || (n === 4 && RESUME.step !== 4));
-  }
+  function setBack() { $('ob-back').hidden = st.step === 1 || st.step === 5; }
   function setCta() {
     var b = $('ob-cta');
     b.disabled = st.saving;
@@ -499,7 +502,7 @@
     if (d.length === 8) lookupCep();
   });
   cep.addEventListener('blur', lookupCep);
-  var lastCep = '';
+  var lastCep = cep.value.replace(/\D/g, ''); // retomado: não busca de novo o que já veio
   function lookupCep() {
     var raw = cep.value.replace(/\D/g, '');
     if (raw.length !== 8 || raw === lastCep) return;
@@ -543,6 +546,7 @@
     if (pinoOk) { fieldErr('ob-mapa', ''); pino.certo(); }
   }
   var pino = window.pinoOb = window.LoovPino.criar({
+    lat: RESUME.latitude, lng: RESUME.longitude,
     aoMudar: function () { setPino(false); },
     aoBuscar: function (b) { buscando = b; setPino(false); }
   });
@@ -570,7 +574,7 @@
     localizaDepois(true);
   });
   $('ob-confirma').addEventListener('click', function () { setPino(true); });
-  setPino(false);
+  setPino(!!pino.coords()); // só vem com pino quem já tinha confirmado
 
   // ── Celular: o mapa abre em tela cheia ────────────────────────────────────
   // Na página, um dedo no mapa rola a página e só o pino arrasta; em tela
@@ -770,8 +774,6 @@
   st.services.push(newService());
   renderSvcs(); renderDays();
   if (RESUME.car_wash_id) {
-    st.carWashId = RESUME.car_wash_id;
-    $('f-name').value = RESUME.name || '';
     go(RESUME.step);
   } else {
     try { var pending = localStorage.getItem('loov_pending_car_wash_name'); if (pending) $('f-name').value = pending; } catch (e) {}

@@ -100,4 +100,19 @@ class CadastroDoDonoTest < ActionDispatch::IntegrationTest
                  services: { "0" => servico("Lavagem Simples", 45) })["success"]
     assert_equal 1, CarWash.find(id).services.count
   end
+
+  test "cadastro retomado traz pra tela tudo o que já foi salvo" do
+    id = cria["car_wash_id"]
+    get owner_onboarding_path
+    retomado = JSON.parse(response.body[/var RESUME = (\{.*\});/, 1])
+    assert_equal 3, retomado["step"]
+    assert_equal ["Lava Car Bonfim", "1482", "Rua do Bonfim", 1], retomado.values_at("name", "numero", "logradouro", "capacity_per_slot")
+    assert_in_delta(-22.9, retomado["latitude"].to_f)
+
+    manda owner_onboarding_hours_path, car_wash_id: id, hours: { "6" => dia("08:00", "14:00") }
+    get owner_onboarding_path
+    retomado = JSON.parse(response.body[/var RESUME = (\{.*\});/, 1])
+    assert_equal 4, retomado["step"]
+    assert_equal({ "6" => { "opens" => "08:00", "closes" => "14:00" } }, retomado["days"])
+  end
 end
