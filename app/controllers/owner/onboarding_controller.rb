@@ -8,6 +8,8 @@ class Owner::OnboardingController < ApplicationController
   def show
     # Lava-rápido já criado (aqui ou no app) mas sem horários ou serviços:
     # retoma no primeiro passo que falta, como o app. Completo: vai pro painel.
+    # Vai tudo o que já foi salvo: a tela deixa voltar, e o reenvio de um passo
+    # com campos vazios apagaria o cadastro.
     car_wash = current_user.car_washes.order(:created_at).first
     return unless car_wash
 
@@ -15,8 +17,12 @@ class Owner::OnboardingController < ApplicationController
     has_services = car_wash.services.any?
     return redirect_to root_path if has_hours && has_services
 
-    @resume = { car_wash_id: car_wash.id, name: car_wash.name, bairro: car_wash.bairro,
-                cidade: car_wash.cidade, step: has_hours ? 4 : 3 }
+    campos = %w[name cep logradouro numero bairro cidade uf capacity_per_slot num_employees]
+    campos += %w[latitude longitude] if car_wash.has_valid_coordinates?
+    @resume = car_wash.slice(*campos).merge(
+      car_wash_id: car_wash.id, step: has_hours ? 4 : 3,
+      days: car_wash.operating_hours.to_h { |h| [h.day_of_week, { opens: h.opens_at.strftime("%H:%M"), closes: h.closes_at.strftime("%H:%M") }] }
+    )
   end
 
   # GET /owner/onboarding/status — o app usa pra decidir se abre o wizard e em
