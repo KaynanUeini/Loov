@@ -715,7 +715,7 @@
   .od-rail-h { margin:6px 0 4px; font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:24px; letter-spacing:-0.6px; line-height:1.1; color:var(--ink); }
   .od-rail-sub { margin:0 0 16px; font-size:13px; line-height:18px; color:var(--graphite); }
   .od-mud[hidden] { display:none; }
-  .od-mud + .od-rail-apv:not([hidden]) { margin-top:28px; }
+  .od-rail-apv:not([hidden]) + .od-mud { margin-top:28px; }
   /* Cada mudança é um card; com a coluna larga ficam dois por linha (no máximo). */
   .od-mud-list { display:grid; gap:10px; grid-template-columns:1fr; align-items:start; }
   .od-mud-it { display:grid; grid-template-columns:44px 1fr; gap:8px; padding:14px 16px; border:1px solid var(--stone); border-radius:18px; background:var(--paper); }
@@ -741,6 +741,10 @@
     .od-apv-strip { display:none !important; }
     .od-rail { display:block; flex:0 0 clamp(300px, 21vw, 400px); align-self:flex-start; position:sticky; top:60px; max-height:calc(100vh - 60px); overflow-y:auto; padding:2rem 2rem 2rem 0; }
     .od-rail[hidden] { display:none; }
+    /* Com um "Ver o que muda" aberto, a coluna deixa de ter a altura da tela:
+       o cartão abre inteiro e quem rola é a página, sem "Mais abaixo". */
+    .od-rail.apv-aberta { position:relative; top:0; max-height:none; overflow:visible; }
+    .od-rail.apv-aberta .od-col-mais { display:none; }
     /* Uma aprovação por linha, na largura da coluna (como as mudanças). */
     .od-rail-list { display:grid; gap:10px; grid-template-columns:minmax(0, 1fr); align-items:start; }
     .od-rail-all { display:flex; align-items:center; justify-content:center; gap:6px; margin-top:12px; padding:11px; border:1px solid var(--stone); border-radius:100px; color:var(--ink) !important; font-size:13px; font-weight:600; text-decoration:none !important; transition:border-color .15s; }
@@ -1203,12 +1207,7 @@
         <button type="button" role="tab" data-col="tempo">Tempo e vagas</button>
       </div>
     </div>
-    <section class="od-mud" id="od-mud" hidden aria-labelledby="od-mud-h">
-      <div class="od-rail-eyebrow">Últimas 12 horas</div>
-      <h2 class="od-rail-h" id="od-mud-h">Últimas mudanças</h2>
-      <p class="od-rail-sub">O que saiu da agenda e para onde foi o dinheiro.</p>
-      <div class="od-mud-list" id="od-mud-list"></div>
-    </section>
+    <%# Aprovações primeiro: são o que espera uma decisão do dono. %>
     <div class="od-rail-apv" id="od-rail-apv" hidden>
     <div class="od-rail-eyebrow">Esperando você</div>
     <h2 class="od-rail-h" id="od-rail-h">Aprovações</h2>
@@ -1216,6 +1215,12 @@
     <div class="od-rail-list" id="od-rail-list"></div>
     <a class="od-rail-all" id="od-rail-all" href="<%= owner_pending_changes_path %>">Ver todas<i data-feather="arrow-right" style="width:14px;height:14px"></i></a>
     </div>
+    <section class="od-mud" id="od-mud" hidden aria-labelledby="od-mud-h">
+      <div class="od-rail-eyebrow">Últimas 12 horas</div>
+      <h2 class="od-rail-h" id="od-mud-h">Últimas mudanças</h2>
+      <p class="od-rail-sub">O que saiu da agenda e para onde foi o dinheiro.</p>
+      <div class="od-mud-list" id="od-mud-list"></div>
+    </section>
     <div class="od-col-mais" hidden><button type="button"><i class="fas fa-chevron-down"></i>Mais abaixo</button></div>
   </aside>
   <%# Terceira coluna: Tempo, Vagas livres e Amanhã (só com espaço sobrando). %>
@@ -2464,11 +2469,44 @@
     if (sig === apvSig) return;
     apvSig = sig;
     document.getElementById('od-rail-list').innerHTML = data.slice(0, 3).map(pc => LoovApv.card(pc, { compact: true })).join('');
+    ajustarColunaApv();
+  }
+
+  // "Ver o que muda" aberto: solta a altura da coluna pra o cartão caber
+  // inteiro. O cartão continua no mesmo lugar da tela (topo) e, se o pé dele
+  // ficar de fora, a página rola até ele aparecer. Fechou (ou decidiu) o
+  // último aberto: a coluna e a página voltam pra onde estavam.
+  let antesDeAbrir = null;
+  function ajustarColunaApv(cartao, topo) {
+    const rail = document.getElementById('od-rail');
+    const aberta = !!rail.querySelector('.apv-diff:not([hidden])');
+    if (!aberta) {
+      if (!antesDeAbrir) return;
+      rail.style.marginTop = '';
+      rail.classList.remove('apv-aberta');
+      rail.scrollTop = antesDeAbrir.coluna;
+      window.scrollTo({ top: antesDeAbrir.pagina, behavior: 'instant' });
+      antesDeAbrir = null;
+      return;
+    }
+    if (!cartao || cartao.querySelector('.apv-diff').hidden) return;
+    if (!antesDeAbrir) {
+      antesDeAbrir = { pagina: window.scrollY, coluna: rail.scrollTop };
+      rail.classList.add('apv-aberta');
+      const falta = topo - cartao.getBoundingClientRect().top;
+      if (falta > 0) rail.style.marginTop = falta + 'px';
+      else window.scrollBy({ top: -falta, behavior: 'instant' });
+    }
+    const r = cartao.getBoundingClientRect(), menu = 76, pe = window.innerHeight - 16;
+    if (r.top >= menu && r.bottom <= pe) return;
+    const rolar = r.height <= pe - menu && r.top >= menu ? r.bottom - pe : r.top - menu;
+    window.scrollBy({ top: rolar, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   }
   if (window.LoovApv && document.getElementById('od-rail-list')) {
     LoovApv.bind(document.getElementById('od-rail-list'), {
       toast: (msg, err) => showToast(msg, err ? 'error' : 'success'),
-      onDone: () => { apvSig = null; loadApprovals(); }
+      onDone: () => { apvSig = null; loadApprovals(); },
+      onMore: ajustarColunaApv
     });
   }
 
