@@ -101,6 +101,8 @@ module ActiveSupport
     setup do
       StripeFake.reset!
       ActionMailer::Base.deliveries.clear
+      # A lista guardada 30 s na memória não passa de um teste pro outro.
+      CarWashesController::LISTA_GUARDADA.clear
     end
 
     # ── Dados de teste ──────────────────────────────────────────────────────
