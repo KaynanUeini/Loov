@@ -36,12 +36,27 @@
   .pm-logo { display: block; width: 52px; height: 52px; margin: 18px 0; border-radius: 12px; overflow: hidden; }
   .pm-logo svg { display: block; width: 100%; height: 100%; }
   .pm-t { min-width: 0; }
+  .pm-l .pm-t { padding: 13px 0; }
   .pm-nome { display: block; font: 700 19px/1.15 'Space Grotesk', sans-serif; letter-spacing: -.035em; color: var(--ink); overflow-wrap: anywhere; }
   .pm-sub { display: block; margin-top: 4px; font-size: 14px; line-height: 1.35; color: var(--graphite); }
+  .pm-l .pm-nome { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; }
+  .pm-nota { display: inline-flex; align-items: center; gap: 4px; font: 600 14px/1.2 Inter, sans-serif; letter-spacing: 0; white-space: nowrap; }
+  .pm-nota svg { color: var(--coral-500); fill: var(--coral-500); }
+  .pm-nota i { font-style: normal; font-weight: 400; color: var(--graphite); }
+  /* Situação, distância e a vaga do Last minute, com o raio do site. */
+  .pm-l .pm-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 14px; margin-top: 6px; }
+  .pm-sub > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .pm-hr b { font-weight: 600; color: var(--ink); }
+  .pm-hr i { width: 8px; height: 8px; border-radius: 50%; background: #1a9e5c; }
+  .pm-hr.is-fechado i { background: var(--ash); }
+  .pm-hr.is-quase i { background: var(--coral-500); }
+  .pm-hr.is-quase b, .pm-sub .pm-raio { color: var(--coral-700); }
+  .pm-sub .pm-raio { gap: 4px; font-weight: 600; }
+  .pm-raio svg { fill: currentColor; }
   .pm-r { text-align: right; max-width: 210px; }
   .pm-r b { display: block; font-size: 24px; line-height: 1.1; }
   .pm-r small { display: block; margin-top: 4px; font-size: 14px; line-height: 1.35; color: var(--graphite); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pm-r small.is-off { color: var(--coral-700); font-weight: 600; }
+  .pm-r small.is-off { display: flex; align-items: center; justify-content: flex-end; gap: 5px; color: var(--coral-700); font-weight: 600; }
   .pm .pm-co { position: relative; z-index: 2; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--ink); }
   .pm-co[aria-pressed="true"] { color: var(--coral-500); }
   .pm-co[aria-pressed="true"] svg { fill: var(--coral-500); }
@@ -114,15 +129,6 @@
   .pm-info .is-quase b i { background: var(--coral-500); }
   .pm-info b svg { color: var(--coral-500); fill: var(--coral-500); }
   .pm-info small { display: block; margin-top: 3px; font-size: 13px; line-height: 1.3; color: var(--graphite); }
-  /* A vaga do Last minute, com o raio do site. */
-  .pm-lm { flex: none; display: grid; grid-template-columns: 36px minmax(0, 1fr) auto 18px; gap: 12px; align-items: center; margin: 14px 0 0; padding: 11px 12px 11px 11px; border-radius: 16px; background: var(--coral-50); color: var(--ink) !important; text-decoration: none; transition: background .15s; }
-  .pm-lm:hover { background: var(--coral-100); }
-  .pm-lm-ic { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--coral-500); color: #fff; }
-  .pm-lm-ic svg { fill: currentColor; }
-  .pm-lm b { display: block; font-size: 16px; font-weight: 600; line-height: 1.25; }
-  .pm-lm small { display: flex; align-items: center; flex-wrap: wrap; column-gap: 8px; margin-top: 2px; font-size: 13px; line-height: 1.35; color: var(--graphite); }
-  .pm-lm .pm-n { font-size: 20px; white-space: nowrap; }
-  .pm-lm s { margin-right: 7px; font: 400 13px Inter, sans-serif; letter-spacing: 0; color: var(--graphite); }
   /* Hora Off: as barrinhas descendo, como no resto do site. */
   .pm-off { display: inline-flex; align-items: center; gap: 5px; color: var(--coral-700); font-weight: 600; white-space: nowrap; }
   .pm-sv { flex: 0 1 auto; min-height: 58px; overflow-y: auto; margin: 4px -6px 14px 0; padding-right: 6px; }
@@ -187,17 +193,32 @@ window.LoovPerto = function (ajuda) {
   function coracao(cw) {
     return '<button type="button" class="pm-co" data-fav="' + cw.id + '" aria-pressed="' + !!cw.favorited + '" aria-label="' + (cw.favorited ? 'Remover dos favoritos' : 'Adicionar aos favoritos') + '">' + icon('heart', 22) + '</button>';
   }
+  // Nome, nota, horário e vaga: a parte da linha que muda com o relógio.
+  function textoHtml(cw) {
+    var n = Number(cw.reviews_count) || 0, h = ajuda.situacao(cw), d = ajuda.distancia(cw.distance_km), lm = ajuda.vaga(cw);
+    var nota = n ? '<span class="pm-nota" title="' + n + (n === 1 ? ' avaliação' : ' avaliações') + '">' + icon('star', 14) + Number(cw.rating_avg).toFixed(1).replace('.', ',') + '<i>(' + n + ')</i></span>' : '';
+    var sub = '<span class="pm-hr is-' + h.tipo + '"><i></i><span><b>' + esc(h.forte) + '</b> ' + esc(h.resto) + '</span></span>' +
+      (d ? '<span>' + d + '</span>' : '') + (lm ? '<span class="pm-raio">' + icon('zap', 14) + 'Last minute às ' + lm + '</span>' : '');
+    return '<span class="pm-nome">' + esc(cw.name) + nota + '</span><span class="pm-sub">' + sub + '</span>';
+  }
   function linha(cw) {
-    var r = resumo(cw), nota = Number(cw.reviews_count) ? 'nota ' + Number(cw.rating_avg).toFixed(1).replace('.', ',') : null;
-    var sub = [ajuda.distancia(cw.distance_km), ajuda.horario(cw), nota].filter(Boolean).join(', ');
+    var r = resumo(cw);
     return '<div class="pm-l' + (String(cw.id) === aberto ? ' is-on' : '') + '" data-loja="' + cw.id + '">' +
       '<a class="pm-abre" href="' + ajuda.lojaHref(cw.id) + '" aria-label="Ver ' + esc(cw.name) + '"></a>' +
       '<span class="pm-logo">' + ajuda.logo(cw) + '</span>' +
-      '<span class="pm-t"><span class="pm-nome">' + esc(cw.name) + '</span><span class="pm-sub">' + esc(sub) + '</span></span>' +
+      '<span class="pm-t">' + textoHtml(cw) + '</span>' +
       '<span class="pm-r">' + (r.rep ? '<b class="pm-n">' + money(r.rep.price) + '</b>' + (r.oferta
-        ? '<small class="is-off" title="Hora Off: ' + esc(r.rep.title) + '">' + ajuda.oferta(r.oferta) + '</small>'
+        ? '<small class="is-off" title="Hora Off: ' + esc(r.rep.title) + '">' + icon('hora-off', 14) + ajuda.oferta(r.oferta) + '</small>'
         : '<small title="' + esc(r.rep.title) + '">' + esc(r.rep.title) + '</small>') : '') + '</span>' +
       coracao(cw) + '</div>';
+  }
+  // As vagas do Last minute chegam depois da lista, e o tempo passa: troca só o
+  // texto das linhas, sem mexer no foco nem no mapa.
+  function atualiza() {
+    if (raiz) visiveis().forEach(function (cw) {
+      var t = q('.pm-l[data-loja="' + cw.id + '"] .pm-t'), novo = textoHtml(cw);
+      if (t && t.dataset.v !== novo) { t.innerHTML = novo; t.dataset.v = novo; }
+    });
   }
   function pintaLista() {
     var n = lista.length, resto = n - est.mostrando;
@@ -290,12 +311,12 @@ window.LoovPerto = function (ajuda) {
 
   // ── Ficha ───────────────────────────────────────────────────────────────
   // Agendar já cai no serviço escolhido (#agendar-ID, da página do
-  // lava-rápido); com Hora Off, no horário dela. O que começa nos próximos
-  // 30 min tem linha própria, com o raio do Last minute.
+  // lava-rápido); com Hora Off, no horário dela. A vaga do Last minute
+  // a própria agenda já mostra, então ali só vai o serviço.
   function destino(cw, s, o) {
     var base = ajuda.lojaHref(cw.id);
     if (!s) return { href: base, txt: 'Ver lava-rápido' };
-    return { href: base + '#agendar-' + s.id + (o ? '-' + o.slot.slice(0, 16) : ''), txt: 'Agendar ' + s.title };
+    return { href: base + '#agendar-' + s.id + (o && !o.last_minute ? '-' + o.slot.slice(0, 16) : ''), txt: 'Agendar ' + s.title };
   }
   function infoHtml(cw) {
     var n = Number(cw.reviews_count) || 0, h = ajuda.situacao(cw), d = ajuda.distancia(cw.distance_km);
@@ -304,27 +325,19 @@ window.LoovPerto = function (ajuda) {
       '<li class="is-' + h.tipo + '"><b><i></i>' + esc(h.forte) + '</b><small>' + esc(h.resto) + '</small></li>' +
       (d ? '<li><b>' + d + '</b><small>de você</small></li>' : '') + '</ul>';
   }
-  function lmHtml(cw) {
-    var v = ajuda.vaga(cw), base = ajuda.lojaHref(cw.id).split('?')[1];
-    if (!v) return '';
-    return '<a class="pm-lm" href="' + esc('/disponivel?' + (base ? base + '&' : '') + 'car_wash_id=' + cw.id) + '" data-open-shop="' + cw.id + '">' +
-      '<span class="pm-lm-ic">' + icon('zap', 18) + '</span>' +
-      '<span><b>Last minute às ' + v.hora + ', ' + v.falta + '</b><small>' + (v.off ? '<span class="pm-off">' + icon('hora-off', 13) + 'Hora Off</span> ' : '') + '<span>' + esc(v.servico) + '</span>' + '</small></span>' +
-      '<span class="pm-n">' + (v.de ? '<s>' + money(v.de) + '</s>' : '') + money(v.preco) + '</span>' + icon('chevron-right', 18) + '</a>';
-  }
   function pintaFicha(entra) {
     var lugar = q('.pm-fic'), cw = aberto && acha(aberto);
     if (!cw) { lugar.innerHTML = ''; return; }
     var r = resumo(cw), s = r.servicos.find(function (x) { return String(x.id) === escolhido; }) || r.rep;
     var rua = [cw.logradouro ? cw.logradouro + (cw.numero ? ', ' + cw.numero : '') : null, cw.bairro].filter(Boolean).join(', ') || cw.address || '';
     var rola = q('.pm-sv') ? q('.pm-sv').scrollTop : 0;
-    var off = r.oferta && !r.oferta.last_minute ? r.oferta : null; // a do Last minute já tem a linha dela
+    var off = r.oferta;
     var d = destino(cw, s, s && off && off.service_id === s.id ? off : null);
     lugar.innerHTML = '<aside class="pm-f' + (entra ? ' is-entra' : '') + '" aria-label="' + esc(cw.name) + '">' +
       '<div class="pm-fh"><a href="' + ajuda.lojaHref(cw.id) + '" data-open-shop="' + cw.id + '"><span class="pm-logo">' + ajuda.logo(cw) + '</span>' +
         '<span class="pm-t"><span class="pm-nome">' + esc(cw.name) + '</span><span class="pm-sub">' + esc(rua) + '</span></span></a>' +
         coracao(cw) + '<button type="button" class="pm-co" data-pm-x aria-label="Fechar">' + icon('x', 22) + '</button></div>' +
-      infoHtml(cw) + lmHtml(cw) +
+      infoHtml(cw) +
       '<div class="pm-sv" role="radiogroup" aria-label="Serviço">' + r.servicos.map(function (x) {
         var o = off && off.service_id === x.id ? off : null;
         return '<button type="button" role="radio" data-pm-sv="' + x.id + '" aria-checked="' + (x === s) + '"><i></i>' +
@@ -471,6 +484,6 @@ window.LoovPerto = function (ajuda) {
   window.addEventListener('scroll', encosta, { passive: true });
   window.addEventListener('resize', encosta, { passive: true });
 
-  return { mostra: mostra, desmonta: desmonta, preco: function (cw, categorias) { est = Object.assign({}, est, { categorias: categorias }); return resumo(cw).preco; } };
+  return { mostra: mostra, atualiza: atualiza, desmonta: desmonta, preco: function (cw, categorias) { est = Object.assign({}, est, { categorias: categorias }); return resumo(cw).preco; } };
 };
 </script>
