@@ -1,0 +1,495 @@
+<%#
+  "Perto de você" no computador (a partir de 1000 px): a lista à esquerda e o
+  mapa Creme à direita, sempre com os mesmos lava-rápidos. Celular e tablet em
+  pé continuam na lista/pôsteres do home/_client.
+
+    · O mapa acompanha a rolagem e se ajusta a quem está na lista: cada
+      "Mostrar mais" afasta um pouco e inclui os novos.
+    · Pinos nunca se cobrem: cada um usa a maior forma que cabe (logo e preço,
+      só o logo, ou um ponto); os mais perto do cliente escolhem antes.
+    · Clicar na linha ou no pino abre a ficha, com os serviços e o Agendar.
+    · Sem mapa (navegador sem WebGL ou mapa fora do ar), a lista ocupa a
+      largura toda e cada linha abre a página do lava-rápido.
+
+  window.LoovPerto(ajuda) → { mostra(lista, estado), desmonta() }. O _client
+  empresta os utilitários dele (ícones, preço, distância, categorias).
+%>
+<style>
+  @media (min-width: 1000px) {
+    /* overflow hidden no html/body (custom.css) impede o mapa de acompanhar a
+       rolagem; clip corta a sobra lateral do mesmo jeito, sem esse efeito. */
+    html, body { overflow-x: clip; overflow-y: visible; }
+  }
+
+  .pm { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 600px); gap: 32px; align-items: start; padding: 4px 20px 40px; }
+  .pm.sem-mapa { grid-template-columns: minmax(0, 1fr); }
+  .pm.sem-mapa .pm-lado { display: none; }
+  .pm button { background: none; border: 0; padding: 0; color: inherit; }
+  .pm-n { font-family: 'Space Grotesk', sans-serif; font-weight: 700; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+
+  /* ── Lista ── */
+  .pm-l { position: relative; display: grid; grid-template-columns: 52px minmax(0, 1fr) auto 44px; gap: 16px; align-items: center; margin-left: -12px; padding: 0 6px 0 12px; border-bottom: 1px solid var(--stone); transition: background .18s; }
+  .pm-l:hover, .pm-l.is-ho { background: var(--sand); }
+  .pm-l.is-on { background: var(--sand); border-radius: 16px; border-color: transparent; }
+  .pm-abre { position: absolute; inset: 0; z-index: 1; border-radius: 14px; }
+  .pm-abre:focus-visible, .pm-co:focus-visible, .pm-f a:focus-visible, .pm-f button:focus-visible, .pm-eu:focus-visible { outline: 2px solid var(--coral-500); outline-offset: -2px; }
+  .pm-logo { display: block; width: 52px; height: 52px; margin: 18px 0; border-radius: 12px; overflow: hidden; }
+  .pm-logo svg { display: block; width: 100%; height: 100%; }
+  .pm-t { min-width: 0; }
+  .pm-l .pm-t { padding: 13px 0; }
+  .pm-nome { display: block; font: 700 19px/1.15 'Space Grotesk', sans-serif; letter-spacing: -.035em; color: var(--ink); overflow-wrap: anywhere; }
+  .pm-sub { display: block; margin-top: 4px; font-size: 14px; line-height: 1.35; color: var(--graphite); }
+  .pm-l .pm-nome { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; }
+  .pm-nota { display: inline-flex; align-items: center; gap: 4px; font: 600 14px/1.2 Inter, sans-serif; letter-spacing: 0; white-space: nowrap; }
+  .pm-nota svg { fill: currentColor; }
+  .pm-nota i { font-style: normal; font-weight: 400; color: var(--graphite); }
+  /* Situação, distância e a vaga do Last minute, com o raio do site. */
+  .pm-l .pm-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 14px; margin-top: 6px; }
+  .pm-sub > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .pm-hr b { font-weight: 600; color: var(--ink); }
+  .pm-hr i { width: 8px; height: 8px; border-radius: 50%; background: var(--mint-500); }
+  .pm-hr.is-fechado i { background: var(--ash); }
+  .pm-hr.is-quase i { background: var(--amber-500); }
+  .pm-sub .pm-raio { font-weight: 600; color: var(--ink); }
+  /* Os selos da Loov: raio claro no círculo escuro (o mesmo que o dono vê no
+     agendamento) e as barrinhas do Hora Off no círculo areia. Sem coral. */
+  .pm-selo { flex: 0 0 20px; width: 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--ink); color: var(--cream); }
+  .pm-selo svg { fill: currentColor; }
+  .pm-selo.is-off { background: var(--sand); color: var(--ink); }
+  .pm-selo.is-off svg { fill: none; }
+  .pm-l:hover .pm-selo.is-off, .pm-l.is-ho .pm-selo.is-off, .pm-l.is-on .pm-selo.is-off { background: var(--stone); }
+  .pm-r { text-align: right; max-width: 210px; }
+  .pm-r b { display: block; font-size: 24px; line-height: 1.1; }
+  .pm-r small { display: block; margin-top: 4px; font-size: 14px; line-height: 1.35; color: var(--graphite); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pm-r small.is-off { display: flex; align-items: center; justify-content: flex-end; gap: 6px; color: var(--ink); font-weight: 600; }
+  .pm .pm-co { position: relative; z-index: 2; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--ink); }
+  .pm-co[aria-pressed="true"] { color: var(--coral-500); }
+  .pm-co[aria-pressed="true"] svg { fill: var(--coral-500); }
+  .pm-co.pop svg { animation: ch-pop .35s ease; }
+  .pm .pm-mais { margin: 22px 0 0; min-height: 50px; padding: 0 26px; border: 1px solid var(--ink); border-radius: 99px; color: var(--ink); font-size: 15px; font-weight: 600; transition: background .15s, color .15s; }
+  .pm .pm-mais:hover { background: var(--ink); color: var(--cream); }
+  .pm-nada { max-width: 17em; margin: 0; padding: 34px 0 16px; font: 600 24px/1.25 'Space Grotesk', sans-serif; letter-spacing: -.03em; color: var(--ink); }
+  .pm-nada + p { margin: 0 0 14px; font-size: 15px; color: var(--graphite); }
+  .pm-alt { display: flex; flex-wrap: wrap; gap: 10px; }
+  .pm .pm-alt button { min-height: 48px; padding: 0 22px; border-radius: 99px; background: var(--ink); color: var(--cream); font-size: 15px; font-weight: 600; }
+
+  /* ── Mapa ── */
+  .pm-lado { position: sticky; top: 76px; height: min(calc(100vh - 92px), 760px); border-radius: 28px; overflow: hidden; background: #f1ece1; isolation: isolate; }
+  .pm-lado .maplibregl-map { font: inherit; }
+  /* Os pinos têm a própria ordem; isolados, nunca passam por cima da ficha. */
+  .pm-lado .pm-mapa { position: absolute; inset: 0; z-index: 0; isolation: isolate; }
+  .pm-lado .maplibregl-ctrl-top-left, .pm-lado .maplibregl-ctrl-top-right { z-index: 5; }
+  .pm-lado .maplibregl-ctrl-top-left .maplibregl-ctrl { margin: 14px 0 0 14px; }
+  .pm-lado .maplibregl-ctrl-attrib { padding: 2px 8px; border-radius: 8px; background: rgba(255,255,255,.75); font-size: 11px; line-height: 1.5; color: var(--graphite); }
+  .pm-lado .maplibregl-ctrl-top-right .maplibregl-ctrl { margin: 14px 14px 0 0; }
+  .pm-lado .maplibregl-ctrl-group { border-radius: 14px; overflow: hidden; background: var(--cream); box-shadow: 0 8px 20px rgba(40,35,28,.16); }
+  .pm-lado .maplibregl-ctrl-group button { width: 46px; height: 44px; }
+  .pm-lado .maplibregl-ctrl-group button + button { border-top: 1px solid var(--stone); }
+  .pm .pm-eu { position: absolute; z-index: 5; right: 14px; top: 114px; width: 46px; height: 46px; border-radius: 14px; background: var(--cream); color: var(--ink); display: grid; place-items: center; box-shadow: 0 8px 20px rgba(40,35,28,.16); }
+  .pm .pm-eu:hover { background: #fff; }
+  .pm .pm-eu[hidden] { display: none; }
+
+  /* Pino: o logo do lava-rápido com o preço. O elemento tem tamanho zero e
+     fica exatamente no endereço; o balão se arruma em volta dele. */
+  .pm-p { width: 0; height: 0; cursor: pointer; }
+  .pm-p b { position: absolute; left: 0; top: 0; box-sizing: border-box; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 15px 0 5px; border-radius: 22px; background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(40,35,28,.18), 0 8px 20px rgba(40,35,28,.16); font: 700 16px/1 'Space Grotesk', sans-serif; letter-spacing: -.03em; white-space: nowrap; transform: translate(-24px, calc(-100% - 10px)); transition: background .18s, color .18s; }
+  .pm-p b::after { content: ""; position: absolute; left: 18px; bottom: -5px; width: 12px; height: 12px; border-radius: 0 0 3px 0; background: inherit; transform: rotate(45deg); }
+  .pm-pl { position: relative; z-index: 1; flex: 0 0 34px; height: 34px; border-radius: 50%; background: #fff; display: grid; place-items: center; overflow: hidden; }
+  .pm-pl svg, .pm-pl img { display: block; width: 30px !important; height: 30px !important; }
+  .pm-pl img { border-radius: 50%; }
+  .pm-pp { display: inline-flex; align-items: center; gap: 5px; }
+  /* para a esquerda · para baixo */
+  .pm-p.f-e b { flex-direction: row-reverse; padding: 0 5px 0 15px; transform: translate(calc(-100% + 24px), calc(-100% - 10px)); }
+  .pm-p.f-e b::after { left: auto; right: 18px; }
+  .pm-p.f-b b { transform: translate(-24px, 10px); }
+  .pm-p.f-e.f-b b { transform: translate(calc(-100% + 24px), 10px); }
+  .pm-p.f-b b::after { bottom: auto; top: -5px; }
+  /* só o logo · só um ponto (com o mouse em cima, ou escolhido, abre) */
+  .pm-p.so-logo:not(.is-ho):not(.is-on) b { padding: 0 5px; }
+  .pm-p.so-logo:not(.is-ho):not(.is-on) .pm-pp { display: none; }
+  .pm-p.so-logo.is-off:not(.is-ho):not(.is-on) b { box-shadow: 0 0 0 2px var(--ink), 0 8px 20px rgba(40,35,28,.16); }
+  .pm-p.so-ponto:not(.is-ho):not(.is-on) b { width: 14px; height: 14px; padding: 0; border: 2.5px solid #fff; border-radius: 50%; background: var(--ink); box-shadow: 0 1px 5px rgba(40,35,28,.35); transform: translate(-50%, -50%); }
+  .pm-p.so-ponto:not(.is-ho):not(.is-on) b > *, .pm-p.so-ponto:not(.is-ho):not(.is-on) b::after { display: none; }
+  .pm-p.so-ponto.is-off:not(.is-ho):not(.is-on) b { background: #fff; border-color: var(--ink); }
+  .pm-p.is-ho, .pm-p.is-on { z-index: 999 !important; }
+  .pm-p.is-ho b, .pm-p.is-on b { background: var(--ink); color: var(--cream); }
+  .pm-voce { box-sizing: border-box; width: 24px; height: 24px; border-radius: 50%; background: var(--coral-500); border: 4px solid #fff; box-shadow: 0 2px 8px rgba(40,35,28,.35); pointer-events: none; }
+
+  /* ── Ficha ── */
+  .pm-f { position: absolute; z-index: 10; left: 14px; right: 14px; bottom: 14px; display: flex; flex-direction: column; box-sizing: border-box; padding: 18px 18px 18px 20px; border-radius: 22px; background: #fff; color: var(--ink); box-shadow: 0 18px 50px rgba(40,35,28,.28); }
+  .pm-f.is-entra { animation: pm-entra .38s cubic-bezier(.2,.8,.2,1); }
+  @keyframes pm-entra { from { opacity: .2; transform: translateY(26px); } }
+  .pm-fh { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px; gap: 8px; align-items: center; }
+  .pm-fh a { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 12px; align-items: center; border-radius: 12px; color: var(--ink) !important; text-decoration: none; }
+  .pm-fh a:hover .pm-nome { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+  .pm-fh .pm-logo { margin: 0; }
+  /* Nota, horário e distância: o que decide, em três colunas. */
+  .pm-info { flex: none; display: flex; margin: 16px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--stone); border-bottom: 1px solid var(--stone); }
+  .pm-info li { flex: 1 1 auto; min-width: 0; padding: 12px 14px 12px 0; }
+  .pm-info li + li { padding-left: 14px; border-left: 1px solid var(--stone); }
+  .pm-info b { display: flex; align-items: center; gap: 7px; font: 700 18px/1.15 'Space Grotesk', sans-serif; letter-spacing: -.03em; white-space: nowrap; }
+  .pm-info b i { width: 9px; height: 9px; border-radius: 50%; background: var(--mint-500); }
+  .pm-info .is-fechado b i { background: var(--ash); }
+  .pm-info .is-quase b i { background: var(--amber-500); }
+  .pm-info b svg { fill: currentColor; }
+  .pm-info small { display: block; margin-top: 3px; font-size: 13px; line-height: 1.3; color: var(--graphite); }
+  /* Hora Off: as barrinhas descendo, como no resto do site. */
+  .pm-off { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); font-weight: 600; white-space: nowrap; }
+  .pm-sv { flex: 0 1 auto; min-height: 58px; overflow-y: auto; margin: 4px -6px 14px 0; padding-right: 6px; }
+  .pm .pm-sv button { width: 100%; min-height: 56px; display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 14px; align-items: center; text-align: left; font-size: 16px; font-weight: 600; }
+  .pm .pm-sv button + button { border-top: 1px solid var(--stone); }
+  .pm-sv button > i { box-sizing: border-box; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--ash); }
+  .pm-sv [aria-checked="true"] > i { border: 7px solid var(--ink); }
+  .pm-sv small { display: flex; align-items: center; gap: 10px; margin-top: 1px; font-size: 13px; font-weight: 400; color: var(--graphite); }
+  .pm-sv .pm-n { font-size: 20px; white-space: nowrap; }
+  .pm-sv s { margin-right: 7px; font: 400 13px Inter, sans-serif; letter-spacing: 0; color: var(--graphite); }
+  .pm-ir { flex: none; display: flex; align-items: center; justify-content: center; min-height: 56px; padding: 8px 16px; border-radius: 15px; background: var(--ink); color: var(--cream) !important; font-size: 17px; font-weight: 600; line-height: 1.2; text-align: center; text-decoration: none; transition: background .15s; }
+  .pm-ir:hover { background: var(--coral-700); }
+
+  @media (max-width: 1240px) {
+    .pm { grid-template-columns: minmax(0, 1fr) minmax(0, 440px); gap: 20px; }
+    .pm-l { grid-template-columns: 44px minmax(0, 1fr) auto 40px; gap: 12px; }
+    .pm-l .pm-logo { width: 44px; height: 44px; }
+    .pm-l .pm-sub { column-gap: 10px; }
+    .pm:not(.sem-mapa) { grid-template-columns: minmax(0, 1fr) 390px; gap: 24px; }
+    .pm-lmt { display: none; } /* cabe numa linha só: o selo e a hora */
+    .pm-l .pm-nome { font-size: 17px; }
+    .pm-r { max-width: 150px; }
+    .pm-r b { font-size: 21px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pm-f.is-entra, .pm-co.pop svg { animation: none; }
+    .pm-l, .pm-p b, .pm-ir, .pm .pm-mais { transition: none; }
+  }
+</style>
+<script>
+// ajuda: { esc, icon, money, distancia, horario, oferta, combina, logo, lojaHref, abriu, coords }
+window.LoovPerto = function (ajuda) {
+  var REDUZ = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var esc = ajuda.esc, icon = ajuda.icon, money = ajuda.money;
+  var raiz = null, mapa = null, estadoMapa = 'nada'; // nada | esperando | pronto | sem
+  var pinos = {}, voce = null, vigia = null, enquadrado = null;
+  var antes = null; // a vista do mapa antes de abrir a ficha
+  var lista = [], est = { categorias: [], mostrando: 10 }, aberto = null, escolhido = null;
+
+  function q(s) { return raiz && raiz.querySelector(s); }
+  function temLugar(cw) { return Number(cw.latitude) && Number(cw.longitude); }
+  function ponto(cw) { return [Number(cw.longitude), Number(cw.latitude)]; }
+  function acha(id) { return lista.find(function (c) { return String(c.id) === String(id); }); }
+  function visiveis() { return lista.slice(0, est.mostrando); }
+
+  // ── Preço que representa o lava-rápido ──────────────────────────────────
+  // Com categoria escolhida valem só os serviços dela. A Hora Off manda (o
+  // preço normal mostrado é o do mesmo serviço); sem ela, a Lavagem Simples,
+  // que todo mundo compara, ou o serviço mais barato.
+  function servicos(cw) {
+    var s = (cw.services || []).filter(function (x) { return Number(x.price) > 0; });
+    if (est.categorias.length) s = s.filter(function (x) { return est.categorias.some(function (k) { return ajuda.combina([x], k); }); });
+    return s.sort(function (a, b) { return Number(a.price) - Number(b.price); });
+  }
+  function resumo(cw) {
+    var s = servicos(cw), o = cw.hora_off && cw.hora_off_oferta;
+    var comOferta = o && s.find(function (x) { return x.id === o.service_id; });
+    var rep = comOferta || (est.categorias.length ? null : s.find(function (x) { return /^lavagem simples/i.test(x.title || ''); })) || s[0] || null;
+    return { servicos: s, rep: rep, oferta: comOferta ? o : null, preco: comOferta ? Number(o.preco) : rep ? Number(rep.price) : null };
+  }
+  function dura(min) { min = Number(min) || 30; var h = Math.floor(min / 60), m = min % 60; return h ? h + 'h' + (m ? String(m).padStart(2, '0') : '') : m + ' min'; }
+
+  // ── Lista ───────────────────────────────────────────────────────────────
+  function coracao(cw) {
+    return '<button type="button" class="pm-co" data-fav="' + cw.id + '" aria-pressed="' + !!cw.favorited + '" aria-label="' + (cw.favorited ? 'Remover dos favoritos' : 'Adicionar aos favoritos') + '">' + icon('heart', 22) + '</button>';
+  }
+  // Nome, nota, horário e vaga: a parte da linha que muda com o relógio.
+  function textoHtml(cw) {
+    var n = Number(cw.reviews_count) || 0, h = ajuda.situacao(cw), d = ajuda.distancia(cw.distance_km), lm = ajuda.vaga(cw);
+    var nota = n ? '<span class="pm-nota" title="' + n + (n === 1 ? ' avaliação' : ' avaliações') + '">' + icon('star', 14) + Number(cw.rating_avg).toFixed(1).replace('.', ',') + '<i>(' + n + ')</i></span>' : '';
+    var sub = '<span class="pm-hr is-' + h.tipo + '"><i></i><span><b>' + esc(h.forte) + '</b> ' + esc(h.resto) + '</span></span>' +
+      (d ? '<span>' + d + '</span>' : '') + (lm ? '<span class="pm-raio" title="Last minute às ' + lm + '"><i class="pm-selo">' + icon('zap', 11) + '</i><span><span class="pm-lmt">Last minute às </span>' + lm + '</span></span>' : '');
+    return '<span class="pm-nome">' + esc(cw.name) + nota + '</span><span class="pm-sub">' + sub + '</span>';
+  }
+  function linha(cw) {
+    var r = resumo(cw);
+    return '<div class="pm-l' + (String(cw.id) === aberto ? ' is-on' : '') + '" data-loja="' + cw.id + '">' +
+      '<a class="pm-abre" href="' + ajuda.lojaHref(cw.id) + '" aria-label="Ver ' + esc(cw.name) + '"></a>' +
+      '<span class="pm-logo">' + ajuda.logo(cw) + '</span>' +
+      '<span class="pm-t">' + textoHtml(cw) + '</span>' +
+      '<span class="pm-r">' + (r.rep ? '<b class="pm-n">' + money(r.rep.price) + '</b>' + (r.oferta
+        ? '<small class="is-off" title="Hora Off: ' + esc(r.rep.title) + '">' + '<i class="pm-selo is-off">' + icon('hora-off', 12) + '</i>' + ajuda.oferta(r.oferta) + '</small>'
+        : '<small title="' + esc(r.rep.title) + '">' + esc(r.rep.title) + '</small>') : '') + '</span>' +
+      coracao(cw) + '</div>';
+  }
+  // As vagas do Last minute chegam depois da lista, e o tempo passa: troca só o
+  // texto das linhas, sem mexer no foco nem no mapa.
+  function atualiza() {
+    if (raiz) visiveis().forEach(function (cw) {
+      var t = q('.pm-l[data-loja="' + cw.id + '"] .pm-t'), novo = textoHtml(cw);
+      if (t && t.dataset.v !== novo) { t.innerHTML = novo; t.dataset.v = novo; }
+    });
+  }
+  function pintaLista() {
+    var n = lista.length, resto = n - est.mostrando;
+    q('.pm-sv-l').innerHTML = n
+      ? visiveis().map(linha).join('') + (resto > 0 ? '<button type="button" class="pm-mais" id="ch-more">Mostrar mais ' + Math.min(10, resto) + '</button>' : '')
+      : est.vazio;
+  }
+
+  // ── Pinos ───────────────────────────────────────────────────────────────
+  function pintaPinos() {
+    if (!mapa) return;
+    var vis = visiveis().filter(temLugar), ficam = {};
+    vis.forEach(function (cw, i) {
+      ficam[cw.id] = 1;
+      var r = resumo(cw), html = '<b><span class="pm-pl">' + ajuda.logo(cw) + '</span>' + (r.preco != null ? '<span class="pm-pp">' + (r.oferta ? icon('hora-off', 13) : '') + money(r.preco) + '</span>' : '') + '</b>';
+      var p = pinos[cw.id];
+      if (!p) {
+        var el = document.createElement('div');
+        el.className = 'pm-p'; el.title = cw.name; el.dataset.pino = cw.id;
+        p = pinos[cw.id] = { el: el, marca: new maplibregl.Marker({ element: el }).setLngLat(ponto(cw)).addTo(mapa) };
+        // A lista ao lado é o caminho do teclado e do leitor de tela.
+        el.setAttribute('aria-hidden', 'true'); el.removeAttribute('tabindex');
+      } else p.marca.setLngLat(ponto(cw));
+      if (p.html !== html) { p.el.innerHTML = html; p.html = html; }
+      p.el.style.zIndex = 500 - i;
+      p.el.classList.toggle('is-off', !!r.oferta);
+      p.el.classList.toggle('is-on', String(cw.id) === aberto);
+    });
+    Object.keys(pinos).forEach(function (id) { if (!ficam[id]) { pinos[id].marca.remove(); delete pinos[id]; } });
+    arruma();
+  }
+  // Cada pino usa a maior forma que cabe sem cobrir outro pino, o seu ponto,
+  // o crédito do mapa nem os botões. Quem está antes na lista escolhe antes.
+  function arruma() {
+    if (!mapa) return;
+    var L = mapa.getContainer().clientWidth, A = mapa.getContainer().clientHeight;
+    if (!L || !A) return;
+    var cred = q('.maplibregl-ctrl-attrib'), ocupado = [[L - 66, 0, L, 168], [0, 0, cred ? cred.offsetWidth + 20 : 0, 42]];
+    if (voce) { var e = mapa.project(voce.getLngLat()); ocupado.push([e.x - 13, e.y - 13, e.x + 13, e.y + 13]); }
+    var ordem = visiveis().filter(function (cw) { return pinos[cw.id]; })
+      .sort(function (a, b) { return (String(b.id) === aberto) - (String(a.id) === aberto); });
+    var pos = ordem.map(function (cw) { return mapa.project(ponto(cw)); });
+    // O lugar de cada um já entra reservado: ninguém fica escondido.
+    var pontos = pos.map(function (p) { return [p.x - 6, p.y - 6, p.x + 6, p.y + 6]; });
+    function toca(a, b) { return a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]; }
+    ordem.forEach(function (cw, i) {
+      var p = pos[i], el = pinos[cw.id].el, r = resumo(cw), w = r.preco != null ? money(r.preco).length * 9 + (r.oferta ? 74 : 56) : 44;
+      var dentro = p.x >= 0 && p.y >= 0 && p.x <= L && p.y <= A;
+      var cima = [p.y - 54, p.y - 5], baixo = [p.y + 5, p.y + 54];
+      var formas = [
+        ['', p.x - 24, p.x - 24 + w, cima], ['f-e', p.x + 24 - w, p.x + 24, cima],
+        ['f-b', p.x - 24, p.x - 24 + w, baixo], ['f-e f-b', p.x + 24 - w, p.x + 24, baixo],
+        ['so-logo', p.x - 22, p.x + 22, cima], ['so-logo f-b', p.x - 22, p.x + 22, baixo]
+      ].map(function (f) { return { c: f[0], r: [f[1], f[3][0], f[2], f[3][1]] }; });
+      function cabe(f) { return !dentro || (f.r[0] >= 4 && f.r[1] >= 4 && f.r[2] <= L - 4 && f.r[3] <= A - 4); }
+      var boa = formas.find(function (f) {
+        return cabe(f) && !ocupado.some(function (z) { return toca(f.r, z); }) && !pontos.some(function (z, k) { return k !== i && toca(f.r, z); });
+      }) || (String(cw.id) === aberto ? formas.find(cabe) || formas[0] : { c: 'so-ponto', r: pontos[i] });
+      el.classList.remove('f-e', 'f-b', 'so-logo', 'so-ponto');
+      boa.c.split(' ').forEach(function (c) { if (c) el.classList.add(c); });
+      ocupado.push(boa.r);
+    });
+  }
+  function poeVoce() {
+    var c = ajuda.coords(), b = q('.pm-eu');
+    if (b) b.hidden = !c;
+    if (!mapa) return;
+    if (!c) { if (voce) { voce.remove(); voce = null; } return; }
+    if (!voce) {
+      var el = document.createElement('div'); el.className = 'pm-voce';
+      voce = new maplibregl.Marker({ element: el }).setLngLat([c.longitude, c.latitude]).addTo(mapa);
+      el.setAttribute('aria-label', 'Sua localização');
+    } else voce.setLngLat([c.longitude, c.latitude]);
+  }
+  // Aproxima ou afasta para caber você e quem está na lista.
+  function enquadra(forca) {
+    if (!mapa) return;
+    // Escondido (a busca está aberta): enquadra quando voltar a aparecer.
+    if (!mapa.getContainer().clientWidth) { enquadrado = 'depois'; return; }
+    var c = ajuda.coords(), pts = visiveis().filter(temLugar).map(ponto);
+    if (c) pts.push([c.longitude, c.latitude]);
+    var chave = JSON.stringify(pts);
+    if (!pts.length || (!forca && chave === enquadrado)) return;
+    var anima = enquadrado !== null && !REDUZ.matches;
+    enquadrado = chave; antes = null;
+    if (pts.length === 1) { mapa.easeTo({ center: pts[0], zoom: 13, duration: anima ? 500 : 0 }); return; }
+    var b = new maplibregl.LngLatBounds(); pts.forEach(function (p) { b.extend(p); });
+    mapa.fitBounds(b, { padding: { top: 74, right: 76, bottom: 34, left: 46 }, maxZoom: 15.5, duration: anima ? 500 : 0 });
+  }
+
+  // ── Ficha ───────────────────────────────────────────────────────────────
+  // Agendar já cai no serviço escolhido (#agendar-ID, da página do
+  // lava-rápido); com Hora Off, no horário dela. A vaga do Last minute
+  // a própria agenda já mostra, então ali só vai o serviço.
+  function destino(cw, s, o) {
+    var base = ajuda.lojaHref(cw.id);
+    if (!s) return { href: base, txt: 'Ver lava-rápido' };
+    return { href: base + '#agendar-' + s.id + (o && !o.last_minute ? '-' + o.slot.slice(0, 16) : ''), txt: 'Agendar ' + s.title };
+  }
+  function infoHtml(cw) {
+    var n = Number(cw.reviews_count) || 0, h = ajuda.situacao(cw), d = ajuda.distancia(cw.distance_km);
+    return '<ul class="pm-info">' +
+      (n ? '<li><b>' + icon('star', 16) + Number(cw.rating_avg).toFixed(1).replace('.', ',') + '</b><small>' + n + (n === 1 ? ' avaliação' : ' avaliações') + '</small></li>' : '') +
+      '<li class="is-' + h.tipo + '"><b><i></i>' + esc(h.forte) + '</b><small>' + esc(h.resto) + '</small></li>' +
+      (d ? '<li><b>' + d + '</b><small>de você</small></li>' : '') + '</ul>';
+  }
+  function pintaFicha(entra) {
+    var lugar = q('.pm-fic'), cw = aberto && acha(aberto);
+    if (!cw) { lugar.innerHTML = ''; return; }
+    var r = resumo(cw), s = r.servicos.find(function (x) { return String(x.id) === escolhido; }) || r.rep;
+    var rua = [cw.logradouro ? cw.logradouro + (cw.numero ? ', ' + cw.numero : '') : null, cw.bairro].filter(Boolean).join(', ') || cw.address || '';
+    var rola = q('.pm-sv') ? q('.pm-sv').scrollTop : 0;
+    var off = r.oferta;
+    var d = destino(cw, s, s && off && off.service_id === s.id ? off : null);
+    lugar.innerHTML = '<aside class="pm-f' + (entra ? ' is-entra' : '') + '" aria-label="' + esc(cw.name) + '">' +
+      '<div class="pm-fh"><a href="' + ajuda.lojaHref(cw.id) + '" data-open-shop="' + cw.id + '"><span class="pm-logo">' + ajuda.logo(cw) + '</span>' +
+        '<span class="pm-t"><span class="pm-nome">' + esc(cw.name) + '</span><span class="pm-sub">' + esc(rua) + '</span></span></a>' +
+        coracao(cw) + '<button type="button" class="pm-co" data-pm-x aria-label="Fechar">' + icon('x', 22) + '</button></div>' +
+      infoHtml(cw) +
+      '<div class="pm-sv" role="radiogroup" aria-label="Serviço">' + r.servicos.map(function (x) {
+        var o = off && off.service_id === x.id ? off : null;
+        return '<button type="button" role="radio" data-pm-sv="' + x.id + '" aria-checked="' + (x === s) + '"><i></i>' +
+          '<span>' + esc(x.title) + '<small>' + dura(x.duration) + (o ? ' <span class="pm-off"><i class="pm-selo is-off">' + icon('hora-off', 12) + '</i>Hora Off ' + ajuda.oferta(o).replace(money(o.preco), '').trim() + '</span>' : '') + '</small></span>' +
+          '<span class="pm-n">' + (o ? '<s>' + money(o.tabela) + '</s>' + money(o.preco) : money(x.price)) + '</span></button>';
+      }).join('') + '</div>' +
+      '<a class="pm-ir" href="' + esc(d.href) + '" data-open-shop="' + cw.id + '">' + esc(d.txt) + '</a></aside>';
+    q('.pm-sv').scrollTop = rola;
+    encosta();
+  }
+  // A ficha fica dentro do pedaço do mapa que está na tela.
+  function encosta() {
+    var f = q('.pm-f'), m = q('.pm-lado');
+    if (!f) return 0;
+    var r = m.getBoundingClientRect(), sobra = Math.max(0, r.bottom - window.innerHeight);
+    f.style.bottom = sobra + 14 + 'px';
+    f.style.maxHeight = Math.max(320, r.height - sobra - 28 - 110) + 'px';
+    return sobra;
+  }
+  function abre(id, teclado) {
+    if (aberto === String(id)) { fecha(); return; }
+    if (mapa && !aberto) antes = { center: mapa.getCenter(), zoom: mapa.getZoom() };
+    aberto = String(id); escolhido = null;
+    marca(); pintaFicha(true);
+    var lado = q('.pm-lado'), f = q('.pm-f'), cw = acha(id);
+    if (!f) return;
+    // Mapa ainda entrando na tela: sobe até caberem o pino e a ficha.
+    if (lado.offsetHeight - encosta() - f.offsetHeight < 150) {
+      window.scrollTo({ top: raiz.getBoundingClientRect().top + window.scrollY - 76, behavior: 'instant' });
+      encosta();
+    }
+    if (mapa && temLugar(cw)) mapa.easeTo({ center: ponto(cw), offset: [0, -((f.offsetHeight + encosta()) / 2 - 20)], duration: REDUZ.matches ? 0 : 450 });
+    arruma();
+    if (teclado) q('.pm-f [aria-checked="true"], .pm-f a').focus({ preventScroll: true });
+  }
+  function fecha() {
+    var volta = q('.pm-f') && q('.pm-f').contains(document.activeElement) && q('[data-loja="' + aberto + '"] .pm-abre');
+    aberto = escolhido = null; marca(); pintaFicha(); arruma();
+    // Fechou: o mapa volta pra onde estava, a não ser que a pessoa o tenha movido.
+    if (mapa && antes) mapa.easeTo({ center: antes.center, zoom: antes.zoom, duration: REDUZ.matches ? 0 : 450 });
+    antes = null;
+    if (volta) volta.focus({ preventScroll: true });
+  }
+  function marca() {
+    raiz.querySelectorAll('.pm-l').forEach(function (l) { l.classList.toggle('is-on', l.dataset.loja === aberto); });
+    Object.keys(pinos).forEach(function (id) { pinos[id].el.classList.toggle('is-on', id === aberto); });
+  }
+  // Mouse na linha acende o pino, e no pino acende a linha.
+  function acende(id) {
+    raiz.querySelectorAll('.is-ho').forEach(function (x) { x.classList.remove('is-ho'); });
+    if (!id) return;
+    var l = q('[data-loja="' + id + '"]');
+    if (l) l.classList.add('is-ho');
+    if (pinos[id]) pinos[id].el.classList.add('is-ho');
+  }
+
+  // ── Montagem ────────────────────────────────────────────────────────────
+  function semMapa() {
+    estadoMapa = 'sem'; mapa = null; voce = null; pinos = {};
+    if (!raiz) return;
+    aberto = escolhido = null;
+    raiz.classList.add('sem-mapa'); marca(); pintaFicha();
+  }
+  function ligaMapa() {
+    if (estadoMapa !== 'nada') return;
+    estadoMapa = 'esperando';
+    var c = ajuda.coords(), p = visiveis().filter(temLugar)[0], minha = raiz;
+    LoovMapa.cria(q('.pm-mapa'), { center: c ? [c.longitude, c.latitude] : p ? ponto(p) : [-46.6333, -23.5505], zoom: 13 }, function (m) {
+      if (raiz !== minha) { if (m) m.remove(); return; }
+      if (!m) { semMapa(); return; }
+      mapa = m; estadoMapa = 'pronto';
+      var sumiu = false;
+      m.on('moveend', arruma);
+      m.on('movestart', function (e) { if (e.originalEvent) antes = null; }); // a pessoa mexeu
+      m.on('resize', function () {
+        if (!m.getContainer().clientWidth) { sumiu = true; return; }
+        if (sumiu) { sumiu = false; enquadra(true); }
+        arruma();
+      });
+      poeVoce(); pintaPinos(); enquadra();
+    }, function () { if (raiz === minha) semMapa(); });
+  }
+  function monta(el) {
+    el.innerHTML = '<div class="pm"><div class="pm-sv-l"></div><div class="pm-lado"><div class="pm-mapa"></div>' +
+      '<button type="button" class="pm-eu" aria-label="Voltar para a minha localização" title="Minha localização" hidden>' +
+        '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22"/></svg></button>' +
+      '<div class="pm-fic"></div></div></div>';
+    raiz = el.firstChild;
+    if (estadoMapa === 'sem') raiz.classList.add('sem-mapa');
+    raiz.addEventListener('click', function (e) {
+      var t;
+      if (e.target.closest('[data-fav]')) return; // o _client cuida
+      if (e.target.closest('[data-pm-x]')) { fecha(); return; }
+      if (e.target.closest('.pm-eu')) { if (aberto) fecha(); enquadra(true); return; }
+      if ((t = e.target.closest('[data-pm-sv]'))) {
+        escolhido = t.dataset.pmSv; pintaFicha();
+        q('[data-pm-sv="' + escolhido + '"]').focus({ preventScroll: true }); return;
+      }
+      if ((t = e.target.closest('[data-pino]'))) { abre(t.dataset.pino); return; }
+      if ((t = e.target.closest('.pm-abre'))) {
+        var id = t.parentNode.dataset.loja;
+        // Nova aba (Ctrl/⌘) ou sem mapa: vai pra página do lava-rápido.
+        if (estadoMapa === 'sem' || e.ctrlKey || e.metaKey || e.shiftKey || e.button) { ajuda.abriu(id); return; }
+        e.preventDefault(); abre(id, e.detail === 0);
+      }
+    });
+    raiz.addEventListener('mouseover', function (e) {
+      var t = e.target.closest('[data-loja], [data-pino]');
+      acende(t && (t.dataset.loja || t.dataset.pino));
+    });
+    raiz.addEventListener('mouseleave', function () { acende(null); });
+    // Setas trocam o serviço, como em qualquer grupo de opções.
+    raiz.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && aberto) { fecha(); return; }
+      var t = e.target.closest('[data-pm-sv]'), passo = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+      if (!t || !passo) return;
+      e.preventDefault();
+      var todos = [].slice.call(raiz.querySelectorAll('[data-pm-sv]'));
+      todos[(todos.indexOf(t) + passo + todos.length) % todos.length].click();
+    });
+    // O mapa (1 MB) só é baixado quando a seção está chegando na tela.
+    if (estadoMapa === 'nada') {
+      if (!('IntersectionObserver' in window)) { ligaMapa(); return; }
+      vigia = new IntersectionObserver(function (v) {
+        if (v.some(function (x) { return x.isIntersecting; })) { vigia.disconnect(); vigia = null; ligaMapa(); }
+      }, { rootMargin: '600px 0px' });
+      vigia.observe(raiz);
+    }
+  }
+  function mostra(el, nova, estado) {
+    if (!raiz || raiz.parentNode !== el) monta(el);
+    lista = nova; est = estado;
+    if (aberto && !visiveis().some(function (c) { return String(c.id) === aberto; })) aberto = escolhido = null;
+    pintaLista(); pintaFicha(); poeVoce(); pintaPinos(); enquadra();
+  }
+  function desmonta() {
+    if (!raiz) return;
+    if (vigia) { vigia.disconnect(); vigia = null; }
+    if (mapa) mapa.remove();
+    raiz.remove();
+    raiz = mapa = voce = enquadrado = aberto = escolhido = null; pinos = {};
+    if (estadoMapa !== 'sem') estadoMapa = 'nada';
+  }
+  window.addEventListener('scroll', encosta, { passive: true });
+  window.addEventListener('resize', encosta, { passive: true });
+
+  return { mostra: mostra, atualiza: atualiza, desmonta: desmonta, preco: function (cw, categorias) { est = Object.assign({}, est, { categorias: categorias }); return resumo(cw).preco; } };
+};
+</script>
