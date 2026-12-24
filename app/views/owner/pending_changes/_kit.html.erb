@@ -63,10 +63,20 @@
   .apv-mapa-leg i.is-antes { background: var(--ash, #ada699); }
   .apv-linha { padding: 8px 12px; border-top: 1px solid var(--stone); font-size: 12.5px; color: var(--ink); }
   .apv-sec + .apv-linha { border-top: 0; }
-  /* Versão da coluna do dashboard: mais justa, sem o resumo longo. */
-  .apv.is-compact { padding: 14px; border-radius: 16px; }
-  .apv.is-compact .apv-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .apv.is-compact .apv-acts button, .apv.is-compact .apv-confirm-acts button { padding: 9px; font-size: 12.5px; }
+  /* Versão da coluna do dashboard: no formato das "Últimas mudanças" (hora à
+     esquerda, etiqueta mono, título e uma explicação curta), com Recusar e
+     Aprovar pequenos embaixo. */
+  .apv.is-compact { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px; padding: 14px 16px; border-radius: 18px; }
+  .apv.is-compact .apv-hr { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--ash); padding-top: 1px; }
+  .apv.is-compact .apv-corpo { min-width: 0; font-size: 13.5px; line-height: 18px; color: var(--ink); }
+  .apv.is-compact .apv-tag { margin-bottom: 3px; font-family: 'JetBrains Mono', monospace; font-size: .6rem; letter-spacing: .1em; text-transform: uppercase; color: var(--coral-700, #b3532f); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .apv.is-compact .apv-desc { margin: 2px 0 0; font-size: 12.5px; line-height: 17px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .apv.is-compact .apv-more { margin-top: 4px; font-size: 12.5px; }
+  .apv.is-compact .apv-acts, .apv.is-compact .apv-confirm-acts { margin-top: 10px; }
+  .apv.is-compact .apv-acts button { flex: 0 0 auto; gap: 4px; padding: 5px 12px; font-size: 12px; }
+  .apv.is-compact .apv-confirm { margin-top: 10px; padding-top: 10px; }
+  .apv.is-compact .apv-confirm p { font-size: 12.5px; line-height: 17px; }
+  .apv.is-compact .apv-confirm-acts button { padding: 7px; font-size: 12px; }
 </style>
 
 <script>
@@ -135,9 +145,39 @@
     return html || '<div class="apv-row"><span>Sem detalhes disponíveis.</span><span></span></div>';
   }
 
+  // Hora do pedido na coluna do dashboard: "14:10" se foi hoje, "23/12" se não.
+  function quando(s) {
+    var p = String(s || '').split(' '), d = new Date();
+    var hoje = ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2);
+    return p[0] === hoje && p[1] ? p[1] : p[0];
+  }
+
+  function acoes() {
+    return '<div class="apv-acts">' +
+        '<button type="button" class="apv-no" data-apv="ask-reject">' + fi('x', 14) + 'Recusar</button>' +
+        '<button type="button" class="apv-yes" data-apv="ask-approve">' + fi('check', 14) + 'Aprovar</button>' +
+      '</div>' +
+      '<div class="apv-confirm"><p></p>' +
+        '<div class="apv-confirm-acts"><button type="button" class="apv-back" data-apv="back">Voltar</button><button type="button" class="apv-yes" data-apv="go"></button></div>' +
+      '</div>';
+  }
+
   function card(pc, opts) {
     var m = meta(pc), compact = opts && opts.compact;
     var ini = (String(pc.attendant || '?').trim().charAt(0) || '?').toUpperCase();
+    if (compact) {
+      return '<article class="apv is-compact" id="acard-' + pc.id + '" data-id="' + pc.id + '">' +
+        '<div class="apv-hr" title="' + esc(pc.created_at) + '">' + esc(quando(pc.created_at)) + '</div>' +
+        '<div class="apv-corpo">' +
+          '<div class="apv-tag">' + esc(m.badge) + ' · ' + esc(pc.attendant) + '</div>' +
+          esc(m.title) +
+          (pc.description ? '<p class="apv-desc">' + esc(pc.description) + '</p>' : '') +
+          '<button type="button" class="apv-more" data-apv="more" aria-expanded="false">Ver o que muda' + fi('chevron-down', 14) + '</button>' +
+          '<div class="apv-diff" hidden>' + diff(pc) + '</div>' +
+          acoes() +
+        '</div>' +
+      '</article>';
+    }
     return '<article class="apv' + (compact ? ' is-compact' : '') + '" id="acard-' + pc.id + '" data-id="' + pc.id + '">' +
       '<div class="apv-top"><span class="apv-av">' + esc(ini) + '</span>' +
         '<div class="apv-who"><b>' + esc(pc.attendant) + '</b><small>' + esc(pc.created_at) + '</small></div>' +
@@ -146,13 +186,7 @@
       (pc.description ? '<p class="apv-desc">' + esc(pc.description) + '</p>' : '') +
       '<button type="button" class="apv-more" data-apv="more" aria-expanded="false">Ver o que muda' + fi('chevron-down', 14) + '</button>' +
       '<div class="apv-diff" hidden>' + diff(pc) + '</div>' +
-      '<div class="apv-acts">' +
-        '<button type="button" class="apv-no" data-apv="ask-reject">' + fi('x', 14) + 'Recusar</button>' +
-        '<button type="button" class="apv-yes" data-apv="ask-approve">' + fi('check', 14) + 'Aprovar</button>' +
-      '</div>' +
-      '<div class="apv-confirm"><p></p>' +
-        '<div class="apv-confirm-acts"><button type="button" class="apv-back" data-apv="back">Voltar</button><button type="button" class="apv-yes" data-apv="go"></button></div>' +
-      '</div>' +
+      acoes() +
     '</article>';
   }
 
