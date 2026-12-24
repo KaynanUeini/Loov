@@ -886,6 +886,26 @@
     esc: esc, icon: icon, money: money, distancia: fmtDistance, oferta: ofertaTxt, combina: matchesCategory,
     logo: function (cw) { return logoOf(cw); }, lojaHref: lojaHref, abriu: saveRecent,
     coords: function () { return state.coords; },
+    // Horário da ficha: a situação em destaque e o que vem depois.
+    situacao: function (cw) {
+      function h(t) { var p = String(t).split(':'); return t === '23:59' ? 'meia-noite' : Number(p[0]) + 'h' + (p[1] === '00' ? '' : p[1]); }
+      if (cw.pausado_ate) return { tipo: 'fechado', forte: 'Pausado', resto: 'volta às ' + h(cw.pausado_ate) };
+      var p = hoursStatus(cw).split(' · '), t = (p[1] || '').match(/\d\d:\d\d$/), quando = t ? h(t[0]) : '';
+      if (!isOpenNow(cw)) return { tipo: 'fechado', forte: 'Fechado', resto: t ? p[1].replace(t[0], quando).replace('Abre', 'abre').replace(/ (dom|seg|ter|qua|qui|sex|sáb) /, function (_, d) { return ' ' + { dom: 'domingo', seg: 'segunda', ter: 'terça', qua: 'quarta', qui: 'quinta', sex: 'sexta', 'sáb': 'sábado' }[d] + ' '; }) : 'sem horário informado' };
+      if (!t) return { tipo: 'aberto', forte: 'Aberto', resto: 'agora' };
+      var a = new Date(), falta = Number(t[0].slice(0, 2)) * 60 + Number(t[0].slice(3)) - a.getHours() * 60 - a.getMinutes();
+      return falta > 0 && falta <= 60 ? { tipo: 'quase', forte: 'Fecha em ' + falta + ' min', resto: 'às ' + quando } : { tipo: 'aberto', forte: 'Aberto', resto: 'até ' + quando };
+    },
+    // A vaga do Last minute deste lava-rápido, se ainda dá tempo.
+    vaga: function (cw) {
+      var it = vagasAgora().find(function (x) { return x.car_wash.id === cw.id; });
+      if (!it) return null;
+      var s = (it.services || []).filter(function (x) { return Number(x.price) > 0; }).sort(function (a, b) { return a.price - b.price; })[0];
+      if (!s) return null;
+      var q = it.slots[0], min = Math.max(0, Math.ceil((new Date(q).getTime() - Date.now()) / 60000));
+      return { hora: Number(q.slice(11, 13)) + 'h' + (q.slice(14, 16) === '00' ? '' : q.slice(14, 16)), falta: min ? 'em ' + min + ' min' : 'agora', preco: s.price,
+               de: s.hora_off && Number(s.regular_price) > Number(s.price) ? s.regular_price : null, off: !!s.hora_off, servico: s.title };
+    },
     // "aberto até 23:00" · "abre amanhã às 08:00" · "pausado até 15:30"
     horario: function (cw) {
       if (cw.pausado_ate) return 'pausado até ' + cw.pausado_ate;
