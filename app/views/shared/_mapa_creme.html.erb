@@ -1,0 +1,131 @@
+<%#
+  Mapa Creme — o mapa da Loov (window.LoovMapa), desenhado por nós nas cores
+  da casa: chão creme, ruas brancas, verde e água bem claros, nomes em Space
+  Grotesk. Sem comércio de terceiros nem ícones que competem com os pinos.
+
+  Dados: OpenStreetMap, pelos servidores gratuitos do OpenFreeMap (sem chave
+  e sem garantia de estar no ar). Por isso quem usa sempre precisa funcionar
+  sem mapa: se o navegador não tem WebGL ou o mapa não chega, `pronto` recebe
+  null e a tela segue sem ele.
+
+    LoovMapa.cria(elemento, { center: [lng, lat], zoom: 13 }, pronto, falhou)
+
+  O MapLibre (o mesmo da rota no Agendado) só é baixado na primeira vez.
+%>
+<style>
+  /* O MapLibre pinta os nomes com a fonte pedida pelo nome; estes apelidos
+     dizem a ele qual peso usar. */
+  @font-face { font-family: 'Space Grotesk SemiBold'; font-weight: 100 900; font-display: swap; src: url(/vendor/fontes-mapa/space-grotesk-600.woff2) format('woff2'); }
+  @font-face { font-family: 'Space Grotesk Bold'; font-weight: 100 900; font-display: swap; src: url(/vendor/fontes-mapa/space-grotesk-700.woff2) format('woff2'); }
+  @font-face { font-family: 'Inter Medium'; font-weight: 100 900; font-display: swap; src: url(/vendor/fontes-mapa/inter-500.woff2) format('woff2'); }
+</style>
+<script>
+window.LoovMapa = window.LoovMapa || (function () {
+  var ML = '/vendor/maplibre-gl-5.24.1/maplibre-gl';
+  var FONTES = ['Space Grotesk SemiBold', 'Space Grotesk Bold', 'Inter Medium'];
+  var COR = {
+    terra: '#f1ece1', verde: '#e2e5d0', agua: '#c9d7d6', predio: '#ebe5d7', rua: '#fbf9f4', media: '#ffffff',
+    grande: '#ffffff', borda: '#dcd3c1', bairro: '#7b7263', nomeRua: '#8d8474', cidade: '#28231c'
+  };
+
+  function estilo() {
+    function larg(a, b, c) { return ['interpolate', ['exponential', 1.6], ['zoom'], 10, a, 13, b, 16, c]; }
+    function classe() { return ['match', ['get', 'class'], [].slice.call(arguments), true, false]; }
+    function area(id, camada, cor, filtro, min) {
+      var l = { id: id, type: 'fill', source: 'o', 'source-layer': camada, paint: { 'fill-color': cor } };
+      if (filtro) l.filter = filtro;
+      if (min) l.minzoom = min;
+      return l;
+    }
+    function linha(id, camada, filtro, pintura) {
+      return { id: id, type: 'line', source: 'o', 'source-layer': camada, filter: filtro, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: pintura };
+    }
+    var foraDeTunel = ['!=', ['get', 'brunnel'], 'tunnel'];
+    var avenidas = ['all', classe('primary', 'trunk', 'motorway'), foraDeTunel];
+    return {
+      version: 8,
+      sources: { o: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' } },
+      layers: [
+        { id: 'terra', type: 'background', paint: { 'background-color': COR.terra } },
+        area('verde', 'landcover', COR.verde, classe('grass', 'wood')),
+        area('parque', 'park', COR.verde),
+        area('agua', 'water', COR.agua),
+        linha('rio', 'waterway', classe('river', 'canal'), { 'line-color': COR.agua, 'line-width': larg(1, 2.5, 6) }),
+        area('predio', 'building', COR.predio, null, 14),
+        linha('rua', 'transportation', classe('minor'), { 'line-color': COR.rua, 'line-width': larg(0, 1.6, 7), 'line-opacity': ['interpolate', ['linear'], ['zoom'], 11.5, 0, 12.5, 1] }),
+        linha('media', 'transportation', ['all', classe('tertiary', 'secondary'), foraDeTunel], { 'line-color': COR.media, 'line-width': larg(0.5, 3, 11) }),
+        linha('grande-borda', 'transportation', avenidas, { 'line-color': COR.borda, 'line-width': larg(2, 6.5, 19) }),
+        linha('grande', 'transportation', avenidas, { 'line-color': COR.grande, 'line-width': larg(1.2, 4.6, 16) }),
+        { id: 'nome-rua', type: 'symbol', source: 'o', 'source-layer': 'transportation_name', minzoom: 14, filter: classe('primary', 'secondary', 'trunk', 'tertiary', 'motorway'),
+          layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': ['Inter Medium'], 'text-size': 11.5, 'symbol-spacing': 520 },
+          paint: { 'text-color': COR.nomeRua, 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 } },
+        { id: 'nome-bairro', type: 'symbol', source: 'o', 'source-layer': 'place', minzoom: 11.4, filter: classe('suburb', 'quarter', 'neighbourhood'),
+          layout: { 'text-field': ['get', 'name'], 'text-font': ['Space Grotesk SemiBold'], 'text-size': ['interpolate', ['linear'], ['zoom'], 11, 12, 15, 17], 'text-max-width': 7, 'text-letter-spacing': -0.02, 'text-padding': 26 },
+          paint: { 'text-color': COR.bairro, 'text-halo-color': COR.terra, 'text-halo-width': 2 } },
+        { id: 'nome-cidade', type: 'symbol', source: 'o', 'source-layer': 'place', maxzoom: 13.2, filter: classe('city', 'town'),
+          layout: { 'text-field': ['get', 'name'], 'text-font': ['Space Grotesk Bold'], 'text-size': 20, 'text-letter-spacing': -0.03 },
+          paint: { 'text-color': COR.cidade, 'text-halo-color': COR.terra, 'text-halo-width': 2 } }
+      ]
+    };
+  }
+
+  function temWebGL() { try { var c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; } }
+
+  // Baixa o MapLibre e as fontes dos nomes uma vez só.
+  var baixando = null;
+  function baixa() {
+    if (baixando) return baixando;
+    var lib = window.maplibregl ? Promise.resolve() : new Promise(function (ok, erro) {
+      var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = ML + '.css'; document.head.appendChild(l);
+      var s = document.createElement('script'); s.src = ML + '.js'; s.onload = ok; s.onerror = erro; document.head.appendChild(s);
+    });
+    // Fonte que não chega não segura o mapa: os nomes saem na do sistema.
+    var fontes = document.fonts && document.fonts.load
+      ? Promise.race([
+          Promise.all(FONTES.map(function (f) { return document.fonts.load('16px "' + f + '"').catch(function () {}); })),
+          new Promise(function (ok) { setTimeout(ok, 4000); })
+        ])
+      : Promise.resolve();
+    baixando = Promise.all([lib, fontes]).then(function () { if (!window.maplibregl) throw new Error('MapLibre'); });
+    baixando.catch(function () { baixando = null; });
+    return baixando;
+  }
+
+  // pronto(mapa | null): o mapa já aceita pinos (as ruas chegam em seguida).
+  // falhou(): as ruas não chegaram em 12 s; o mapa já foi desmontado.
+  function cria(el, opcoes, pronto, falhou) {
+    if (!temWebGL()) { pronto(null); return; }
+    baixa().then(function () {
+      if (!el.isConnected) return;
+      var mapa;
+      try {
+        mapa = new maplibregl.Map(Object.assign({
+          container: el, style: estilo(), attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false,
+          minZoom: 7, maxZoom: 17,
+          locale: { 'NavigationControl.ZoomIn': 'Aproximar', 'NavigationControl.ZoomOut': 'Afastar', 'Map.Title': 'Mapa' }
+        }, opcoes));
+      } catch (e) { pronto(null); return; }
+      mapa.touchZoomRotate.disableRotation();
+      mapa.keyboard.disableRotation();
+      // A rodinha rola a página; zoom só com Ctrl/⌘ ou o gesto de pinça.
+      el.addEventListener('wheel', function (e) { if (!e.ctrlKey && !e.metaKey) e.stopPropagation(); }, { capture: true, passive: true });
+      var chegou = false;
+      var desiste = setTimeout(function () {
+        if (chegou) return;
+        chegou = true; try { mapa.remove(); } catch (e) {}
+        if (falhou) falhou();
+      }, 12000);
+      mapa.on('error', function () {}); // um pedaço que falta não derruba o resto
+      // O 'load' do MapLibre dispara mesmo quando o servidor está fora do ar;
+      // só vale quando um pedaço das ruas chegou de verdade.
+      mapa.on('sourcedata', function (e) { if (e.tile && !chegou) { chegou = true; clearTimeout(desiste); } });
+      mapa.on('remove', function () { chegou = true; clearTimeout(desiste); });
+      mapa.addControl(new maplibregl.AttributionControl({ compact: false }), 'top-left');
+      mapa.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+      pronto(mapa);
+    }, function () { pronto(null); });
+  }
+
+  return { cria: cria };
+})();
+</script>

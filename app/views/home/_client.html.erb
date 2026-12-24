@@ -13,6 +13,7 @@
       e distância.
     · Categorias com seleção múltipla (E, não OU) e filtros de ordem.
     · Perto de você: lista estilo Spotify, favoritar otimista com reversão.
+      No computador, a lista divide a tela com o mapa (home/_perto_mapa).
 
   Ícones: Feather, o mesmo pacote do app.
 %>
@@ -22,6 +23,9 @@
 <%# Feather (MIT) hospedado aqui — o mesmo pacote de ícones do app. %>
 <script src="/vendor/feather-4.29.2.min.js"></script>
 <%= render "shared/loov_logos" %>
+<%# Perto de você no computador: lista e mapa lado a lado. %>
+<%= render "shared/mapa_creme" %>
+<%= render "home/perto_mapa" %>
 
 <style>
   .ch { background: var(--cream); min-height: 100vh; padding-top: 60px; color: var(--ink); }
@@ -379,8 +383,11 @@
   @media (min-width: 1280px) {
     .ch-col { padding: 0 44px; }
   }
-  @media (min-width: 1560px) {
+  /* Numa linha só, a lista com o mapa aparece antes. */
+  @media (min-width: 1240px) {
     .ch-cats { grid-template-columns: repeat(13, minmax(0, 1fr)); }
+    .ch-cat { height: 88px; }
+    .ch-cat span { white-space: normal; line-height: 1.15; text-align: center; }
   }
   @media (prefers-reduced-motion: reduce) {
     .ch-skel i, .ch-fav.pop svg { animation: none; }
@@ -480,19 +487,19 @@
 (function () {
   // ── Constantes (iguais às do app) ────────────────────────────────────────
   var CATEGORIES = [
-    { key: 'lavagem',           label: 'Lavagem',          icon: 'droplet',    patterns: ['lavagem', 'lavar', 'wash'] },
-    { key: 'polimento',         label: 'Polimento',        icon: 'feather',    patterns: ['polimento', 'polir'] },
-    { key: 'higienizacao',      label: 'Higienização',     icon: 'wind',       patterns: ['higieniz', 'limpeza interna', 'sanitiz'] },
-    { key: 'cristalizacao',     label: 'Cristalização',    icon: 'aperture',   patterns: ['cristaliz'] },
-    { key: 'vitrificacao',      label: 'Vitrificação',     icon: 'shield',     patterns: ['vitrific'] },
-    { key: 'enceramento',       label: 'Enceramento',      icon: 'disc',       patterns: ['enceram', 'cera'] },
-    { key: 'hidratacao',        label: 'Hidratação Couro', icon: 'layers',     patterns: ['hidrat', 'couro'] },
-    { key: 'motor',             label: 'Motor',            icon: 'cpu',        patterns: ['motor'] },
-    { key: 'plasticos',         label: 'Plásticos',        icon: 'refresh-cw', patterns: ['plástic', 'plastic', 'revitaliz'] },
-    { key: 'farois',            label: 'Faróis',           icon: 'sun',        patterns: ['farol', 'faróis', 'farois'] },
-    { key: 'impermeabilizacao', label: 'Impermeab.',       icon: 'umbrella',   patterns: ['impermeabil'] },
-    { key: 'oxi',               label: 'Oxi-sanitiz.',     icon: 'filter',     patterns: ['oxi', 'sanitiz'] },
-    { key: 'outros',            label: 'Outros',           icon: 'grid',       patterns: ['outros', 'outras'] }
+    { key: 'lavagem',           label: 'Lavagem', nome: 'lavagem',          icon: 'droplet',    patterns: ['lavagem', 'lavar', 'wash'] },
+    { key: 'polimento',         label: 'Polimento', nome: 'polimento',        icon: 'feather',    patterns: ['polimento', 'polir'] },
+    { key: 'higienizacao',      label: 'Higienização', nome: 'higienização',     icon: 'wind',       patterns: ['higieniz', 'limpeza interna', 'sanitiz'] },
+    { key: 'cristalizacao',     label: 'Cristalização', nome: 'cristalização',    icon: 'aperture',   patterns: ['cristaliz'] },
+    { key: 'vitrificacao',      label: 'Vitrificação', nome: 'vitrificação',     icon: 'shield',     patterns: ['vitrific'] },
+    { key: 'enceramento',       label: 'Enceramento', nome: 'enceramento',      icon: 'disc',       patterns: ['enceram', 'cera'] },
+    { key: 'hidratacao',        label: 'Hidratação Couro', nome: 'hidratação de couro', icon: 'layers',     patterns: ['hidrat', 'couro'] },
+    { key: 'motor',             label: 'Motor', nome: 'limpeza de motor',            icon: 'cpu',        patterns: ['motor'] },
+    { key: 'plasticos',         label: 'Plásticos', nome: 'revitalização de plásticos',        icon: 'refresh-cw', patterns: ['plástic', 'plastic', 'revitaliz'] },
+    { key: 'farois',            label: 'Faróis', nome: 'polimento de faróis',           icon: 'sun',        patterns: ['farol', 'faróis', 'farois'] },
+    { key: 'impermeabilizacao', label: 'Impermeab.', nome: 'impermeabilização',       icon: 'umbrella',   patterns: ['impermeabil'] },
+    { key: 'oxi',               label: 'Oxi-sanitiz.', nome: 'oxi-sanitização',     icon: 'filter',     patterns: ['oxi', 'sanitiz'] },
+    { key: 'outros',            label: 'Outros', nome: 'outros serviços',           icon: 'grid',       patterns: ['outros', 'outras'] }
   ];
   // Hora Off só aparece quando algum lava-rápido perto tem desconto pra achar
   // nas próximas horas: filtro que volta vazio é pior que filtro nenhum.
@@ -872,7 +879,34 @@
       '</span></a>';
   }
   var wideMQ = window.matchMedia('(min-width: 640px)');
-  function pageSize() { return wideMQ.matches ? 12 : 9; }
+  // Computador: lista e mapa lado a lado (home/_perto_mapa), de 10 em 10.
+  var mapaMQ = window.matchMedia('(min-width: 1000px)');
+  function pageSize() { return mapaMQ.matches ? 10 : wideMQ.matches ? 12 : 9; }
+  var perto = LoovPerto({
+    esc: esc, icon: icon, money: money, distancia: fmtDistance, oferta: ofertaTxt, combina: matchesCategory,
+    logo: function (cw) { return logoOf(cw); }, lojaHref: lojaHref, abriu: saveRecent,
+    coords: function () { return state.coords; },
+    // "aberto até 23:00" · "abre amanhã às 08:00" · "pausado até 15:30"
+    horario: function (cw) {
+      if (cw.pausado_ate) return 'pausado até ' + cw.pausado_ate;
+      var p = hoursStatus(cw).split(' · ');
+      return (p[1] ? p[1].replace('Fecha às', 'aberto até') : p[0]).toLowerCase();
+    }
+  });
+  // Nada na lista: diz o que faltou e, sem ninguém na categoria, mostra o que
+  // já dá pra fazer por perto.
+  function vazioMapa() {
+    var cats = state.categories, semCategoria = cats.length && !state.shops.some(function (cw) { return cats.every(function (k) { return matchesCategory(cw.services, k); }); });
+    var nome = cats.length === 1 && CATEGORIES.find(function (c) { return c.key === cats[0]; }).nome;
+    var txt = semCategoria ? (nome ? 'Ninguém perto oferece ' + nome + ' ainda.' : 'Ninguém perto oferece tudo isso junto.')
+      : state.filter === 'hora off' ? 'Nenhuma Hora Off agora.' : state.filter === 'aberto agora' ? 'Ninguém aberto agora.' : 'Nada por aqui.';
+    var outras = semCategoria ? CATEGORIES.filter(function (c) {
+      return c.key !== 'outros' && cats.indexOf(c.key) === -1 && state.shops.filter(function (cw) { return matchesCategory(cw.services, c.key); }).length > 4;
+    }).slice(0, 3) : [];
+    return '<p class="pm-nada">' + txt + '</p>' + (outras.length
+      ? '<p>Perto de você já dá para fazer:</p><div class="pm-alt">' + outras.map(function (c) { return '<button type="button" data-so-cat="' + c.key + '">' + c.label + '</button>'; }).join('') + '</div>'
+      : '<div class="pm-alt"><button type="button" id="ch-clear-all">Limpar tudo</button></div>');
+  }
 
   // ── Render: lista ─────────────────────────────────────────────────────────
   function filteredShops() {
@@ -883,7 +917,11 @@
     if (state.filter === 'perto de mim') {
       list.sort(function (a, b) { return (a.distance_km == null ? Infinity : a.distance_km) - (b.distance_km == null ? Infinity : b.distance_km); });
     } else if (state.filter === 'menores precos') {
-      list.sort(porMenorPreco);
+      // No computador a ordem segue o preço que a linha e o pino mostram.
+      list.sort(mapaMQ.matches ? function (a, b) {
+        var pa = perto.preco(a, state.categories), pb = perto.preco(b, state.categories);
+        return (pa == null ? 1e9 : pa) - (pb == null ? 1e9 : pb);
+      } : porMenorPreco);
     } else if (state.filter === 'melhores avaliados') {
       list.sort(function (a, b) {
         var ra = Number(a.rating_avg || 0), rb = Number(b.rating_avg || 0);
@@ -920,6 +958,15 @@
   }
   function renderList() {
     var el = $('ch-list');
+    // Só o computador com lava-rápidos carregados tem o mapa; nos outros
+    // casos (carregando, ninguém por perto, tela menor) ele sai.
+    if (mapaMQ.matches && state.shops.length) {
+      var achados = filteredShops();
+      $('ch-count').textContent = achados.length + (achados.length === 1 ? ' lava-rápido' : ' lava-rápidos');
+      perto.mostra(el, achados, { categorias: state.categories, mostrando: state.visible, vazio: achados.length ? '' : vazioMapa() });
+      return;
+    }
+    perto.desmonta();
     if (state.loading && !state.shops.length) {
       el.innerHTML = Array.from({ length: 6 }).map(function () {
         return '<div class="ch-skel"><i style="width:56px;height:56px"></i><div style="flex:1"><i style="width:55%;height:14px;margin-bottom:8px"></i><i style="width:35%;height:12px"></i></div></div>';
@@ -1027,17 +1074,21 @@
     var shop = state.shops.find(function (s) { return String(s.id) === String(id); });
     if (!shop) return;
     var prev = !!shop.favorited;
-    shop.favorited = !prev;                       // otimista
-    btn.setAttribute('aria-pressed', String(!prev));
-    btn.setAttribute('aria-label', !prev ? 'Remover dos favoritos' : 'Adicionar aos favoritos');
+    // No computador o mesmo coração aparece na linha e na ficha do mapa.
+    function pinta(on) {
+      shop.favorited = on;
+      document.querySelectorAll('[data-fav="' + id + '"]').forEach(function (b) {
+        b.setAttribute('aria-pressed', String(on));
+        b.setAttribute('aria-label', on ? 'Remover dos favoritos' : 'Adicionar aos favoritos');
+      });
+    }
+    pinta(!prev);                                 // otimista
     btn.classList.remove('pop'); void btn.offsetWidth; if (!prev) btn.classList.add('pop');
     var req = prev
       ? fetch('/client/favorites/' + id, { method: 'DELETE', credentials: 'same-origin', headers: { Accept: 'application/json', 'X-CSRF-Token': CSRF } })
       : fetch('/client/favorites', { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF }, body: JSON.stringify({ car_wash_id: id }) });
     req.then(function (r) { if (!r.ok) throw new Error(); }).catch(function () {
-      shop.favorited = prev;                      // reverte: volta ao estado real
-      btn.setAttribute('aria-pressed', String(prev));
-      btn.setAttribute('aria-label', prev ? 'Remover dos favoritos' : 'Adicionar aos favoritos');
+      pinta(prev);                                // reverte: volta ao estado real
     });
   }
 
@@ -1050,6 +1101,7 @@
       writeRecents(); renderSearch(); return;
     }
     if ((t = e.target.closest('[data-open-shop]'))) { saveRecent(t.dataset.openShop); return; }
+    if ((t = e.target.closest('[data-so-cat]'))) { state.categories = [t.dataset.soCat]; state.filter = null; state.visible = pageSize(); renderCategories(); renderFilters(); renderList(); return; }
     if ((t = e.target.closest('[data-cat]'))) {
       var k = t.dataset.cat, i = state.categories.indexOf(k);
       if (i === -1) state.categories.push(k); else state.categories.splice(i, 1);
@@ -1079,7 +1131,9 @@
   $('ch-loc').addEventListener('click', function () { if (!state.coords && !state.locating) { state.locating = true; renderLoc(); initLocation(); } });
 
   window.addEventListener('resize', updateArrows, { passive: true });
-  wideMQ.addEventListener('change', function () { state.visible = Math.max(state.visible, pageSize()); renderList(); if (state.searchMode) renderSearch(); });
+  function mudouLargura() { state.visible = Math.max(state.visible, pageSize()); renderList(); if (state.searchMode) renderSearch(); }
+  wideMQ.addEventListener('change', mudouLargura);
+  mapaMQ.addEventListener('change', mudouLargura);
   // Contagem regressiva do Last minute: re-render a cada 15s (como o app).
   setInterval(function () { renderLastMinute(); renderGreeting(); }, 15000);
   // Voltar pra aba recarrega (o app recarrega ao ganhar foco).
