@@ -59,6 +59,14 @@ class CarWashesController < ApplicationController
       format.json do
         lat_param = params[:latitude].presence&.to_f
         lng_param = params[:longitude].presence&.to_f
+        # Com um endereço escolhido, a lista parte dele, mas o Last Minute vale
+        # só pra onde a pessoa está: ela vem em lm_latitude/lm_longitude (vazias
+        # quando não se sabe).
+        lm_lat, lm_lng = if params.key?(:lm_latitude)
+          [params[:lm_latitude].presence&.to_f, params[:lm_longitude].presence&.to_f]
+        else
+          [lat_param, lng_param]
+        end
 
         now_br       = Time.current.in_time_zone("America/Sao_Paulo")
         today_dow    = now_br.wday
@@ -69,7 +77,7 @@ class CarWashesController < ApplicationController
         # guardada 30 s, por filtro e posição arredondada (~100 m). Favorito
         # e distância exata são de cada um e entram depois, por pedido.
         chave = ["lista", params[:search], params[:group], params[:category], params[:service_title],
-                 lat_param&.round(3), lng_param&.round(3)].join("|")
+                 lat_param&.round(3), lng_param&.round(3), lm_lat&.round(3), lm_lng&.round(3)].join("|")
         linhas = LISTA_GUARDADA.fetch(chave, expires_in: 30.seconds) do
         collection = @car_washes.includes(:services, :operating_hours).to_a
         lat_param = lat_param&.round(3)
@@ -115,8 +123,8 @@ class CarWashesController < ApplicationController
               hora_off_ids << cw.id
               # Sem posição ou longe demais pro Last Minute: a oferta só pode
               # ser de agendamento.
-              perto = lat_param && lng_param && cw.has_valid_coordinates? &&
-                      cw.distance_to([lat_param, lng_param], :km) <= RelevanciaLastMinute::RAIO_KM
+              perto = lm_lat && lm_lng && cw.has_valid_coordinates? &&
+                      cw.distance_to([lm_lat, lm_lng], :km) <= RelevanciaLastMinute::RAIO_KM
               melhor = cw.services.filter_map { |s| motor.melhor_oferta(s, com_last_minute: perto)&.merge(service_id: s.id) }
                          .min_by { |o| [o[:preco], o[:slot]] }
               hora_off_oferta[cw.id] = oferta_json(melhor) if melhor

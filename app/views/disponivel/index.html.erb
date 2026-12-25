@@ -704,10 +704,17 @@
     if (!navigator.geolocation) { if (!start) { state.loc = 'error'; render(); } return; }
     navigator.geolocation.getCurrentPosition(function (pos) {
       var fresh = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
-      // Escolheu um endereço na Home: a posição do aparelho não toma o lugar dele.
-      try { var l = JSON.parse(localStorage.getItem('loov_lugar') || 'null'); if (start && l && l.ate > Date.now()) return; } catch (e) {}
       try { localStorage.setItem(COORDS_KEY, JSON.stringify({ lat: fresh.latitude, lng: fresh.longitude })); } catch (e) {}
-      if (!start) { state.coords = fresh; state.loc = 'granted'; load(); }
+      if (!start) { state.coords = fresh; state.loc = 'granted'; load(); return; }
+      // A posição guardada era de outro lugar: a lista (e a reserva, que lê a
+      // URL) passa a valer pra onde a pessoa está agora.
+      var kx = (fresh.longitude - start.longitude) * 111.3 * Math.cos(fresh.latitude * Math.PI / 180), ky = (fresh.latitude - start.latitude) * 111.3;
+      if (Math.sqrt(kx * kx + ky * ky) > 0.3) {
+        var nu = new URL(location.href);
+        nu.searchParams.set('latitude', fresh.latitude); nu.searchParams.set('longitude', fresh.longitude);
+        history.replaceState(null, '', nu);
+        state.coords = fresh; load(true);
+      }
     }, function (err) {
       if (!start) { state.loc = err && err.code === 1 ? 'denied' : 'error'; render(); }
     }, { timeout: start ? 12000 : 8000, maximumAge: 300000 });
