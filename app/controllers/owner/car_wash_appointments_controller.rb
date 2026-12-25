@@ -56,6 +56,8 @@ module Owner
         format.html {}
 
         format.json do
+          next render(json: anteriores_json(car_wash)) if params[:ver] == "anteriores"
+
           days = params[:days].to_i
           days = 30 if days <= 0
           end_of_window = (Date.current + (days - 1).days).end_of_day
@@ -115,12 +117,44 @@ module Owner
       end
     end
 
+    # O que já passou: atendidos, faltas e os que ainda esperam o dono dizer se
+    # o cliente veio. Do dia mais recente pro mais antigo, até ontem. `days`
+    # vai de 30 em 30 ("Ver mais antigos"), no máximo um ano.
+    def anteriores_json(car_wash)
+      days  = params[:days].to_i.clamp(30, 365)
+      hoje  = Time.zone.now.beginning_of_day
+      feitos = car_wash.appointments
+        .where(status: %w[attended no_show confirmed])
+        .where("appointments.scheduled_at < ?", hoje)
+      lista = feitos.where("appointments.scheduled_at >= ?", hoje - days.days)
+        .includes(:user, :service).order(scheduled_at: :desc).to_a
+
+      groups = lista.group_by { |a| a.scheduled_at.to_date }.map do |date, appts|
+        {
+          date: date.iso8601, label: json_group_label(date), day: date.day, month: date.month, year: date.year,
+          count: appts.size, attended: appts.count { |a| a.status == "attended" }, no_show: appts.count { |a| a.status == "no_show" },
+          appointments: appts.map { |a| appointment_json(a) }
+        }
+      end
+
+      resumo = { attended: lista.count { |a| a.status == "attended" }, no_show: lista.count { |a| a.status == "no_show" } }
+      # Atendente não vê faturamento.
+      if current_user.owner?
+        resumo[:services_total] = lista.select { |a| a.status == "attended" }.sum { |a| a.effective_price.to_f }.round(2)
+      end
+
+      { groups: groups, total: lista.size, days: days, summary: resumo,
+        has_more: days < 365 && feitos.where("appointments.scheduled_at < ?", hoje - days.days).exists? }
+    end
+
     def json_group_label(date)
       today = Date.current
       if date == today
         "HOJE"
       elsif date == today + 1
         "AMANHÃ"
+      elsif date == today - 1
+        "ONTEM"
       else
         weekday = %w[DOM SEG TER QUA QUI SEX SÁB][date.wday]
         "#{weekday} · #{date.strftime('%d/%m')}"

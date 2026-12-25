@@ -90,6 +90,7 @@
   .fn-op-line > span:nth-child(2) { flex: 1; min-width: 0; }
   .fn-op-line small { display: block; font-size: 12px; color: var(--graphite); }
   .fn-op-line strong { display: block; font-size: 14.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fn-op-ic.is-lm + span strong { white-space: normal; }
   .fn-op-line em { font-style: normal; text-align: right; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 16px; white-space: nowrap; }
   .fn-op-line em small { display: block; font-family: 'Inter', sans-serif; font-weight: 500; font-size: 11.5px; color: var(--ash); }
   .fn-spark { display: flex; align-items: flex-end; gap: 3px; height: 40px; }
@@ -163,6 +164,13 @@
   .fn-why-note { margin: 6px 0 0; font-size: 13px; color: var(--graphite); }
   .fn-why-more { margin-top: 8px; height: 40px; padding: 0 16px; border-radius: 99px; border: 1.5px solid var(--ink); background: transparent; color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
   .fn-why-more:hover { background: var(--sand); }
+  .fn-lm-ver { width: 100%; margin-top: 12px; }
+  .fn-lm-p { padding: 14px 0; border-top: 1px solid var(--stone); }
+  .fn-lm-p:first-child { border-top: 0; padding-top: 4px; }
+  .fn-lm-h { display: flex; justify-content: space-between; gap: 12px; }
+  .fn-lm-h b { display: block; font-size: 15px; font-weight: 600; }
+  .fn-lm-h small { display: block; margin-top: 2px; font-family: 'Inter', sans-serif; font-weight: 400; font-size: 12.5px; color: var(--graphite); }
+  .fn-lm-h em { flex-shrink: 0; font-style: normal; text-align: right; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 16px; white-space: nowrap; }
   .fn-why-eq { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid var(--stone); font-size: 13.5px; color: var(--graphite); }
   .fn-why-eq:first-of-type { margin-top: 10px; }
   .fn-why-eq b { font-family: 'Space Grotesk', sans-serif; font-weight: 600; color: var(--ink); }
@@ -300,7 +308,6 @@
     </div>
     <div id="fn-body"><div class="fn-loading"><span class="fn-spin"></span></div></div>
   </div>
-  <%= render "shared/site_footer", audience: :client %>
 </div>
 
 <%# Folha: lançar custos %>
@@ -324,6 +331,16 @@
     <button type="button" class="fn-xrow" data-export="xlsx"><span class="fn-xic"><i data-feather="grid" style="width:20px;height:20px"></i></span><span><b>Planilha Excel</b><small data-desc>Para o contador — com fórmulas e cada atendimento</small></span><i data-feather="chevron-right" class="fn-xgo" style="width:18px;height:18px"></i></button>
     <div id="sh-exp-err"></div>
     <div class="fn-btns"><button type="button" class="fn-cancel" data-close>Cancelar</button></div>
+  </div>
+</div>
+
+<%# Folha: os pedidos de Last Minute do período, um por um %>
+<div class="fn-sheet-bg" id="sh-lm" aria-hidden="true">
+  <div class="fn-sheet" role="dialog" aria-modal="true" aria-labelledby="sh-lm-t">
+    <div class="fn-handle"></div>
+    <div class="fn-sheet-h"><b id="sh-lm-t">PEDIDOS DO LAST MINUTE</b><span id="sh-lm-m"></span></div>
+    <div class="fn-sheet-body" id="sh-lm-body"></div>
+    <div class="fn-btns"><button type="button" class="fn-cancel" data-close>Fechar</button></div>
   </div>
 </div>
 
@@ -392,7 +409,8 @@
     return '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + ((extra && extra['stroke-width']) || 2) + '" stroke-linecap="round" stroke-linejoin="round" class="' + cls + '" aria-hidden="true">' + corpo + '</svg>';
   }
   function money(v, d) { var n = Number(v || 0); d = d == null ? 2 : d; return (n < 0 ? '−' : '') + 'R$ ' + Math.abs(n).toFixed(d).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
-  function moneyC(v) { return Math.abs(Number(v || 0)) >= 1000 ? money(v, 0) : money(v, 2); }
+  // Sempre com centavos: "R$ 1.250" ao lado de "R$ 980,50" parecia outra conta.
+  function moneyC(v) { return money(v, 2); }
   function q(o) { var s = 'period=' + encodeURIComponent(o.period); if (o.period === 'custom' && o.start && o.end) s += '&start_date=' + o.start + '&end_date=' + o.end; return s; }
 
   var st = { period: 'month', start: null, end: null, data: null, open: null, sel: null, pin: null, loading: false };
@@ -467,11 +485,8 @@
         : '';
       out += '<div class="fn-card"><div class="fn-mono">Como o dinheiro entrou</div>' +
         '<div class="fn-op-row"><div><b>' + op.attended + '</b><span>' + (op.attended === 1 ? 'atendimento' : 'atendimentos') + '</span></div><div><b>' + (op.avg_ticket != null ? moneyC(op.avg_ticket) : '—') + '</b><span>ticket médio · só lavagens feitas</span></div></div>' + soma +
-        (top ? '<div class="fn-op-line"><span class="fn-op-ic">' + icon('award', 15) + '</span><span><small>Serviço que mais rende</small><strong>' + esc(top.title) + '</strong></span><em>' + moneyC(top.revenue) + (top.share != null ? '<small>' + Number(top.share).toFixed(0) + '% do total</small>' : '') + '</em></div>' : '') +
-        '<div class="fn-op-line"><span class="fn-op-ic is-lm">' + icon('zap', 15) + '</span><span><small>Last Minute</small><strong>' + (lm.count ? lm.count + (lm.count === 1 ? ' vaga vendida' : ' vagas vendidas') : 'Nenhuma vaga vendida') + '</strong></span><em>' + moneyC(lm.revenue) + (lm.share != null && lm.count ? '<small>' + Number(lm.share).toFixed(0) + '% do total</small>' : '') + '</em></div>' +
-        // A taxa Loov às claras: sai do que o cliente pagou no app, nunca do balcão.
-        (fee.total > 0 ? '<div class="fn-op-line"><span class="fn-op-ic">' + icon('percent', 15) + '</span><span><small>Taxa Loov · ' + (fee.pct || 5) + '% do total do Last Minute</small><strong>Pago no app ' + moneyC(fee.prepaid) + ' − Loov ' + moneyC(fee.total) + (Number(fee.payment) > 0 ? ' − pagamento ' + moneyC(fee.payment) : '') + '</strong></span><em>' + moneyC(fee.net_app) + '<small>fica com você</small></em></div>' : '') +
-        '<p class="fn-why-note" style="margin:10px 0 0">Agendamento comum não paga taxa. No Last Minute, a Loov fica com ' + (fee.pct || 5) + '% do valor total e o Stripe cobra a taxa do pagamento (cartão ou Pix), as duas descontadas da parte paga no app; o que o cliente paga no lava-rápido é todo seu.</p>' +
+        (top ? '<div class="fn-op-line"><span class="fn-op-ic">' + icon('award', 15) + '</span><span><small>Serviço que mais rende</small><strong>' + esc(top.title) + '</strong></span><em>' + moneyC(top.revenue) + (top.share != null ? '<small>' + Number(top.share).toFixed(0) + '% das lavagens</small>' : '') + '</em></div>' : '') +
+        lastMinuteHtml(lm, fee) +
       '</div>';
     }
     if (open > 0) out += '<div class="fn-card fn-open"><span class="fn-open-ic">' + icon('calendar', 16) + '</span><div><div class="fn-mono">Em aberto</div><p>Serviços já confirmados que ainda vão acontecer. Entram no lucro quando forem atendidos.</p></div><b>' + moneyC(open) + '</b></div>';
@@ -484,6 +499,43 @@
         '<div class="fn-spark">' + sp.map(function (v, i) { return '<i class="' + ((v || 0) < 0 ? 'is-neg' : '') + '" style="height:' + Math.max(2, Math.abs(v || 0) / max * 40) + 'px;opacity:' + (0.4 + i / sp.length * 0.6).toFixed(2) + '"></i>'; }).join('') + '</div></div>';
     }
     return out;
+  }
+
+  // A conta do Last Minute linha a linha, sobre o valor cheio dos pedidos
+  // (lavagens feitas e faltas pagas), que é a base dos 35% e dos 5%.
+  function lastMinuteHtml(lm, fee) {
+    var n = Number(lm.count) || 0, f = Number(fee.no_shows) || 0, bruto = Number(fee.gross) || 0;
+    var nota = 'O que o cliente paga no lava-rápido é todo seu. Agendamento comum não paga taxa.';
+    var quem = [n ? n + (n === 1 ? ' lavagem feita' : ' lavagens feitas') : '', f ? f + (f === 1 ? ' falta paga' : ' faltas pagas') : ''].filter(Boolean).join(' + ');
+    var out = '<div class="fn-op-line"><span class="fn-op-ic is-lm">' + icon('zap', 15) + '</span><span><small>Last Minute</small><strong>' + (quem || 'Nenhuma vaga vendida') + '</strong></span><em>' + money(bruto) + (quem ? '<small>total dos pedidos</small>' : '') + '</em></div>';
+    if (Number(fee.total) > 0) {
+      // A porcentagem só aparece quando a conta fecha com ela (o preço pode ter
+      // mudado no balcão depois do pagamento no app).
+      var bate = function (v, p) { return Math.abs(v - bruto * p) <= 0.02 * (n + f) + 0.01; };
+      out += '<div class="fn-soma">' +
+        '<div><span>Pago no app pelos clientes' + (bate(fee.prepaid, <%= Appointment::PREPAYMENT_PCT %>) ? ' · <%= (Appointment::PREPAYMENT_PCT * 100).round %>%' : '') + '</span><b>' + money(fee.prepaid) + '</b></div>' +
+        '<div><span>Taxa Loov' + (bate(fee.total, (fee.pct || 5) / 100) ? ' · ' + (fee.pct || 5) + '% de ' + money(bruto) : '') + '</span><b>− ' + money(fee.total) + '</b></div>' +
+        (Number(fee.payment) > 0 ? '<div><span>Taxa do pagamento · cartão ou Pix</span><b>− ' + money(fee.payment) + '</b></div>' : '') +
+        '<div class="is-tot"><span>= sua parte do que foi pago no app</span><b>' + money(fee.net_app) + '</b></div></div>' +
+        '<button type="button" class="fn-why-more fn-lm-ver" data-lm>Ver pedido por pedido</button>';
+    }
+    return out + '<p class="fn-why-note" style="margin:12px 0 0">' + nota + '</p>';
+  }
+  function abrirPedidosLM() {
+    var b = $('sh-lm-body'), pedido = q(st);
+    $('sh-lm-m').textContent = (st.data && st.data.period_label) || '';
+    b.innerHTML = '<div class="fn-loading"><span class="fn-spin"></span></div>'; openSheet('sh-lm');
+    fetch('/owner/financial_tracking/last_minute?' + pedido, { headers: { Accept: 'application/json' } })
+      .then(function (r) { if (!r.ok) throw 0; return r.json(); })
+      .then(function (d) {
+        if (pedido !== q(st)) return;
+        b.innerHTML = (d.orders || []).map(function (a) {
+          return '<div class="fn-lm-p"><div class="fn-lm-h"><span><b>' + esc(a.client) + '</b><small>' + esc(a.when) + ' · ' + esc(a.service || '') + (a.no_show ? ' · não veio' : '') + '</small></span><em>' + money(a.total) + '<small>valor do pedido</small></em></div>' +
+            '<div class="fn-soma"><div><span>Pago no app</span><b>' + money(a.prepaid) + '</b></div><div><span>Taxa Loov</span><b>− ' + money(a.loov) + '</b></div>' +
+            (a.payment > 0 ? '<div><span>Taxa do pagamento</span><b>− ' + money(a.payment) + '</b></div>' : '') +
+            '<div class="is-tot"><span>= sua parte do que foi pago no app</span><b>' + money(a.net_app) + '</b></div></div></div>';
+        }).join('') || '<p class="fn-why-note">Nenhum pedido no período.</p>';
+      }).catch(function () { b.innerHTML = '<p class="fn-why-note">Não deu pra carregar os pedidos. Feche e tente de novo.</p>'; });
   }
 
   // Gráfico combinado em SVG: barras de faturamento e custos, linha de lucro.
@@ -721,7 +773,7 @@
       cs.origem = null;
     };
   }
-  function closeAll() { ['sh-cost', 'sh-exp', 'sh-range'].forEach(function (id) { if (id === 'sh-cost' && cs.saving) return; if (id === 'sh-exp' && xbusy) return; closeSheet(id); }); }
+  function closeAll() { ['sh-cost', 'sh-exp', 'sh-range', 'sh-lm'].forEach(function (id) { if (id === 'sh-cost' && cs.saving) return; if (id === 'sh-exp' && xbusy) return; closeSheet(id); }); }
 
   // ── Lançar custos: a folha compartilhada com o atendente (_folha_custos) ─
   var custos = LoovCustos({
@@ -858,6 +910,7 @@
     if ((t = e.target.closest('[data-toggle]'))) { st.open = st.open === t.dataset.toggle ? null : t.dataset.toggle; render(); return; }
     if ((t = e.target.closest('#fn-add-now'))) { var n = new Date(); openCosts(n.getFullYear(), n.getMonth() + 1, t); return; }
     if (e.target.closest('#fn-export')) { if (!st.data) return; $('sh-exp-m').textContent = st.data.period_label || ''; xerr(''); setBusy(null); openSheet('sh-exp'); return; }
+    if (e.target.closest('[data-lm]')) { abrirPedidosLM(); return; }
     if ((t = e.target.closest('.bk'))) {
       var bi = Number(t.dataset.i); st.pin = st.pin === bi ? null : bi; st.sel = st.pin; why.todos = false;
       renderChart(); abrirWhy();

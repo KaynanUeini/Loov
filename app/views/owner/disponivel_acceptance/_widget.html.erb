@@ -62,11 +62,13 @@
   </div>
 </div>
 
-<button type="button" class="lma-enable" id="lma-enable" hidden>
-  <span class="lma-enable-ic">🔔</span>
-  <span><b id="lma-enable-t">Ativar som do Last Minute</b><small id="lma-enable-s">O navegador só toca depois de um clique na página</small></span>
-  <span class="lma-enable-x" id="lma-enable-x" aria-label="Agora não">×</span>
-</button>
+<div class="lma-enable" id="lma-enable" hidden>
+  <button type="button" class="lma-enable-go" id="lma-enable-go">
+    <span class="lma-enable-ic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg></span>
+    <span><b id="lma-enable-t">Ativar som do Last Minute</b><small id="lma-enable-s">O navegador só toca depois de um clique na página</small></span>
+  </button>
+  <button type="button" class="lma-enable-x" id="lma-enable-x">Agora não</button>
+</div>
 
 <style>
   #lm-alert[hidden], .lma-enable[hidden], #lm-alert [hidden] { display: none !important; }
@@ -138,15 +140,16 @@
   .lma-enable {
     position: fixed; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 1500;
     display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 32px);
-    padding: 12px 14px 12px 12px; border-radius: 18px; cursor: pointer; text-align: left; font-family: 'Inter', sans-serif;
-    background: var(--ink, #28231c); color: var(--cream, #fafaf6); border: none;
+    padding: 12px 14px 12px 12px; border-radius: 18px; text-align: left; font-family: 'Inter', sans-serif;
+    background: var(--ink, #28231c); color: var(--cream, #fafaf6);
     box-shadow: 0 14px 34px rgba(25,20,15,.3); animation: lmaIn .4s cubic-bezier(.16,1,.3,1) both;
   }
+  .lma-enable-go { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
   .lma-enable-ic { width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,.1); display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
   .lma-enable b { display: block; font-size: 13.5px; }
   .lma-enable small { display: block; font-size: 11.5px; opacity: .65; margin-top: 2px; }
-  .lma-enable-x { margin-left: 4px; width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; opacity: .55; }
-  .lma-enable-x:hover { opacity: 1; background: rgba(255,255,255,.1); }
+  .lma-enable-x { flex-shrink: 0; margin-left: 4px; min-height: 36px; padding: 0 13px; border-radius: 99px; border: 1px solid rgba(250,250,246,.3); background: none; color: inherit; font: 600 12.5px 'Inter', sans-serif; white-space: nowrap; cursor: pointer; }
+  .lma-enable-x:hover { background: rgba(255,255,255,.1); }
 
   /* Computador: o cartão no centro, sobre o fundo escurecido e desfocado. */
   @media (min-width: 768px) {
@@ -284,14 +287,19 @@
   // ── Pílula "Ativar alertas" ───────────────────────────────────────────
   // Duas versões da pílula: pedir a permissão de notificação (dispensável
   // pra sempre no ×) ou só avisar que o som está bloqueado nesta página
-  // (o × esconde até recarregar; qualquer clique já resolve).
+  // (o "Agora não" vale pelo resto do dia; qualquer clique já libera o som).
+  var DIA_MUDO = 'loov.lm.semaviso', hojeMudo = new Date().toDateString();
   var muteClosed = false;
+  try { muteClosed = localStorage.getItem(DIA_MUDO) === hojeMudo; } catch (e) {}
   function maybeShowEnable() {
     $('lma-enable').hidden = muteClosed || audioOn();
   }
   $('lma-mute').addEventListener('click', function () { unlockAudio(); });
-  $('lma-enable').addEventListener('click', function (e) {
-    if (e.target.id === 'lma-enable-x') { muteClosed = true; $('lma-enable').hidden = true; return; }
+  $('lma-enable-x').addEventListener('click', function () {
+    muteClosed = true; $('lma-enable').hidden = true;
+    try { localStorage.setItem(DIA_MUDO, new Date().toDateString()); } catch (e) {}
+  });
+  $('lma-enable-go').addEventListener('click', function () {
     unlockAudio(); chime();
     $('lma-enable').hidden = true;
   });

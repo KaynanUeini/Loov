@@ -1466,7 +1466,10 @@ class AiInsightsService
           do nível 1 enquanto ele estiver pendente.
 
       ═══ REGRAS DE ESCRITA ═══════════════════════════════════════════════
-      1. Linguagem de conversa, sem termos técnicos.
+      1. Linguagem de conversa, sem termos técnicos e sem palavras em inglês. Escreva "ponto de
+         equilíbrio" (nunca "break-even"), "faltas" (nunca "no-show"), "limite" (nunca "gate"),
+         "desistências" (nunca "pipeline"). Margem negativa: explique em uma frase o que ela quer
+         dizer e diga de qual período é.
       2. Comece pelo que melhorou (mesmo em crise, se houver algo).
       3. Mês incompleto: deixe claro e projete o mês completo.
       4. Compare com mês anterior E mesmo período do ano passado quando disponível.
@@ -1488,7 +1491,7 @@ class AiInsightsService
 
       ═══ FORMATO DE RESPOSTA (JSON EXATO) ════════════════════════════════
       {
-        "sales":     { "text": "faturamento real, comparativo, projeção, break-even com ressalva de custos incompletos se aplicável", "status": "up|down|stable" },
+        "sales":     { "text": "faturamento real, comparativo, projeção, ponto de equilíbrio com ressalva de custos incompletos se aplicável", "status": "up|down|stable" },
         "services":  { "text": "serviços com evolução e pipeline_loss em R$ se disponível", "status": "up|down|stable" },
         "clients":   { "text": "retenção, visita única e abandono — sempre agregado, nunca nomes", "status": "up|down|stable" },
         "demand":    { "text": "distribuição real de demanda, ociosidade com valor real, precificação dinâmica por serviço específico, no-show concentrado por dia se houver", "status": "up|down|stable" },

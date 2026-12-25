@@ -161,7 +161,9 @@ window.LoovNotif = window.LoovNotif || (function () {
     if (n) return n + (n === 1 ? ' nova' : ' novas');
     // Lido não é resolvido: o que ainda espera a pessoa aparece aqui.
     var av = lista.filter(function (x) { return x.type === 'review_available'; }).length;
-    return av ? av + ' para avaliar' : 'Tudo em dia';
+    if (av) return av + ' para avaliar';
+    var esp = lista.filter(function (x) { return x.type === 'pending_change' || x.type === 'nao_atendido'; }).length;
+    return esp ? esp + (esp === 1 ? ' espera sua resposta' : ' esperam sua resposta') : 'Tudo em dia';
   }
   // Pedido do Last Minute: abre o placar do pedido por cima da tela (widget
   // do layout), em vez de ir pro painel. Sem pedido aberto, segue o link.

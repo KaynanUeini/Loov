@@ -16,7 +16,7 @@ module Owner
     # linhas de custo pra ele, esconde faturamento/lucro). Owner vê tudo.
     before_action :ensure_owner_or_attendant
     # O detalhe mostra atendimentos e faturamento: só o dono.
-    before_action :ensure_owner_only, only: :detail
+    before_action :ensure_owner_only, only: %i[detail last_minute]
 
     def index
       car_wash = current_user.linked_car_wash
@@ -442,6 +442,30 @@ module Owner
       }
     end
 
+    # GET /owner/financial_tracking/last_minute?period=... — os pedidos que
+    # formam a conta do Last Minute no período (lavagens feitas e faltas
+    # pagas), um por um: total, pago no app, taxas e o que fica com o dono.
+    def last_minute
+      car_wash = current_user.linked_car_wash
+      return render(json: { error: "Sem lava-rápido." }, status: :not_found) unless car_wash
+
+      resolve_financial_period!
+      zona = Time.find_zone("America/Sao_Paulo")
+      pedidos = car_wash.appointments.faturados.where(appointment_type: "disponivel")
+        .where(scheduled_at: @start_date.beginning_of_day..@end_date.end_of_day)
+        .includes(:service, :user).order(scheduled_at: :desc)
+
+      render json: { orders: pedidos.map { |a|
+        pago, loov, pagamento = a.prepayment_amount.to_f, a.commission_amount.to_f, a.taxa_pagamento.to_f
+        {
+          id: a.id, when: a.scheduled_at.in_time_zone(zona).strftime("%d/%m %H:%M"),
+          client: a.display_client, service: a.service&.title, no_show: a.status == "no_show",
+          total: (a.price_override || a.service&.price).to_f.round(2), prepaid: pago.round(2),
+          loov: loov.round(2), payment: pagamento.round(2), net_app: (pago - loov - pagamento).round(2)
+        }
+      } }
+    end
+
     private
 
     def ensure_owner_only
@@ -533,6 +557,9 @@ module Owner
       taxa     = lm_count.zero? ? 0.0 : lm.sum(:commission_amount).to_f
       stripe   = lm_count.zero? ? 0.0 : lm.sum(:taxa_pagamento).to_f
       pago_app = lm_count.zero? ? 0.0 : lm.sum(:prepayment_amount).to_f
+      # Valor cheio dos pedidos que pagaram taxa: a base dos 5% e dos 35%.
+      # Mostrar só o líquido das lavagens feitas fazia a conta parecer errada.
+      bruto_lm = lm_count.zero? ? 0.0 : lm.sum(Appointment::GROSS_PRICE_SQL).to_f
       # Faltas pagas: entram no faturamento (não no ticket médio, que é de
       # atendimento). As do Last Minute também pagam a taxa da Loov.
       faltas      = car_wash.appointments.faltas_pagas
@@ -543,6 +570,8 @@ module Owner
       taxa       += faltas_lm.sum(:commission_amount).to_f if faltas_n.positive?
       stripe     += faltas_lm.sum(:taxa_pagamento).to_f if faltas_n.positive?
       pago_app   += faltas_lm.sum(:prepayment_amount).to_f if faltas_n.positive?
+      bruto_lm   += faltas_lm.joins(:service).sum(Appointment::GROSS_PRICE_SQL).to_f if faltas_n.positive?
+      faltas_lm_n = faltas_n.zero? ? 0 : faltas_lm.count
       {
         attended:   count,
         # Só o dos atendimentos: com as faltas pagas, a tela mostra a soma
@@ -566,6 +595,8 @@ module Owner
         loov_fee: {
           pct:      (Appointment::COMMISSION_PCT * 100).round,
           total:    taxa.round(2),
+          gross:    bruto_lm.round(2),
+          no_shows: faltas_lm_n,
           prepaid:  pago_app.round(2),
           payment:  stripe.round(2),
           net_app:  (pago_app - taxa - stripe).round(2)

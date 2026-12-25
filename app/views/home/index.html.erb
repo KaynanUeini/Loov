@@ -403,6 +403,8 @@
   .od-menu-row i { width:18px; text-align:center; }
   /* Avulso: a folha do app (lista de serviços, "Agora", preço já preenchido). */
   .od-wi-title { margin:12px 0 0; color:var(--od-ink); font-family:'Space Grotesk',sans-serif; font-size:30px; line-height:34px; letter-spacing:-1px; }
+  .od-wi-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+  .od-wi-head .owner-dash-sheet-close { flex-shrink:0; display:flex; align-items:center; justify-content:center; width:40px; height:40px; margin-top:10px; padding:0; border-radius:50%; background:var(--od-sand); color:var(--od-ink); font-size:16px; }
   .od-wi-lead { margin-top:6px; color:var(--od-graphite); font-size:15px; line-height:21px; }
   .od-wi-label { display:block; margin:18px 0 8px; color:var(--od-graphite); font-size:13px; font-weight:600; }
   .od-wi-list { display:grid; gap:8px; }
@@ -664,7 +666,7 @@
   /* O toast das páginas do site (Mensagens, Fidelidade, Equipe): pílula escura,
      texto claro, a cor só no ícone. */
   .toast { display:inline-flex; align-items:center; gap:10px; max-width:min(440px, calc(100vw - 32px)); padding:13px 18px; border-radius:14px; background:#28231c; color:#fafaf6; font-family:'Inter',sans-serif; font-size:13px; line-height:18px; font-weight:500; box-shadow:0 14px 36px -16px rgba(40,35,28,.6); opacity:0; transform:translateY(12px); animation:toastIn .3s ease forwards; pointer-events:none; }
-  .toast i { color:#dd7852; }
+  .toast i { color:#5dc39f; }
   .toast.error i { color:#f0a3a3; }
   .toast.out { animation:toastOut .3s ease forwards; }
   @keyframes toastIn  { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
@@ -999,8 +1001,13 @@
       único CTA coral embaixo. Fecha clicando fora, como as outras. %>
   <div class="owner-dash-sheet" id="od-walkin-sheet" role="dialog" aria-modal="true" aria-labelledby="od-wi-title">
     <div class="owner-dash-sheet-handle"></div>
-    <h2 class="od-wi-title" id="od-wi-title">Atendimento avulso</h2>
-    <p class="od-wi-lead">O carro que chegou sem agendar.</p>
+    <div class="od-wi-head">
+      <div>
+        <h2 class="od-wi-title" id="od-wi-title">Atendimento avulso</h2>
+        <p class="od-wi-lead">O carro que chegou sem agendar.</p>
+      </div>
+      <button type="button" class="owner-dash-sheet-close" data-od-close="walkin" aria-label="Fechar"><i class="fas fa-xmark"></i></button>
+    </div>
     <div class="owner-dash-sheet-body">
       <span class="od-wi-label">Serviço</span>
       <div class="od-wi-list" id="od-wi-list" role="radiogroup" aria-label="Serviço"></div>
@@ -2431,6 +2438,16 @@
     document.getElementById(id)?.addEventListener('click', e => {
       if (e.target.id === id) closeOverlay(id.replace('od-','').replace('-overlay',''));
     });
+  });
+
+  // Esc fecha a folha aberta. O pedido de Last Minute e a ficha do carro têm o
+  // próprio Esc: com um deles por cima, este não mexe na folha de baixo.
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    const lm = document.getElementById('lm-alert');
+    if ((lm && !lm.hidden) || document.getElementById('lf')?.classList.contains('is-on')) return;
+    const aberta = ['edit','cancel','revert','walkin','menu','past'].find(k => document.getElementById(`od-${k}-overlay`)?.classList.contains('open'));
+    if (aberta) closeOverlay(aberta);
   });
 
   // ── Hooks ─────────────────────────────────────────────────────────────

@@ -305,6 +305,9 @@ class CarWashesController < ApplicationController
       longitude:         cw.longitude,
       distance_km:       dist,
       capacity_per_slot: cw.capacity_per_slot,
+      # A capacidade é por dia da semana: a página mostra a de hoje, a mesma
+      # que a grade de horários usa. O número geral divergia do painel do dono.
+      capacity_today:    cw.capacity_for(now_sp.to_date),
       rating_avg:         rating_avg,
       reviews_count:      reviews_count,
       open_now:           open_now,

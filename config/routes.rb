@@ -212,6 +212,7 @@ Rails.application.routes.draw do
 
     get  'financial_tracking', to: 'financial_tracking#index'
     get  'financial_tracking/detail', to: 'financial_tracking#detail'
+    get  'financial_tracking/last_minute', to: 'financial_tracking#last_minute'
     get  'financial_report',   to: 'financial_reports#show'
     get  'ai_insights',        to: 'ai_insights#show'
     get  'ai_insights/status', to: 'ai_insights#status'

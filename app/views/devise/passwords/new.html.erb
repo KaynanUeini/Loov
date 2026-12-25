@@ -1,28 +1,51 @@
-<div class="loov-center-page">
-  <div class="loov-center-card">
-    <div class="loov-eyebrow"><span class="dot"></span>RECUPERAR ACESSO</div>
-    <h1 class="loov-h1" style="font-size:clamp(28px,4.5vw,38px);">
-      Esqueceu a <span class="accent">senha</span>?
-    </h1>
-    <p class="loov-lead">
-      Digite seu e-mail. Vamos enviar um link pra você criar uma nova senha.
-    </p>
+<%# Esqueci a senha: o mesmo desenho do Entrar. %>
+<%= render "devise/shared/lx_estilo" %>
 
-    <%= form_for(resource, as: resource_name, url: password_path(resource_name), html: { method: :post, style: "text-align:left;" }) do |f| %>
+<div class="lx-login">
+  <%= render "devise/shared/lx_marca" %>
+
+  <section class="lx-panel">
+    <canvas class="curvas" data-curvas="claro"></canvas>
+    <div class="lx-form-wrap">
+      <h2 class="lx-title">Esqueceu a senha?</h2>
+      <p class="lx-sub">Digite seu e-mail e enviamos um link para criar outra.</p>
+
       <%= render "devise/shared/flash" %>
-      <%= render "devise/shared/error_messages", resource: resource %>
+      <% if resource.errors.any? %>
+        <div class="loov-auth-flash loov-auth-flash--erro" role="alert">
+          <span class="loov-auth-flash-icon" aria-hidden="true">!</span>
+          <span><%= resource.errors.full_messages.to_sentence %></span>
+        </div>
+      <% end %>
 
-      <div class="loov-field">
-        <%= f.label :email, "E-mail", class: "loov-label" %>
-        <%= f.email_field :email, autofocus: true, autocomplete: "email",
-            class: "loov-input", placeholder: "seu@email.com" %>
+      <%= form_for(resource, as: resource_name, url: password_path(resource_name), html: { method: :post, id: "lx-senha-form" }) do |f| %>
+        <div class="lx-field">
+          <%= f.label :email, "E-mail", class: "lx-label" %>
+          <%= f.email_field :email, autofocus: true, autocomplete: "email", required: true,
+                class: "lx-input", placeholder: "seu@email.com" %>
+        </div>
+
+        <button type="submit" class="lx-submit" style="margin-top:8px">
+          <span class="lx-spin" aria-hidden="true"></span>
+          <span class="lx-submit-label">Enviar link</span>
+          <svg class="lx-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+        </button>
+      <% end %>
+
+      <div class="lx-alt">
+        <span>Lembrou?</span>
+        <%= link_to "Voltar para Entrar", new_session_path(resource_name) %>
       </div>
-
-      <%= f.submit "Enviar instruções", class: "loov-btn-primary loov-btn-block loov-btn-lg", style: "margin-top:12px;" %>
-    <% end %>
-
-    <div class="loov-footer-row">
-      <%= render "devise/shared/links" %>
     </div>
-  </div>
+  </section>
 </div>
+
+<script>
+  // Trava contra duplo clique; volta ao normal se a página vier do cache.
+  (function () {
+    var form = document.getElementById('lx-senha-form'), btn = form && form.querySelector('.lx-submit');
+    if (!btn) return;
+    form.addEventListener('submit', function () { if (form.checkValidity()) btn.classList.add('is-loading'); });
+    window.addEventListener('pageshow', function () { btn.classList.remove('is-loading'); });
+  })();
+</script>
