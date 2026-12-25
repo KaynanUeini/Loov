@@ -314,7 +314,7 @@ class AppointmentsController < ApplicationController
     fora = request.format.html? || params[:todos].present? ? %w[awaiting_payment] : %w[awaiting_payment awaiting_pix]
     all = current_user.appointments
       .where.not(status: fora)
-      .includes(:service, :car_wash, :review, :vale_aplicado, :nao_atendido)
+      .includes(:service, :review, :vale_aplicado, :nao_atendido, car_wash: :loyalty_program)
       .order(scheduled_at: :desc)
       .reject(&:tentativa_sem_efeito?)
 

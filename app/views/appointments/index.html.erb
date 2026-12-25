@@ -348,7 +348,7 @@
     // Situação e dinheiro: status como o cliente entende e a divisão entre o
     // que foi pago/reservado no app e o que fica pro lava-rápido.
     if (a.status_rotulo) {
-      var tom = ['confirmed', 'attended'].indexOf(a.status) !== -1 ? 'ok' : PENDENTE.indexOf(a.status) !== -1 && emAndamento(a) ? 'vivo' : 'fim';
+      var tom = a.status === 'confirmed' && isPast(a) ? 'fim' : ['confirmed', 'attended'].indexOf(a.status) !== -1 ? 'ok' : PENDENTE.indexOf(a.status) !== -1 && emAndamento(a) ? 'vivo' : 'fim';
       out += '<div class="ag-sit is-' + tom + '"><b>' + esc(a.status_rotulo) + '</b>' + (a.pagamento_texto ? '<span>' + esc(a.pagamento_texto) + '</span>' : '') + '</div>';
     }
     // Agendamento de outro carro: a placa diferencia os dois no mesmo horário.
@@ -392,7 +392,7 @@
       var limite = new Date(new Date(a.scheduled_at).getTime() - 2 * 3600000);
       out += '<div class="ag-foot"><span class="ag-hint is-regra">O cancelamento pelo app vai até 2 horas antes (encerrou às ' + hm(limite.toISOString()) + '). ' +
         (a.deposit ? 'Se não puder ir, avise o lava-rápido: faltando, o sinal de ' + money2(a.deposit) + ' fica com ele.' : 'Se não puder ir, avise o lava-rápido.') + '</span></div>';
-    } else if (a.status === 'confirmed' && a.appointment_type === 'disponivel') {
+    } else if (active && a.appointment_type === 'disponivel') {
       // Passou o prazo: a regra fica escrita no card, em vez de um card mudo.
       out += '<div class="ag-foot"><span class="ag-hint is-regra">Last Minute aceito não cancela mais pelo app' +
         (a.prepayment ? '. Se não puder ir, o sinal de ' + money2(a.prepayment) + ' fica com o lava-rápido.' : '.') + '</span></div>';

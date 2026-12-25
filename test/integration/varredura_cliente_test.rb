@@ -63,4 +63,19 @@ class VarreduraClienteTest < ActionDispatch::IntegrationTest
     lp.update!(reward_type: "gift", reward_value: nil, reward_service_id: nil, reward_description: "Um cheirinho")
     assert_equal "Um cheirinho", LoyaltyProgram.find(lp.id).premio_no_cartao
   end
+
+  test "agendamento passado sem resposta do dono não aparece como Confirmado" do
+    cw = cria_lava_rapido
+    sv = cria_servico(cw, duracao: 30)
+    velho  = cria_agendamento(cw, sv, @cliente, 1.day.ago)
+    agora  = cria_agendamento(cw, sv, @cliente, 40.minutes.ago)
+    futuro = cria_agendamento(cw, sv, @cliente, 1.day.from_now)
+    assert_equal "Horário encerrado", velho.situacao_para_cliente[:rotulo]
+    assert_includes velho.situacao_para_cliente[:texto], "A avaliação aparece depois disso."
+    assert_equal "Confirmado", agora.situacao_para_cliente[:rotulo]
+    assert_equal "Confirmado", futuro.situacao_para_cliente[:rotulo]
+    cw.create_loyalty_program!(active: true, visits_required: 5, reward_type: "percent", reward_value: 10)
+    assert_includes Appointment.find(velho.id).situacao_para_cliente[:texto], "O carimbo e a avaliação aparecem"
+    assert_equal "confirmed", velho.reload.status
+  end
 end
