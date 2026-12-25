@@ -201,6 +201,7 @@
 <script>
 (function () {
   if (window.LoovReservaLM) return;
+  var CARROS = <%= raw json_escape((current_user&.client? && current_user.vehicle_plate.present? ? [{ plate: current_user.vehicle_plate, model: current_user.vehicle_model }] + current_user.outros_carros : []).to_json) %>, carro = null;
   var SIGNED_IN = <%= user_signed_in? ? "true" : "false" %>;
   // Pelo site a reserva pré-autoriza esta fração no cartão (Appointment::PREPAYMENT_PCT).
   var PCT       = <%= Appointment::PREPAYMENT_PCT %>;
@@ -324,7 +325,7 @@
     var cw = it.car_wash, svcs = it.services || [];
     var svc = svcs.find(function (s) { return s.id === st.selectedId; }) || null;
     var addr = [[cw.logradouro, cw.numero].filter(Boolean).join(', '), cw.bairro].filter(Boolean).join(' · ') || cw.address || '';
-    var dist = cw.distance_km != null ? Number(cw.distance_km).toFixed(1).replace('.', ',') + ' km' : null;
+    var dist = cw.distance_km != null ? (cw.distance_km < 1 ? Math.round(cw.distance_km * 1000) + ' m' : Number(cw.distance_km).toFixed(1).replace('.', ',') + ' km') : null;
     var dur = svc && Number(svc.duration) > 0 ? ' · ' + svc.duration + ' min' : '';
     $('dp-sheet').classList.toggle('is-dk', DESK.matches);
     if (DESK.matches) { renderLarga(it, cw, svcs, svc, addr, dist, dur); return; }
@@ -457,7 +458,7 @@
         '<div class="dp-pay-row"><span>No lava-rápido<em>' + REST_LABEL + '</em></span><b>R$ ' + money(rest, 2) + '</b></div>'
       : '<div class="dp-pay-row now"><span>Agora, no cartão<em>' + PCT_LABEL + '</em></span><b>R$ ' + money(now, 2) + '</b></div>' +
         '<div class="dp-pay-row"><span>No lava-rápido<em>' + REST_LABEL + '</em></span><b>R$ ' + money(rest, 2) + '</b></div>';
-    return offRow + valeRow + escolha + '<div class="dp-pay">' + linhas + cardLine + '</div>';
+    return offRow + valeRow + escolha + '<div class="dp-pay">' + linhas + cardLine + '</div>' + window.LoovCarros.html(CARROS, carro, st.reserving);
   }
   // Lista ⇄ serviço: o miolo volta pro topo e entra com um fade curto; o foco
   // vai pro que o teclado precisa (o primeiro serviço ou o "Trocar").
@@ -500,7 +501,7 @@
     // O servidor só aceita o Last Minute no raio dele, então a posição vai junto.
     var pos = posicaoAtual();
     api('/disponivel', { method: 'POST', body: JSON.stringify({ car_wash_id: it.car_wash.id, service_id: svc.id, slot: slot, use_reward: !!valeDe(it.car_wash) && useReward,
-      pagamento: pix ? 'pix' : 'cartao',
+      pagamento: pix ? 'pix' : 'cartao', vehicle_plate: carro || undefined,
       latitude: pos && pos.latitude, longitude: pos && pos.longitude }) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { r: r, d: d }; }); })
       .then(function (x) {
@@ -564,6 +565,13 @@
     if (e.target.closest('#dp-close')) { fecharPeloCliente(); return; }
     if (e.target.id === 'dp-sheet-bg') { fecharPeloCliente(); return; }
     if (e.target.closest('#dp-confirm')) { confirmar(); return; }
+    var cr = e.target.closest('#dp-sheet [data-carro]');
+    if (cr) {
+      if (st.reserving) return;
+      carro = cr.dataset.carro || null; render();
+      var cf = document.querySelector('#dp-sheet [data-carro][aria-checked="true"]'); if (cf) cf.focus({ preventScroll: true });
+      return;
+    }
     if (e.target.closest('#dp-sheet [data-vale]')) { useReward = !useReward; render(); return; }
     var pg = e.target.closest('#dp-sheet [data-pag]');
     if (pg && !st.reserving) { pagamento = pg.dataset.pag; try { localStorage.setItem('loov_lm_pagamento', pagamento); } catch (x) {} render(); return; }

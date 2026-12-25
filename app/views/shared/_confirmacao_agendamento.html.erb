@@ -246,7 +246,7 @@
   function ladoHtml(o, mapa) {
     var cw = o.cw, c = coords(cw);
     var rua = cw.logradouro ? cw.logradouro + (cw.numero ? ', ' + cw.numero : '') : (cw.address || '');
-    var sub = [cw.bairro, cw.cidade].filter(Boolean).join(' · ') + (cw.distance_km != null ? ' · a ' + Number(cw.distance_km).toFixed(1).replace('.', ',') + ' km de você' : '');
+    var sub = [cw.bairro, cw.cidade].filter(Boolean).join(' · ') + (cw.distance_km != null ? ' · a ' + (cw.distance_km < 1 ? Math.round(cw.distance_km * 1000) + ' m' : Number(cw.distance_km).toFixed(1).replace('.', ',') + ' km') + ' de você' : '');
     var via = o.pagoVia || 'cartão';
     var pagar = o.aPagar > 0
       ? '<b>Pague R$ ' + money(o.aPagar, 2) + ' lá:</b> dinheiro, PIX ou cartão.' + (o.pagoCartao ? ' Os R$ ' + money(o.pagoCartao, 2) + ' ' + (via === 'Pix' ? 'do Pix' : 'do cartão') + ' já foram pagos.' : '')

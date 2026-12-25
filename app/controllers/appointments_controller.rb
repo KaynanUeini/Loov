@@ -92,7 +92,9 @@ class AppointmentsController < ApplicationController
       end
       if placa_outro != current_user.vehicle_plate
         @appointment.vehicle_plate = placa_outro
-        @appointment.vehicle_model = params.dig(:appointment, :vehicle_model).to_s.strip.first(60).presence
+        # Carro já cadastrado: o modelo vem do cadastro.
+        @appointment.vehicle_model = params.dig(:appointment, :vehicle_model).to_s.strip.first(60).presence ||
+                                     current_user.user_vehicles.find_by(plate: placa_outro)&.model
       end
     end
 

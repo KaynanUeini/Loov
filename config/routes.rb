@@ -87,9 +87,14 @@ Rails.application.routes.draw do
         delete :remove_payment_method
       end
     end
-    resources :reviews,    only: [:create]
+    resources :reviews,    only: [:create, :update]
     resources :favorites,  only: [:index, :create, :destroy]
     get 'lugar',                to: 'lugares#show'
+    get 'lugar/busca',          to: 'lugares#busca'
+    # Carros do cliente (o principal e os outros)
+    resources :vehicles, only: [:index, :create, :update, :destroy] do
+      post :principal, on: :member
+    end
     get 'loyalty_cards',        to: 'loyalty_cards#index'
     get 'loyalty_cards/nearby', to: 'loyalty_cards#nearby'
     get 'rewards',              to: 'rewards#index'

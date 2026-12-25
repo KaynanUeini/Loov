@@ -174,6 +174,7 @@ module Client
         cpf:           current_user.cpf,
         vehicle_model: current_user.vehicle_model,
         vehicle_plate: current_user.vehicle_plate,
+        outros_carros: current_user.outros_carros,
         has_card:      current_user.stripe_payment_method_id.present?,
         card_display:  current_user.card_display,
         card_brand:    current_user.stripe_card_brand,

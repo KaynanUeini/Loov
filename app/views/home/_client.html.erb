@@ -42,6 +42,24 @@
   .ch-loc { max-width: 100%; display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px 0 12px; border: 0; background: var(--sand); border-radius: 100px; color: var(--ink); font-size: 13px; font-weight: 600; transition: background .15s; }
   .ch-loc:hover:not([disabled]) { background: var(--stone); }
   .ch-loc[disabled] { cursor: default; }
+  .ch-loc > svg { flex: none; }
+  /* "Procurar perto de onde?": folha solta logo abaixo do endereço. */
+  .ch-onde-w { position: relative; }
+  .ch-onde { position: absolute; z-index: 60; top: calc(100% + 8px); left: 0; width: 380px; max-width: 100%; padding: 18px; background: var(--paper); border: 1px solid var(--stone); border-radius: 22px; box-shadow: 0 18px 40px -18px rgba(40,35,28,.4); }
+  .ch-onde[hidden] { display: none; }
+  .ch-onde h2 { margin: 0 !important; font-family: 'Space Grotesk', sans-serif !important; font-weight: 700; font-size: 19px; letter-spacing: -.4px; color: var(--ink) !important; }
+  .ch-onde-q { display: flex; align-items: center; gap: 10px; margin: 12px 0 10px; padding: 0 5px 0 14px; height: 48px; border: 1px solid var(--stone); border-radius: 14px; }
+  .ch-onde-q:focus-within { border-color: var(--ink); }
+  .ch-onde-q input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0 !important; background: transparent !important; box-shadow: none !important; outline: none; font: 400 16px 'Inter', sans-serif; color: var(--ink); }
+  .ch-onde-q button { flex: none; height: 38px; padding: 0 14px; border: 0; border-radius: 10px; background: var(--ink); color: var(--cream); font-size: 13px; font-weight: 600; }
+  .ch-onde-q button[disabled] { opacity: .5; }
+  .ch-onde-i { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 2px; border: 0; border-top: 1px solid var(--stone); background: none; color: var(--ink); text-align: left; }
+  .ch-onde-i:hover b { text-decoration: underline; }
+  .ch-onde-i > span:first-child { flex: 0 0 36px; height: 36px; border-radius: 12px; background: var(--sand); display: grid; place-items: center; }
+  .ch-onde-i > span:last-child { min-width: 0; }
+  .ch-onde-i b { display: block; font-size: 14px; font-weight: 600; }
+  .ch-onde-i small { display: block; font-size: 12px; color: var(--graphite); }
+  .ch-onde-msg { margin: 0; padding: 12px 2px; border-top: 1px solid var(--stone); font-size: 13px; line-height: 1.45; color: var(--graphite); }
   /* Mão do cumprimento acena uma vez e para (como o Slack ao entrar):
      três balanços largos a partir do pulso, depois descanso. Com
      "reduzir movimento", fica parada. Mesma curva do app. */
@@ -57,11 +75,12 @@
   .ch-hello { margin: 14px 0 22px !important; font-family: 'Space Grotesk', sans-serif !important; font-weight: 700; font-size: clamp(30px, 4.4vw, 60px); line-height: 1.02; letter-spacing: -0.045em; color: var(--ink); }
   .ch-search-row { display: flex; align-items: center; gap: 6px; }
   .ch-search-row { max-width: 760px; }
-  .ch-search { flex: 1; display: flex; align-items: center; gap: 12px; height: 54px; padding: 0 20px; background: var(--paper); border: 1px solid var(--stone); border-radius: 27px; box-shadow: 0 1px 2px rgba(40,35,28,.04), 0 8px 24px -18px rgba(40,35,28,.25); transition: border-color .15s, box-shadow .2s; }
+  .ch-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; height: 54px; padding: 0 20px; background: var(--paper); border: 1px solid var(--stone); border-radius: 27px; box-shadow: 0 1px 2px rgba(40,35,28,.04), 0 8px 24px -18px rgba(40,35,28,.25); transition: border-color .15s, box-shadow .2s; }
   .ch-search:focus-within { border-color: var(--coral-500); box-shadow: 0 0 0 4px rgba(221,120,82,.14); }
-  .ch-search input { flex: 1; min-width: 0; height: 100%; border: 0 !important; background: transparent !important; padding: 0; font-size: 16px; color: var(--ink); box-shadow: none !important; outline: none; }
+  .ch-search input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; } /* já temos o nosso X */
+  .ch-search input { font-family: inherit; flex: 1; min-width: 0; height: 100%; border: 0 !important; background: transparent !important; padding: 0; font-size: 16px; color: var(--ink); box-shadow: none !important; outline: none; }
   .ch-search-x { border: 0; background: transparent; color: var(--graphite); padding: 4px; display: none; }
-  .ch-cancel { border: 0; background: transparent; color: var(--coral-500); font-size: 14px; font-weight: 600; padding: 12px 4px; display: none; }
+  .ch-cancel { flex: none; border: 0; background: transparent; color: var(--coral-500); font-size: 14px; font-weight: 600; padding: 12px 4px; display: none; }
   .ch.is-searching .ch-cancel { display: block; }
   /* Modo busca troca a home pela lista de busca. Classe no container em vez
      do atributo hidden: CSS global do site sobrescreve [hidden]. */
@@ -128,10 +147,11 @@
   /* Categorias */
   .ch-cats { display: flex; gap: 8px; overflow-x: auto; padding: 0 20px 4px; scrollbar-width: none; }
   .ch-cats::-webkit-scrollbar { display: none; }
-  .ch-cat { flex: 0 0 108px; height: 88px; border-radius: 16px; border: 1px solid var(--stone); background: var(--paper); color: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 0 8px; transition: background .15s, border-color .15s, transform .12s; }
+  .ch-cat { flex: 0 0 auto; min-width: 108px; height: 88px; border-radius: 16px; border: 1px solid var(--stone); background: var(--paper); color: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 0 12px; transition: background .15s, border-color .15s, transform .12s; }
   .ch-cat:hover { border-color: var(--ash); }
   .ch-cat:active { transform: scale(.97); }
-  .ch-cat span { font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  /* O quadro acompanha o nome: nada cortado nem abreviado. */
+  .ch-cat span { font-size: 11px; line-height: 1.2; font-weight: 600; white-space: pre; text-align: center; }
   .ch-cat[aria-checked="true"] { background: var(--ink); border-color: var(--ink); color: var(--cream); } /* escolhido = tinta */
   .ch-cat-clear { display: none; align-items: center; gap: 4px; margin: 8px 0 4px; padding: 8px 20px; border: 0; background: transparent; color: var(--graphite); font-size: 12px; font-weight: 600; }
 
@@ -139,6 +159,7 @@
   .ch-filters { display: flex; gap: 8px; overflow-x: auto; padding: 4px 20px 16px; scrollbar-width: none; }
   .ch-filters::-webkit-scrollbar { display: none; }
   .ch-pill { flex-shrink: 0; height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid var(--stone); background: transparent; color: var(--ink); display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; white-space: nowrap; transition: background .15s, border-color .15s; }
+  .ch-ordem { flex-shrink: 0; align-self: center; margin: 0 2px 0 10px; font-size: 13px; color: var(--graphite); white-space: nowrap; }
   .ch-pill:hover { border-color: var(--ash); }
   .ch-pill[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--cream); }
   .ch-pill-clear { flex-shrink: 0; height: 36px; padding: 0 12px; border: 0; background: transparent; color: var(--rose-500); display: none; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; }
@@ -167,7 +188,7 @@
   .ch-row.is-closed .ch-meta { color: var(--ash); }
   .ch-right { flex-shrink: 0; display: flex; align-items: center; gap: 10px; margin-left: 4px; }
   .ch-preco { text-align: right; }
-  .ch-preco small { display: block; font-size: 10.5px; color: var(--graphite); }
+  .ch-preco small { max-width: 78px; margin-left: auto; line-height: 1.25; display: block; font-size: 10.5px; color: var(--graphite); }
   .ch-preco b { display: block; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 16px; color: var(--ink); white-space: nowrap; }
   .ch-row.is-closed .ch-preco b { color: var(--graphite); }
   .ch-row .ch-fav { width: 40px; height: 40px; margin-right: 0; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid var(--stone); }
@@ -272,6 +293,7 @@
   .ch-p-offm { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: inherit; vertical-align: -1px; }
   .ch-poster:not(.tem-capa) .ch-p-offm { color: var(--ink); }
   .ch-p-price { display: inline-flex; align-items: baseline; gap: 5px; height: 32px; padding: 0 12px; border-radius: 16px; background: var(--cream); color: var(--ink); font-size: 12px; line-height: 32px; white-space: nowrap; }
+  .ch-p-price i { font-style: normal; max-width: 15ch; overflow: hidden; text-overflow: ellipsis; }
   .ch-p-price b { font-family: 'Space Grotesk', sans-serif; font-size: 15px; }
   .ch-p-off { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 10px; border-radius: 16px; background: rgba(250,250,246,.16); color: var(--cream); font-size: 12px; font-weight: 600; white-space: nowrap; }
   /* Pôster claro (o padrão): fundo areia igual pra todos e texto em tinta;
@@ -374,9 +396,8 @@
     .ch-lm-empty { margin: 4px 20px 8px; max-width: 760px; }
 
     /* Categorias: todas visíveis, sem rolagem lateral */
-    /* 13 categorias: 7 + 6 equilibradas; numa linha só quando cabe. */
-    .ch-cats { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); overflow: visible; }
-    .ch-cat { flex: none; width: auto; height: 96px; }
+    .ch-cats { flex-wrap: wrap; overflow: visible; }
+    .ch-cat { flex: 1 1 auto; min-width: 92px; height: 96px; }
     .ch-filters { flex-wrap: wrap; overflow: visible; }
   }
 
@@ -385,9 +406,8 @@
   }
   /* Numa linha só, a lista com o mapa aparece antes. */
   @media (min-width: 1240px) {
-    .ch-cats { grid-template-columns: repeat(13, minmax(0, 1fr)); }
-    .ch-cat { height: 88px; }
-    .ch-cat span { white-space: normal; line-height: 1.15; text-align: center; }
+    .ch-cats { flex-wrap: nowrap; }
+    .ch-cat { min-width: 0; height: 88px; padding: 0 4px; }
   }
   @media (prefers-reduced-motion: reduce) {
     .ch-skel i, .ch-fav.pop svg { animation: none; }
@@ -422,10 +442,22 @@
 
 <div class="ch" id="ch">
   <section class="ch-col" aria-label="Início"><div class="ch-hero">
-    <button type="button" class="ch-loc" id="ch-loc" disabled>
+    <div class="ch-onde-w">
+    <button type="button" class="ch-loc" id="ch-loc" aria-haspopup="dialog" aria-expanded="false" disabled>
       <span id="ch-loc-ic"></span>
       <span id="ch-loc-text" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Localizando...</span>
+      <span id="ch-loc-seta" style="display:inline-flex"></span>
     </button>
+    <div class="ch-onde" id="ch-onde" role="dialog" aria-labelledby="ch-onde-t" hidden>
+      <h2 id="ch-onde-t">Procurar perto de onde?</h2>
+      <div class="ch-onde-q">
+        <i data-feather="search" style="width:16px;height:16px;color:var(--graphite);flex:none"></i>
+        <input type="text" id="ch-onde-q" placeholder="Rua, bairro ou CEP" aria-label="Rua, bairro ou CEP" maxlength="120" autocomplete="street-address" enterkeyhint="search">
+        <button type="button" id="ch-onde-go">Buscar</button>
+      </div>
+      <div id="ch-onde-l"></div>
+    </div>
+    </div>
     <h1 class="ch-hello"><span id="ch-greet"></span> <span class="ch-wave" id="ch-wave" aria-hidden="true">👋</span></h1>
     <div class="ch-search-row">
       <label class="ch-search">
@@ -493,25 +525,33 @@
     { key: 'cristalizacao',     label: 'Cristalização', nome: 'cristalização',    icon: 'aperture',   patterns: ['cristaliz'] },
     { key: 'vitrificacao',      label: 'Vitrificação', nome: 'vitrificação',     icon: 'shield',     patterns: ['vitrific'] },
     { key: 'enceramento',       label: 'Enceramento', nome: 'enceramento',      icon: 'disc',       patterns: ['enceram', 'cera'] },
-    { key: 'hidratacao',        label: 'Hidratação Couro', nome: 'hidratação de couro', icon: 'layers',     patterns: ['hidrat', 'couro'] },
+    { key: 'hidratacao',        label: 'Hidratação\nde couro', nome: 'hidratação de couro', icon: 'layers',     patterns: ['hidrat', 'couro'] },
     { key: 'motor',             label: 'Motor', nome: 'limpeza de motor',            icon: 'cpu',        patterns: ['motor'] },
     { key: 'plasticos',         label: 'Plásticos', nome: 'revitalização de plásticos',        icon: 'refresh-cw', patterns: ['plástic', 'plastic', 'revitaliz'] },
     { key: 'farois',            label: 'Faróis', nome: 'polimento de faróis',           icon: 'sun',        patterns: ['farol', 'faróis', 'farois'] },
-    { key: 'impermeabilizacao', label: 'Impermeab.', nome: 'impermeabilização',       icon: 'umbrella',   patterns: ['impermeabil'] },
-    { key: 'oxi',               label: 'Oxi-sanitiz.', nome: 'oxi-sanitização',     icon: 'filter',     patterns: ['oxi', 'sanitiz'] },
+    { key: 'impermeabilizacao', label: 'Impermeabilização', nome: 'impermeabilização',       icon: 'umbrella',   patterns: ['impermeabil'] },
+    { key: 'oxi',               label: 'Oxi-sanitização', nome: 'oxi-sanitização',     icon: 'filter',     patterns: ['oxi', 'sanitiz'] },
     { key: 'outros',            label: 'Outros', nome: 'outros serviços',           icon: 'grid',       patterns: ['outros', 'outras'] }
   ];
+  // Hora Off e Aberto agora somam (os dois ligados = os dois valem); a ordem é
+  // uma escolha só.
   // Hora Off só aparece quando algum lava-rápido perto tem desconto pra achar
   // nas próximas horas: filtro que volta vazio é pior que filtro nenhum.
   var FILTERS = [
     { key: 'hora off',           label: 'Hora Off',           icon: 'hora-off', so_com: 'hora_off' },
     { key: 'aberto agora',       label: 'Aberto agora',       icon: 'clock' },
-    { key: 'perto de mim',       label: 'Perto de mim',       icon: 'map-pin' },
-    { key: 'melhores avaliados', label: 'Melhores avaliados', icon: 'star' },
-    { key: 'menores precos',     label: 'Menores preços',     icon: 'tag' }
+    { key: 'perto de mim',       label: 'Mais perto',         icon: 'map-pin', ordem: true },
+    { key: 'melhores avaliados', label: 'Melhores avaliados', icon: 'star',    ordem: true },
+    { key: 'menores precos',     label: 'Menores preços',     icon: 'tag',     ordem: true }
   ];
   var RECENTS_KEY = 'loov_recent_shops';
   var COORDS_KEY = 'loov_last_coords';
+  // Endereço escolhido no lugar da posição do aparelho: { lat, lng, nome, ate }.
+  // Vale por 12 horas; depois vira só o "Usado por último".
+  var LUGAR_KEY = 'loov_lugar';
+  function lugarGuardado() { try { return JSON.parse(localStorage.getItem(LUGAR_KEY) || 'null'); } catch (e) { return null; } }
+  function lugarEscolhido() { var l = lugarGuardado(); return l && l.ate > Date.now() ? l : null; }
+  function guardaLugar(l) { try { localStorage.setItem(LUGAR_KEY, JSON.stringify(l)); } catch (e) {} }
   var FIRST_NAME = <%= raw first_name.to_s.to_json %>;
   var CSRF = (document.querySelector('meta[name="csrf-token"]') || {}).content;
   // Tour da home: só contas novas, uma vez (visto vale pro app também).
@@ -530,7 +570,7 @@
   var state = {
     shops: [], disponiveis: [], coords: null, locating: true,
     loading: true, error: null,
-    categories: [], filter: null,
+    categories: [], so: [], ordem: null,
     search: '', searchMode: false, searchConfirmed: false,
     visible: 0, // definido em boot() conforme a largura (pageSize)
     recents: readRecents()
@@ -555,6 +595,14 @@
       var hay = normalize((s.category || '') + ' ' + (s.title || '') + ' ' + (s.description || ''));
       return cat.patterns.some(function (p) { return hay.indexOf(normalize(p)) !== -1; });
     });
+  }
+  // O serviço entrou na categoria só pela descrição (a Lavagem Premium que leva
+  // cera, em Enceramento): a linha diz o porquê, "Premium com cera".
+  var COM = { enceramento: 'com cera', hidratacao: 'com hidratação', higienizacao: 'com higienização', plasticos: 'com plásticos', motor: 'com motor' };
+  function tituloNaCategoria(s, keys) {
+    var k = keys.length === 1 && COM[keys[0]] ? keys[0] : null;
+    if (!k || matchesCategory([{ title: s.title, category: s.category }], k)) return s.title;
+    return String(s.title || '').replace(/^lavagem\s+(?=\S)/i, '') + ' ' + COM[k];
   }
   function isOpenNow(cw) { return !!(cw && cw.open_now); }
   function fmtDistance(km) {
@@ -619,6 +667,8 @@
     history.replaceState(null, '', u);
   }
   function initLocation() {
+    var meu = lugarEscolhido();
+    if (meu) { usaLugar(meu); load(); return; } // o GPS não desfaz a escolha
     var u = new URL(window.location), lat = parseFloat(u.searchParams.get('latitude')), lng = parseFloat(u.searchParams.get('longitude'));
     var start = null;
     if (!isNaN(lat) && !isNaN(lng)) start = { latitude: lat, longitude: lng };
@@ -632,6 +682,7 @@
       return;
     }
     navigator.geolocation.getCurrentPosition(function (pos) {
+      if (lugarEscolhido()) return; // escolheu um endereço enquanto o GPS respondia
       var fresh = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
       // A posição nova diz a margem de erro: com até 100 m, o nome ganha a rua.
       buscaLugar(fresh, pos.coords.accuracy != null && pos.coords.accuracy <= 100);
@@ -665,14 +716,85 @@
       .catch(function () { if (!precisa) lugarPedido = false; });
   }
 
+  function usaLugar(l) {
+    lugarPreciso = true; // o nome é o que a pessoa escolheu
+    state.lugar = l.nome; state.locating = false;
+    setCoords({ latitude: l.lat, longitude: l.lng }); renderLoc();
+  }
+
+  // ── Procurar perto de onde? ───────────────────────────────────────────────
+  var onde = { achados: null, msg: '', buscando: false, seq: 0 };
+  function ondeAberto() { return !$('ch-onde').hidden; }
+  function abreOnde() {
+    onde.achados = null; onde.msg = ''; $('ch-onde-q').value = '';
+    $('ch-onde').hidden = false; $('ch-loc').setAttribute('aria-expanded', 'true');
+    renderOnde(); $('ch-onde-q').focus({ preventScroll: true });
+  }
+  function fechaOnde(foco) {
+    onde.seq++; onde.buscando = false;
+    $('ch-onde').hidden = true; $('ch-loc').setAttribute('aria-expanded', 'false');
+    if (foco) $('ch-loc').focus({ preventScroll: true });
+  }
+  function renderOnde() {
+    function item(attr, ic, t, s) { return '<button type="button" class="ch-onde-i" ' + attr + '><span>' + icon(ic, 16) + '</span><span><b>' + esc(t) + '</b>' + (s ? '<small>' + esc(s) + '</small>' : '') + '</span></button>'; }
+    var ult = lugarGuardado(), h = '';
+    $('ch-onde-go').disabled = onde.buscando; $('ch-onde-go').textContent = onde.buscando ? 'Buscando…' : 'Buscar';
+    if (onde.msg) h += '<p class="ch-onde-msg" role="status">' + esc(onde.msg) + '</p>';
+    if (onde.achados && onde.achados.length) h += onde.achados.map(function (l, i) { return item('data-onde="' + i + '"', 'map-pin', l.nome, l.regiao); }).join('');
+    else {
+      if (navigator.geolocation) h += item('data-onde-aqui', 'navigation', 'Onde estou agora', 'Usa a localização do aparelho');
+      if (ult) h += item('data-onde-ult', 'clock', ult.nome, lugarEscolhido() ? 'Em uso' : 'Usado por último');
+    }
+    $('ch-onde-l').innerHTML = h;
+  }
+  // Só no Enter ou no botão: o serviço de endereços não aceita busca a cada letra.
+  function buscaOnde() {
+    var q = $('ch-onde-q').value.trim(), my = ++onde.seq;
+    if (onde.buscando) return;
+    if (q.length < 3) { onde.msg = 'Escreva a rua, o bairro ou o CEP.'; onde.achados = null; renderOnde(); return; }
+    onde.buscando = true; onde.msg = ''; onde.achados = null; renderOnde();
+    fetch('/client/lugar/busca?q=' + encodeURIComponent(q) + (state.coords ? '&lat=' + state.coords.latitude + '&lng=' + state.coords.longitude : ''), { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      .then(function (r) { if (!r.ok) throw 0; return r.json(); })
+      .then(function (d) {
+        if (my !== onde.seq) return;
+        onde.buscando = false; onde.achados = d.lugares || [];
+        if (!onde.achados.length) onde.msg = 'Não achamos esse endereço. Tente com o bairro ou a cidade junto.';
+        renderOnde();
+      })
+      .catch(function () { if (my !== onde.seq) return; onde.buscando = false; onde.msg = 'Não deu pra buscar agora. Tente de novo.'; renderOnde(); });
+  }
+  function escolheLugar(l) {
+    var novo = { lat: l.lat, lng: l.lng, nome: l.nome, ate: Date.now() + 12 * 3600000 };
+    guardaLugar(novo); usaLugar(novo); fechaOnde(true); state.visible = pageSize(); load();
+  }
+  function usaAparelho() {
+    fechaOnde(true);
+    var antes = lugarGuardado(), nome = state.lugar, tinha = !!state.coords;
+    if (antes) { antes.ate = 0; guardaLugar(antes); }
+    state.locating = true; renderLoc();
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      lugarPreciso = false; lugarPedido = false; state.lugar = null; state.locating = false;
+      var c = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
+      setCoords(c); renderLoc(); buscaLugar(c, pos.coords.accuracy != null && pos.coords.accuracy <= 100); load();
+    }, function (err) {
+      // Não deu: fica onde estava, e diz por quê.
+      state.locating = false; state.lugar = nome;
+      if (antes && tinha) { antes.ate = Date.now() + 12 * 3600000; guardaLugar(antes); }
+      renderLoc();
+      abreOnde(); onde.msg = err && err.code === 1 ? 'A localização está bloqueada no navegador. Libere nas configurações ou escreva um endereço.' : 'Não conseguimos a sua localização agora. Tente de novo ou escreva um endereço.';
+      renderOnde();
+    }, { enableHighAccuracy: false, timeout: 12000, maximumAge: 60000 });
+  }
+
   // ── Render: cabeçalho ─────────────────────────────────────────────────────
   function renderLoc() {
     var btn = $('ch-loc');
-    btn.disabled = state.locating || !!state.coords;
+    btn.disabled = state.locating;
     $('ch-loc-ic').innerHTML = state.locating
       ? '<span class="ch-spin" style="display:inline-block;width:13px;height:13px;border-radius:50%;border:2px solid var(--coral-100);border-top-color:var(--coral-500);animation:ch-spin .7s linear infinite"></span>'
       : icon('map-pin', 13, { color: state.coords ? 'var(--coral-500)' : 'var(--ash)' });
-    $('ch-loc-text').textContent = state.locating ? 'Localizando...' : (state.coords ? (state.lugar || 'Sua região') : 'Ativar localização');
+    $('ch-loc-text').textContent = state.locating ? 'Localizando...' : (state.coords ? (state.lugar || 'Sua região') : 'Onde você está?');
+    $('ch-loc-seta').innerHTML = state.locating ? '' : icon('chevron-down', 14);
   }
   function renderGreeting() {
     var h = new Date().getHours();
@@ -798,12 +920,16 @@
     clear.style.display = n ? 'inline-flex' : 'none';
     clear.querySelector('span').textContent = n > 1 ? 'Limpar filtros (' + n + ')' : 'Limpar filtro';
   }
+  function so(k) { return state.so.indexOf(k) !== -1; }
+  function limpaFiltros() { state.so = []; state.ordem = null; }
   function temHoraOff() { return state.shops.some(function (cw) { return cw.hora_off; }); }
   function renderFilters() {
-    if (state.filter === 'hora off' && !temHoraOff()) state.filter = null;
-    $('ch-filters').innerHTML = FILTERS.filter(function (f) { return !f.so_com || temHoraOff(); }).map(function (f) {
-      return '<button type="button" class="ch-pill" aria-pressed="' + (state.filter === f.key) + '" data-filter="' + f.key + '">' + icon(f.icon, 13) + f.label + '</button>';
-    }).join('') + '<button type="button" class="ch-pill-clear" id="ch-filter-clear" style="display:' + (state.filter ? 'inline-flex' : 'none') + '">' + icon('x', 13) + 'Limpar</button>';
+    if (!temHoraOff()) state.so = state.so.filter(function (k) { return k !== 'hora off'; });
+    var lista = FILTERS.filter(function (f) { return !f.so_com || temHoraOff(); });
+    $('ch-filters').innerHTML = lista.map(function (f, i) {
+      return (f.ordem && !lista[i - 1].ordem ? '<span class="ch-ordem">Ordenar por</span>' : '') +
+        '<button type="button" class="ch-pill" aria-pressed="' + (f.ordem ? state.ordem === f.key : so(f.key)) + '" data-filter="' + f.key + '">' + icon(f.icon, 13) + f.label + '</button>';
+    }).join('') + '<button type="button" class="ch-pill-clear" id="ch-filter-clear" style="display:' + (state.so.length || state.ordem ? 'inline-flex' : 'none') + '">' + icon('x', 13) + 'Limpar</button>';
   }
 
   // ── Cards: horário, preço, serviços, tom ──────────────────────────────────
@@ -852,7 +978,7 @@
   // Pôster do "Perto de você" (e dos recentes da busca), no tablet e no
   // computador. feature/eyebrow ficam na assinatura por compatibilidade:
   // no pôster todos têm o mesmo tamanho.
-  function shopCard(cw, feature, eyebrow, removable) {
+  function shopCard(cw, feature, eyebrow, removable, svc) {
     var open = isOpenNow(cw), reviews = Number(cw.reviews_count) || 0, rating = Number(cw.rating_avg) || 0;
     var dist = fmtDistance(cw.distance_km);
     var svcs = pricedServices(cw);
@@ -873,7 +999,8 @@
         ((meta || cw.hora_off) ? '<span class="ch-p-meta">' + esc(meta) +
           (cw.hora_off ? (meta ? ' · ' : '') + '<span class="ch-p-offm">' + icon('hora-off', 11) + 'Hora Off</span>' : '') + '</span>' : '') +
         '<span class="ch-p-tags">' +
-          (svcs.length ? '<span class="ch-p-price">a partir de <b>' + money(svcs[0].price) + '</b></span>' : '') +
+          (svc ? '<span class="ch-p-price" title="' + esc(svc.title) + '"><i>' + esc(svc.title) + '</i> <b>' + money(svc.price) + '</b></span>'
+            : svcs.length ? '<span class="ch-p-price">a partir de <b>' + money(svcs[0].price) + '</b></span>' : '') +
           (dist ? '<span class="ch-p-dist">' + esc(dist) + '</span>' : '') +
         '</span>' +
       '</span></a>';
@@ -883,7 +1010,7 @@
   var mapaMQ = window.matchMedia('(min-width: 1000px)');
   function pageSize() { return mapaMQ.matches ? 10 : wideMQ.matches ? 12 : 9; }
   var perto = LoovPerto({
-    esc: esc, icon: icon, money: money, distancia: fmtDistance, oferta: ofertaTxt, combina: matchesCategory,
+    esc: esc, icon: icon, money: money, distancia: fmtDistance, oferta: ofertaTxt, combina: matchesCategory, titulo: tituloNaCategoria,
     logo: function (cw) { return logoOf(cw); }, lojaHref: lojaHref, abriu: saveRecent,
     coords: function () { return state.coords; },
     // Horário na lista e na ficha: a situação em destaque e o que vem depois.
@@ -908,7 +1035,7 @@
     var cats = state.categories, semCategoria = cats.length && !state.shops.some(function (cw) { return cats.every(function (k) { return matchesCategory(cw.services, k); }); });
     var nome = cats.length === 1 && CATEGORIES.find(function (c) { return c.key === cats[0]; }).nome;
     var txt = semCategoria ? (nome ? 'Ninguém perto oferece ' + nome + ' ainda.' : 'Ninguém perto oferece tudo isso junto.')
-      : state.filter === 'hora off' ? 'Nenhuma Hora Off agora.' : state.filter === 'aberto agora' ? 'Ninguém aberto agora.' : 'Nada por aqui.';
+      : so('hora off') ? (so('aberto agora') ? 'Nenhuma Hora Off em quem está aberto agora.' : 'Nenhuma Hora Off agora.') : so('aberto agora') ? 'Ninguém aberto agora.' : 'Nada por aqui.';
     var outras = semCategoria ? CATEGORIES.filter(function (c) {
       return c.key !== 'outros' && cats.indexOf(c.key) === -1 && state.shops.filter(function (cw) { return matchesCategory(cw.services, c.key); }).length > 4;
     }).slice(0, 3) : [];
@@ -917,23 +1044,31 @@
       : '<div class="pm-alt"><button type="button" id="ch-clear-all">Limpar tudo</button></div>');
   }
 
+  // Melhores avaliados: a nota pesa junto com a quantidade. É como se todo
+  // lava-rápido começasse com 10 avaliações de 4,4: 5,0 de 3 pessoas não passa
+  // na frente de 4,6 de 449. Sem avaliação, vai pro fim.
+  function notaPesada(cw) {
+    var n = Number(cw.reviews_count) || 0;
+    return n ? (Number(cw.rating_avg) * n + 44) / (n + 10) : -1;
+  }
+
   // ── Render: lista ─────────────────────────────────────────────────────────
   function filteredShops() {
     var list = state.shops.slice();
     if (state.categories.length) list = list.filter(function (cw) { return state.categories.every(function (k) { return matchesCategory(cw.services, k); }); });
-    if (state.filter === 'aberto agora') list = list.filter(isOpenNow);
-    if (state.filter === 'hora off') list = list.filter(function (cw) { return cw.hora_off; });
-    if (state.filter === 'perto de mim') {
+    if (so('aberto agora')) list = list.filter(isOpenNow);
+    if (so('hora off')) list = list.filter(function (cw) { return cw.hora_off; });
+    if (state.ordem === 'perto de mim') {
       list.sort(function (a, b) { return (a.distance_km == null ? Infinity : a.distance_km) - (b.distance_km == null ? Infinity : b.distance_km); });
-    } else if (state.filter === 'menores precos') {
+    } else if (state.ordem === 'menores precos') {
       // No computador a ordem segue o preço que a linha e o pino mostram.
       list.sort(mapaMQ.matches ? function (a, b) {
         var pa = perto.preco(a, state.categories), pb = perto.preco(b, state.categories);
         return (pa == null ? 1e9 : pa) - (pb == null ? 1e9 : pb);
       } : porMenorPreco);
-    } else if (state.filter === 'melhores avaliados') {
+    } else if (state.ordem === 'melhores avaliados') {
       list.sort(function (a, b) {
-        var ra = Number(a.rating_avg || 0), rb = Number(b.rating_avg || 0);
+        var ra = notaPesada(a), rb = notaPesada(b);
         return ra !== rb ? rb - ra : Number(b.reviews_count || 0) - Number(a.reviews_count || 0);
       });
     }
@@ -948,6 +1083,8 @@
     var open = isOpenNow(cw), reviews = Number(cw.reviews_count) || 0, rating = Number(cw.rating_avg) || 0;
     var meta = [cw.bairro, fmtDistance(cw.distance_km), reviews ? '★ ' + rating.toFixed(1).replace('.', ',') : null].filter(Boolean).join(' · ');
     var svcs = pricedServices(cw);
+    // Categoria escolhida: o preço é o dela, não o da lavagem mais barata.
+    var daCat = state.categories.length ? svcs.find(function (s) { return state.categories.some(function (k) { return matchesCategory([s], k); }); }) : null;
     return '<a class="ch-row' + (open ? '' : ' is-closed') + '" href="' + lojaHref(cw.id) + '" data-open-shop="' + cw.id + '">' +
       '<div class="ch-thumb has-logo">' + logoOf(cw) + '</div>' +
       '<div class="ch-body"><div class="ch-name-line"><span class="ch-name">' + esc(cw.name) + '</span>' +
@@ -956,7 +1093,8 @@
         '<div class="ch-status"><i></i>' + esc(hoursStatus(cw)) + '</div>' +
         (cw.hora_off && cw.hora_off_oferta ? '<div class="ch-meta-off">Hora Off · ' + ofertaTxt(cw.hora_off_oferta) + '</div>' : '') + '</div>' +
       '<div class="ch-right">' +
-        (svcs.length ? '<span class="ch-preco"><small>a partir de</small><b>' + money(svcs[0].price) + '</b></span>' : '') +
+        (daCat ? '<span class="ch-preco"><small>' + esc(tituloNaCategoria(daCat, state.categories)) + '</small><b>' + money(daCat.price) + '</b></span>'
+          : svcs.length ? '<span class="ch-preco"><small>a partir de</small><b>' + money(svcs[0].price) + '</b></span>' : '') +
         '<button type="button" class="ch-fav" data-fav="' + cw.id + '" aria-pressed="' + !!cw.favorited + '" aria-label="' + (cw.favorited ? 'Remover dos favoritos' : 'Adicionar aos favoritos') + '">' + icon('heart', 18) + '</button>' +
       '</div></a>';
   }
@@ -984,7 +1122,7 @@
     }
     var list = filteredShops();
     if (!list.length) {
-      var filtered = state.categories.length || state.filter;
+      var filtered = state.categories.length || state.so.length || state.ordem;
       el.innerHTML = '<div class="ch-pb">' + LoovParaBrisa.html({ big: 'Nada<br>por aqui',
         tv: { d: 'lupa', p: 'sem resultado', t: filtered ? 'Nenhum resultado' : 'Nada por aqui' },
         text: filtered ? 'Nenhum lava-rápido corresponde a esses filtros.' : 'Ainda não tem lava-rápido na Loov perto de você.',
@@ -996,7 +1134,7 @@
     // por nota, o primeiro é o mais bem avaliado — o selo diz o que é.
     var wide = wideMQ.matches, eyebrow = null;
     if (wide && list[0] && isOpenNow(list[0])) {
-      eyebrow = state.filter === 'melhores avaliados' ? 'Mais bem avaliado' : state.filter === 'menores precos' ? 'Menor preço' : 'Aberto e mais perto';
+      eyebrow = state.ordem === 'melhores avaliados' ? 'Mais bem avaliado' : state.ordem === 'menores precos' ? 'Menor preço' : 'Aberto e mais perto';
     }
     // O destaque ocupa dois espaços: com ele, um card a menos fecha as linhas
     // (12 espaços dividem por 2, 3, 4 e 6 colunas) em vez de sobrar um sozinho.
@@ -1037,8 +1175,20 @@
     if (!achados.length) achados = state.shops.filter(function (cw) { return termos.some(function (t) { return bate(cw, t, t.length >= 5); }); });
     return achados.slice(0, 15);
   }
+  // Buscou um serviço ("polimento"): o resultado mostra o preço dele, e não o
+  // "a partir de" da lavagem mais barata.
+  function servicoDaBusca(cw) {
+    var q = normalize(state.search.trim());
+    if (q.length < 5) return null;
+    var ts = q.split(/[^a-z0-9]+/).filter(function (t) { return t.length >= 5 && BUSCA_COMUNS.indexOf(t) === -1; });
+    function txt(s) { return normalize((s.title || '') + ' ' + (s.category || '')); }
+    var s = pricedServices(cw);
+    return s.find(function (x) { return txt(x).indexOf(q) !== -1; }) ||
+      (ts.length ? s.find(function (x) { return ts.every(function (t) { return txt(x).indexOf(t) !== -1; }); }) : null) || null;
+  }
   function resultRow(shop, removable) {
-    var sub = shop.bairro ? 'Lava-rápido · ' + shop.bairro : (shop.cidade ? 'Lava-rápido · ' + shop.cidade : 'Lava-rápido');
+    var svc = removable ? null : servicoDaBusca(shop);
+    var sub = svc ? svc.title + ' · ' + money(svc.price) : shop.bairro ? 'Lava-rápido · ' + shop.bairro : (shop.cidade ? 'Lava-rápido · ' + shop.cidade : 'Lava-rápido');
     return '<a class="ch-result" href="' + lojaHref(shop.id) + '" data-open-shop="' + shop.id + '">' +
       '<div class="ch-thumb has-logo">' + logoOf(shop) + '</div>' +
       '<div class="ch-body"><div class="ch-name">' + esc(shop.name) + '</div><div class="ch-result-sub">' + esc(sub) + '</div></div>' +
@@ -1071,7 +1221,7 @@
     if (!wideMQ.matches) return '<div class="ch-grid ch-grid--results">' + list.map(function (s) { return resultRow(s, removable); }).join('') + '</div>';
     return '<div class="ch-cards is-poster" style="padding-bottom:40px">' + list.map(function (s) {
       var full = state.shops.find(function (x) { return String(x.id) === String(s.id); });
-      return full ? shopCard(full, false, null, removable) : resultRow(s, removable);
+      return full ? shopCard(full, false, null, removable, removable ? null : servicoDaBusca(full)) : resultRow(s, removable);
     }).join('') + '</div>';
   }
   function setSearchMode(on) {
@@ -1082,6 +1232,11 @@
       var top = $('ch-q').getBoundingClientRect().top + window.scrollY - 76;
       if (window.scrollY > top) window.scrollTo({ top: top, behavior: 'smooth' });
     }
+  }
+
+  function trocaFiltro(k) {
+    if (FILTERS.some(function (f) { return f.key === k && f.ordem; })) { state.ordem = state.ordem === k ? null : k; return; }
+    if (so(k)) state.so = state.so.filter(function (x) { return x !== k; }); else state.so.push(k);
   }
 
   // ── Ações ─────────────────────────────────────────────────────────────────
@@ -1123,16 +1278,16 @@
       writeRecents(); renderSearch(); return;
     }
     if ((t = e.target.closest('[data-open-shop]'))) { saveRecent(t.dataset.openShop); return; }
-    if ((t = e.target.closest('[data-so-cat]'))) { state.categories = [t.dataset.soCat]; state.filter = null; state.visible = pageSize(); renderCategories(); renderFilters(); renderList(); return; }
+    if ((t = e.target.closest('[data-so-cat]'))) { state.categories = [t.dataset.soCat]; limpaFiltros(); state.visible = pageSize(); renderCategories(); renderFilters(); renderList(); return; }
     if ((t = e.target.closest('[data-cat]'))) {
       var k = t.dataset.cat, i = state.categories.indexOf(k);
       if (i === -1) state.categories.push(k); else state.categories.splice(i, 1);
       state.visible = pageSize(); renderCategories(); renderList(); return;
     }
-    if ((t = e.target.closest('[data-filter]'))) { state.filter = state.filter === t.dataset.filter ? null : t.dataset.filter; state.visible = pageSize(); renderFilters(); renderList(); return; }
-    if (e.target.closest('#ch-filter-clear')) { state.filter = null; renderFilters(); renderList(); return; }
+    if ((t = e.target.closest('[data-filter]'))) { trocaFiltro(t.dataset.filter); state.visible = pageSize(); renderFilters(); renderList(); return; }
+    if (e.target.closest('#ch-filter-clear')) { limpaFiltros(); renderFilters(); renderList(); return; }
     if (e.target.closest('#ch-cat-clear')) { state.categories = []; renderCategories(); renderList(); return; }
-    if (e.target.closest('#ch-clear-all')) { state.categories = []; state.filter = null; renderCategories(); renderFilters(); renderList(); return; }
+    if (e.target.closest('#ch-clear-all')) { state.categories = []; limpaFiltros(); renderCategories(); renderFilters(); renderList(); return; }
     if (e.target.closest('#ch-retry')) { load(); return; }
     if (e.target.closest('#ch-more')) { state.visible += pageSize(); renderList(); return; }
     if (e.target.closest('#ch-lm-prev')) { pageShelf(-1); return; }
@@ -1150,7 +1305,17 @@
   $('ch-q-x').addEventListener('click', function (e) { e.preventDefault(); input.value = ''; state.search = ''; state.searchConfirmed = false; renderSearch(); input.focus(); });
   function cancelSearch() { input.value = ''; state.search = ''; state.searchConfirmed = false; $('ch-q-x').style.display = 'none'; setSearchMode(false); input.blur(); }
   $('ch-cancel').addEventListener('click', cancelSearch);
-  $('ch-loc').addEventListener('click', function () { if (!state.coords && !state.locating) { state.locating = true; renderLoc(); initLocation(); } });
+  $('ch-loc').addEventListener('click', function () { if (state.locating) return; if (ondeAberto()) fechaOnde(); else abreOnde(); });
+  $('ch-onde').addEventListener('click', function (e) {
+    var t;
+    if (e.target.closest('#ch-onde-go')) { buscaOnde(); return; }
+    if (e.target.closest('[data-onde-aqui]')) { usaAparelho(); return; }
+    if (e.target.closest('[data-onde-ult]')) { escolheLugar(lugarGuardado()); return; }
+    if ((t = e.target.closest('[data-onde]'))) escolheLugar(onde.achados[Number(t.dataset.onde)]);
+  });
+  $('ch-onde-q').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); buscaOnde(); } });
+  document.addEventListener('mousedown', function (e) { if (ondeAberto() && !e.target.closest('.ch-onde-w')) fechaOnde(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && ondeAberto()) { e.stopPropagation(); fechaOnde(true); } });
 
   window.addEventListener('resize', updateArrows, { passive: true });
   function mudouLargura() { state.visible = Math.max(state.visible, pageSize()); renderList(); if (state.searchMode) renderSearch(); }

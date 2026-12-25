@@ -98,6 +98,6 @@ class SessionsController < Devise::SessionsController
 
   def respond_to_on_destroy
     return super unless json_request?
-    render json: { message: 'Logout realizado.' }, status: :ok
+    render json: { message: 'Você saiu da conta.' }, status: :ok
   end
 end
