@@ -159,9 +159,29 @@
   .ch-filters { display: flex; gap: 8px; overflow-x: auto; padding: 4px 20px 16px; scrollbar-width: none; }
   .ch-filters::-webkit-scrollbar { display: none; }
   .ch-pill { flex-shrink: 0; height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid var(--stone); background: transparent; color: var(--ink); display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; white-space: nowrap; transition: background .15s, border-color .15s; }
-  .ch-ordem { flex-shrink: 0; align-self: center; margin: 0 2px 0 10px; font-size: 13px; color: var(--graphite); white-space: nowrap; }
   .ch-pill:hover { border-color: var(--ash); }
   .ch-pill[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--cream); }
+  /* Ordem: um botão só, antes dos filtros, separado por um risco. */
+  .ch-pill.ch-ord { border-color: var(--ink); font-weight: 600; }
+  .ch-pill.ch-ord[aria-expanded="true"] { background: var(--ink); color: var(--cream); }
+  .ch-sep { flex-shrink: 0; align-self: center; width: 1px; height: 22px; margin: 0 4px; background: var(--stone); }
+  /* A escolha da ordem: folha que sobe no celular, lista sob o botão no resto. */
+  .ch-ordm { position: fixed; inset: 0; z-index: 250; display: flex; align-items: flex-end; background: rgba(25,20,15,.45); }
+  .ch-ordm[hidden] { display: none; }
+  .ch-ordm-cx { width: 100%; padding: 12px 22px calc(18px + env(safe-area-inset-bottom, 0px)); background: var(--cream); border-radius: 26px 26px 0 0; }
+  .ch-ordm-alca { width: 42px; height: 4px; margin: 0 auto 18px; border-radius: 2px; background: var(--stone); }
+  .ch .ch-ordm-t { margin: 0 0 12px; color: var(--ink); font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 700; letter-spacing: -.5px; }
+  .ch .ch-ordm-op { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 4px; border: 0; border-top: 1px solid var(--stone); background: transparent; color: var(--ink); font-size: 16px; font-weight: 500; text-align: left; }
+  .ch .ch-ordm-op[aria-checked="true"] { font-weight: 600; }
+  .ch-ordm-op svg { visibility: hidden; }
+  .ch-ordm-op[aria-checked="true"] svg { visibility: visible; }
+  @media (min-width: 640px) {
+    .ch-ordm { display: block; background: transparent; }
+    .ch-ordm-cx { position: absolute; width: 250px; padding: 6px; background: var(--paper); border: 1px solid var(--stone); border-radius: 16px; box-shadow: 0 14px 36px -12px rgba(40,35,28,.3); }
+    .ch-ordm-alca, .ch .ch-ordm-t { display: none; }
+    .ch .ch-ordm-op { padding: 12px; border: 0; border-radius: 10px; font-size: 14px; }
+    .ch .ch-ordm-op:hover, .ch .ch-ordm-op[aria-checked="true"] { background: var(--sand); }
+  }
   .ch-pill-clear { flex-shrink: 0; height: 36px; padding: 0 12px; border: 0; background: transparent; color: var(--rose-500); display: none; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; }
 
   /* Lista */
@@ -505,6 +525,11 @@
       <div id="ch-perto">
         <div class="ch-sec-head"><h2 class="ch-sec-title">Perto de você</h2><span class="ch-count" id="ch-count"></span></div>
         <div class="ch-filters" id="ch-filters"></div>
+        <div class="ch-ordm" id="ch-ordm" hidden>
+          <div class="ch-ordm-cx" id="ch-ordm-cx" role="menu" aria-label="Ordenar por">
+            <div class="ch-ordm-alca"></div><p class="ch-ordm-t">Ordenar por</p>
+          </div>
+        </div>
 
         <div id="ch-error"></div>
         <div id="ch-list"></div>
@@ -584,6 +609,9 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function icon(name, size, extra) {
     // Selo Hora Off: barras descendo (o Feather não tem).
+    if (name === 'ordenar') {
+      return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg>';
+    }
     if (name === 'hora-off') {
       return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V5M10 20V9M15 20v-7M20 20v-4" stroke-width="3"/></svg>';
     }
@@ -952,10 +980,48 @@
   function renderFilters() {
     if (!temHoraOff()) state.so = state.so.filter(function (k) { return k !== 'hora off'; });
     var lista = FILTERS.filter(function (f) { return !f.so_com || temHoraOff(); });
-    $('ch-filters').innerHTML = lista.map(function (f, i) {
-      return (f.ordem && !lista[i - 1].ordem ? '<span class="ch-ordem">Ordenar por</span>' : '') +
-        '<button type="button" class="ch-pill" aria-pressed="' + (f.ordem ? state.ordem === f.key : so(f.key)) + '" data-filter="' + f.key + '">' + icon(f.icon, 13) + f.label + '</button>';
-    }).join('') + '<button type="button" class="ch-pill-clear" id="ch-filter-clear" style="display:' + (state.so.length || state.ordem ? 'inline-flex' : 'none') + '">' + icon('x', 13) + 'Limpar</button>';
+    // A ordem é um botão só, à esquerda; os filtros vêm depois do risco.
+    var atual = ordemAtual();
+    $('ch-filters').innerHTML =
+      '<button type="button" class="ch-pill ch-ord" id="ch-ord" aria-haspopup="menu" aria-expanded="false" aria-label="Ordenar por: ' + atual.label + '">' + icon('ordenar', 13) + atual.label + icon('chevron-down', 13) + '</button>' +
+      '<span class="ch-sep" aria-hidden="true"></span>' +
+      lista.filter(function (f) { return !f.ordem; }).map(function (f) {
+        return '<button type="button" class="ch-pill" aria-pressed="' + so(f.key) + '" data-filter="' + f.key + '">' + icon(f.icon, 13) + f.label + '</button>';
+      }).join('') + '<button type="button" class="ch-pill-clear" id="ch-filter-clear" style="display:' + (state.so.length || state.ordem ? 'inline-flex' : 'none') + '">' + icon('x', 13) + 'Limpar</button>';
+  }
+  // Sem escolha (null) a lista já vem da mais perto pra mais longe.
+  var ORDENS = FILTERS.filter(function (f) { return f.ordem; });
+  function ordemAtual() { return ORDENS.find(function (f) { return f.key === state.ordem; }) || ORDENS[0]; }
+  function abreOrdem() {
+    var cx = $('ch-ordm-cx'), atual = ordemAtual().key;
+    cx.querySelectorAll('[data-ordem]').forEach(function (b) { b.remove(); });
+    cx.insertAdjacentHTML('beforeend', ORDENS.map(function (f) {
+      return '<button type="button" class="ch-ordm-op" role="menuitemradio" aria-checked="' + (f.key === atual) + '" data-ordem="' + f.key + '">' + f.label + icon('check', 16) + '</button>';
+    }).join(''));
+    $('ch-ordm').hidden = false;
+    $('ch-ord').setAttribute('aria-expanded', 'true');
+    // Na tela larga a lista abre embaixo do botão; no celular é a folha.
+    if (wideMQ.matches) {
+      var r = $('ch-ord').getBoundingClientRect(), h = cx.offsetHeight;
+      cx.style.left = r.left + 'px';
+      cx.style.top = (r.bottom + 8 + h > window.innerHeight ? Math.max(8, r.top - 8 - h) : r.bottom + 8) + 'px';
+    } else { cx.style.left = cx.style.top = ''; }
+    cx.querySelector('[aria-checked="true"]').focus({ preventScroll: true });
+  }
+  function fechaOrdem(devolveFoco) {
+    if ($('ch-ordm').hidden) return;
+    $('ch-ordm').hidden = true;
+    var b = $('ch-ord');
+    if (!b) return;
+    b.setAttribute('aria-expanded', 'false');
+    if (devolveFoco) b.focus({ preventScroll: true });
+  }
+  function escolheOrdem(k) {
+    // "Mais perto" é a ordem padrão: não conta como filtro ligado.
+    state.ordem = k === ORDENS[0].key ? null : k;
+    state.visible = pageSize();
+    fechaOrdem(); renderFilters(); renderList();
+    $('ch-ord').focus({ preventScroll: true });
   }
 
   // ── Cards: horário, preço, serviços, tom ──────────────────────────────────
@@ -1084,7 +1150,7 @@
     if (state.categories.length) list = list.filter(function (cw) { return state.categories.every(function (k) { return matchesCategory(cw.services, k); }); });
     if (so('aberto agora')) list = list.filter(isOpenNow);
     if (so('hora off')) list = list.filter(function (cw) { return cw.hora_off; });
-    if (state.ordem === 'perto de mim') {
+    if (!state.ordem) {
       list.sort(function (a, b) { return (a.distance_km == null ? Infinity : a.distance_km) - (b.distance_km == null ? Infinity : b.distance_km); });
     } else if (state.ordem === 'menores precos') {
       // No computador a ordem segue o preço que a linha e o pino mostram.
@@ -1261,7 +1327,6 @@
   }
 
   function trocaFiltro(k) {
-    if (FILTERS.some(function (f) { return f.key === k && f.ordem; })) { state.ordem = state.ordem === k ? null : k; return; }
     if (so(k)) state.so = state.so.filter(function (x) { return x !== k; }); else state.so.push(k);
   }
 
@@ -1310,6 +1375,9 @@
       if (i === -1) state.categories.push(k); else state.categories.splice(i, 1);
       state.visible = pageSize(); renderCategories(); renderList(); return;
     }
+    if (e.target.closest('#ch-ord')) { abreOrdem(); return; }
+    if ((t = e.target.closest('[data-ordem]'))) { escolheOrdem(t.dataset.ordem); return; }
+    if (e.target.id === 'ch-ordm') { fechaOrdem(true); return; }
     if ((t = e.target.closest('[data-filter]'))) { trocaFiltro(t.dataset.filter); state.visible = pageSize(); renderFilters(); renderList(); return; }
     if (e.target.closest('#ch-filter-clear')) { limpaFiltros(); renderFilters(); renderList(); return; }
     if (e.target.closest('#ch-cat-clear')) { state.categories = []; renderCategories(); renderList(); return; }
@@ -1319,6 +1387,20 @@
     if (e.target.closest('#ch-lm-prev')) { pageShelf(-1); return; }
     if (e.target.closest('#ch-lm-next')) { pageShelf(1); return; }
   });
+
+  // A lista da ordem fecha com Esc, anda com as setas e não fica solta quando
+  // a página rola ou muda de largura.
+  document.addEventListener('keydown', function (e) {
+    if ($('ch-ordm').hidden) return;
+    if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); fechaOrdem(true); return; }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    var ops = Array.prototype.slice.call($('ch-ordm').querySelectorAll('[data-ordem]'));
+    var i = ops.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1);
+    ops[(i + ops.length) % ops.length].focus();
+  }, true);
+  window.addEventListener('scroll', function () { if (wideMQ.matches) fechaOrdem(); }, { passive: true });
+  window.addEventListener('resize', function () { if (wideMQ.matches) fechaOrdem(); });
 
   var input = $('ch-q');
   // Entra no modo busca por foco, clique ou digitação — qualquer caminho até
