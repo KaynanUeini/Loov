@@ -18,6 +18,6 @@ class Users::SessionsController < Devise::SessionsController
   end
 
   def respond_to_on_destroy
-    render json: { message: 'Logout realizado.' }, status: :ok
+    render json: { message: 'Você saiu da conta.' }, status: :ok
   end
 end

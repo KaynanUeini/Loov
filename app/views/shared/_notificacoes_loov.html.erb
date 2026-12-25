@@ -158,7 +158,10 @@ window.LoovNotif = window.LoovNotif || (function () {
   }
   function novasTxt(lista) {
     var n = lista.filter(function (x) { return !x.read; }).length;
-    return n ? n + (n === 1 ? ' nova' : ' novas') : 'Tudo em dia';
+    if (n) return n + (n === 1 ? ' nova' : ' novas');
+    // Lido não é resolvido: o que ainda espera a pessoa aparece aqui.
+    var av = lista.filter(function (x) { return x.type === 'review_available'; }).length;
+    return av ? av + ' para avaliar' : 'Tudo em dia';
   }
   // Pedido do Last Minute: abre o placar do pedido por cima da tela (widget
   // do layout), em vez de ir pro painel. Sem pedido aberto, segue o link.

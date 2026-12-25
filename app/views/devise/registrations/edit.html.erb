@@ -43,8 +43,8 @@
           <span class="ac-sep"></span>
           <a class="ac-stat is-fav" href="/client/favorites<%= request.query_string.present? ? "?#{request.query_string}" : '' %>"><b id="ac-n-fav"></b><small id="ac-l-fav"></small></a>
         </div>
-        <div class="ac-sec"><h2>Meu veículo</h2></div>
-        <button type="button" class="ac-veh" data-open="veiculo" id="ac-veh"></button>
+        <div class="ac-sec"><h2 id="ac-veh-t">Meu veículo</h2></div>
+        <div class="ac-vehs" id="ac-vehs" aria-live="polite"></div>
       </div>
       <div class="ac-right">
         <div class="ac-list">
@@ -144,8 +144,8 @@
       <div class="sub-head"><button type="button" class="sub-back" data-back aria-label="Voltar"><i data-feather="chevron-left" style="width:18px;height:18px"></i></button></div>
       <div class="sub-body">
         <div class="sec-side">
-        <div class="ac-mono">Meu veículo</div>
-        <h1>Seu carro.</h1>
+        <div class="ac-mono" id="vh-mono">Meu veículo</div>
+        <h1 id="vh-h1">Seu carro.</h1>
         <p class="sub-lead">O lava-rápido usa a placa pra identificar seu carro na chegada.</p>
         <div class="plate" aria-hidden="true"><div class="plate-top">BRASIL</div><div class="plate-v" id="vh-prev"></div><div class="plate-m" id="vh-prev-m"></div></div>
         <div class="ac-notice" id="vh-migrated" style="display:none"><i data-feather="info" style="width:14px;height:14px"></i><span>Separamos a placa do modelo que você já tinha cadastrado. Confira e toque em salvar.</span></div>
@@ -160,6 +160,7 @@
           <div class="ac-formerr is-off" id="vh-err"></div>
         </div>
         <div class="sub-bar"><button type="button" class="ac-save" id="vh-save">Salvar veículo</button></div>
+        <button type="button" class="ac-veh-del" id="vh-del" hidden>Remover este carro</button>
         </div>
       </div>
     </div>
@@ -243,11 +244,34 @@
     $('ac-n-fav').textContent = f; $('ac-l-fav').textContent = f === 1 ? 'FAVORITO' : 'FAVORITOS';
     $('ac-fav-sub').textContent = f > 0 ? f + ' lava-rápido' + (f > 1 ? 's' : '') : 'Nenhum favorito';
     var p = A.vehicle_plate, m = A.vehicle_model;
-    $('ac-veh').innerHTML = '<span class="ac-veh-ic">' + carIcon(20) + '</span><span class="ac-veh-t">' +
+    var outros = A.outros_carros || [];
+    $('ac-veh-t').textContent = outros.length ? 'Meus veículos' : 'Meu veículo';
+    $('ac-vehs').innerHTML = '<button type="button" class="ac-veh" data-open="veiculo" id="ac-veh"><span class="ac-veh-ic">' + carIcon(20) + '</span><span class="ac-veh-t">' +
       (p ? '<b class="is-plate">' + esc(fmtPlate(p)) + '</b><small>' + esc(m || 'Toque para completar o modelo') + '</small>'
          : '<b>' + esc(m || 'Nenhum veículo cadastrado') + '</b><small>' + (m ? 'Falta cadastrar a placa' : 'Toque para adicionar modelo e placa') + '</small>') +
-      '</span><span class="ac-veh-go">' + icon(p ? 'chevron-right' : 'plus', p ? 18 : 16) + '</span>';
+      '</span>' + (outros.length ? '<span class="ac-veh-pill">Principal</span>' : '<span class="ac-veh-go">' + icon(p ? 'chevron-right' : 'plus', p ? 18 : 16) + '</span>') + '</button>' +
+      outros.map(function (c) {
+        return '<div class="ac-veh is-outro"><button type="button" class="ac-veh-ed" data-carro-ed="' + c.id + '" aria-label="Editar ' + esc(c.model) + '"><span class="ac-veh-ic">' + carIcon(20) + '</span><span class="ac-veh-t"><b class="is-plate">' + esc(fmtPlate(c.plate)) + '</b><small>' + esc(c.model) + '</small></span></button>' +
+          '<button type="button" class="ac-veh-pill is-usar" data-carro-usar="' + c.id + '" aria-label="Usar ' + esc(c.model) + ' como principal">Usar</button></div>';
+      }).join('') +
+      (p && outros.length < 5 ? '<button type="button" class="ac-veh is-mais" data-carro-novo><span class="ac-veh-ic">' + icon('plus', 18) + '</span><span class="ac-veh-t"><b>Adicionar outro carro</b><small>Você escolhe qual vai na hora de agendar</small></span></button>' : '');
   }
+  // Carros além do principal (Client::VehiclesController): toda resposta traz
+  // a lista inteira.
+  function carros(metodo, caminho, carro) {
+    return fetch('/client/vehicles' + caminho, {
+      method: metodo, credentials: 'same-origin',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF },
+      body: carro ? JSON.stringify({ vehicle: carro }) : undefined
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (!r.ok) throw { msg: d.error || 'Não foi possível salvar. (HTTP ' + r.status + ')' };
+        A.vehicle_model = d.principal.model; A.vehicle_plate = d.principal.plate; A.outros_carros = d.outros;
+        renderMain();
+      });
+    });
+  }
+  function msgErro(e) { return (e && e.msg) || 'Erro de conexão. Tente novamente.'; }
 
   // Fidelidade e não lidas: mesmos endpoints que o app chama ao abrir a Conta.
   function loadExtras() {
@@ -275,7 +299,8 @@
       .then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; })
       .then(function (list) {
         var n = Array.isArray(list) ? list.filter(function (x) { return !x.read; }).length : 0;
-        $('ac-notif-sub').textContent = n > 0 ? n + ' não lida' + (n > 1 ? 's' : '') : 'Tudo em dia';
+        var av = Array.isArray(list) ? list.filter(function (x) { return x.type === 'review_available'; }).length : 0;
+        $('ac-notif-sub').textContent = n > 0 ? n + ' não lida' + (n > 1 ? 's' : '') : av ? av + ' para avaliar' : 'Tudo em dia';
         var b = $('ac-notif-badge'); b.textContent = n > 9 ? '9+' : n; b.classList.toggle('is-off', !n);
       });
   }
@@ -333,9 +358,16 @@
   }
   window.addEventListener('popstate', function (e) { closeSheets(); showView((e.state && e.state.v) || 'main', false); });
 
-  var vh = { model: '', plate: '' };
+  // qual: null = o principal, 'novo' = cadastrar outro, número = um dos outros.
+  var vh = { model: '', plate: '' }, qual = null;
   function initVehicle() {
-    if (A.vehicle_plate) { vh.model = A.vehicle_model || ''; vh.plate = A.vehicle_plate; $('vh-migrated').style.display = 'none'; }
+    var outro = typeof qual === 'number' ? (A.outros_carros || []).find(function (c) { return c.id === qual; }) : null;
+    if (typeof qual === 'number' && !outro) qual = null;
+    $('vh-mono').textContent = qual ? 'Meus veículos' : 'Meu veículo';
+    $('vh-h1').textContent = qual === 'novo' ? 'Outro carro.' : 'Seu carro.';
+    $('vh-del').hidden = !outro;
+    if (qual) { vh.model = outro ? outro.model : ''; vh.plate = outro ? outro.plate : ''; $('vh-migrated').style.display = 'none'; }
+    else if (A.vehicle_plate) { vh.model = A.vehicle_model || ''; vh.plate = A.vehicle_plate; $('vh-migrated').style.display = 'none'; }
     else { var g = splitLegacy(A.vehicle_model); vh.model = g.model; vh.plate = g.plate; $('vh-migrated').style.display = g.plate ? 'flex' : 'none'; }
     $('vh-model').value = vh.model; $('vh-plate').value = formatPlate(vh.plate);
     setVhErr({}); $('vh-err').classList.add('is-off');
@@ -351,6 +383,7 @@
     $('vh-plate').classList.toggle('is-err', !!e.plate);
     var h = $('vh-plate-help'); h.textContent = e.plate || 'Antiga (ABC-1234) ou Mercosul (ABC1D23)'; h.className = e.plate ? 'ac-ferr' : 'ac-help';
   }
+  function erroVeiculo(m) { var x = $('vh-err'); x.innerHTML = icon('alert-circle', 14) + '<span>' + esc(m) + '</span>'; x.classList.remove('is-off'); }
   function saveVehicle() {
     var e = {};
     if (!vh.model.trim()) e.model = 'Informe o modelo do carro';
@@ -360,6 +393,13 @@
     if (Object.keys(e).length) return;
     var btn = $('vh-save'), label = carIcon(17) + 'Salvar veículo';
     busy(btn, true);
+    if (qual) {
+      var novo = qual === 'novo';
+      carros(novo ? 'POST' : 'PATCH', novo ? '' : '/' + qual, { model: vh.model.trim(), plate: vh.plate })
+        .then(function () { busy(btn, false, label); history.back(); toast(novo ? 'Carro adicionado!' : 'Veículo salvo!'); })
+        .catch(function (e) { busy(btn, false, label); erroVeiculo(msgErro(e)); });
+      return;
+    }
     // Só o veículo: reenviar nome/telefone/CPF desta tela sobrescrevia o que
     // tivesse sido editado em outra aba com o valor velho.
     patchProfile({ vehicle_model: vh.model.trim(), vehicle_plate: vh.plate })
@@ -376,7 +416,21 @@
   document.addEventListener('click', function (e) {
     var t;
     if ((t = e.target.closest('[data-sheet]'))) { openSheet(t.dataset.sheet); return; }
-    if ((t = e.target.closest('[data-open]'))) { showView(t.dataset.open, true); return; }
+    if ((t = e.target.closest('[data-carro-usar]'))) {
+      t.disabled = true;
+      carros('POST', '/' + t.dataset.carroUsar + '/principal').then(function () { toast('Carro principal trocado.'); })
+        .catch(function (x) { t.disabled = false; toast(msgErro(x), true); });
+      return;
+    }
+    if ((t = e.target.closest('[data-carro-ed]'))) { qual = Number(t.dataset.carroEd); showView('veiculo', true); return; }
+    if (e.target.closest('[data-carro-novo]')) { qual = 'novo'; showView('veiculo', true); return; }
+    if ((t = e.target.closest('#vh-del'))) {
+      t.disabled = true;
+      carros('DELETE', '/' + qual).then(function () { t.disabled = false; history.back(); toast('Carro removido.'); })
+        .catch(function (x) { t.disabled = false; erroVeiculo(msgErro(x)); });
+      return;
+    }
+    if ((t = e.target.closest('[data-open]'))) { if (t.dataset.open === 'veiculo') qual = null; showView(t.dataset.open, true); return; }
     if (e.target.closest('[data-back]')) { history.back(); return; }
     if (e.target.closest('[data-close]') || e.target.classList.contains('ac-sheet-bg')) { closeSheets(); return; }
     if (e.target.closest('#pd-save')) { saveDados(); return; }

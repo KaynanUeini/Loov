@@ -13,6 +13,7 @@ class User < ApplicationRecord
   has_many :favorite_shops,        through: :favorite_car_washes, source: :car_wash
   has_many :sent_invitations,      class_name: "AttendantInvitation", foreign_key: :inviter_id,   dependent: :destroy
   has_many :attendant_invitations, class_name: "AttendantInvitation", foreign_key: :attendant_id, dependent: :nullify
+  has_many :user_vehicles,         dependent: :delete_all
   has_many :user_cards,            dependent: :delete_all
 
   validates :role, presence: true, inclusion: { in: %w(client owner attendant admin), message: "deve ser 'client', 'owner', 'attendant' ou 'admin'" }
@@ -44,6 +45,9 @@ class User < ApplicationRecord
   # before_validation, não before_save: a normalização precisa acontecer ANTES
   # do regex acima, senão "abc-1234" seria rejeitado sem nunca ser normalizado.
   before_validation :normalize_vehicle_plate
+
+  # O carro digitado como principal já estava na lista dos outros: sai de lá.
+  after_save -> { user_vehicles.where(plate: vehicle_plate).delete_all }, if: -> { saved_change_to_vehicle_plate? && vehicle_plate.present? }
 
   # Nome sempre com a primeira letra de cada palavra maiúscula, mesmo que a
   # pessoa tenha digitado tudo em minúscula (ou maiúscula): "jorge DOS santos"
@@ -163,6 +167,28 @@ class User < ApplicationRecord
     plate = vehicle_plate.to_s
     return nil if plate.blank?
     plate.match?(/\A[A-Z]{3}[0-9]{4}\z/) ? "#{plate[0, 3]}-#{plate[3, 4]}" : plate
+  end
+
+  # Os carros além do principal, na ordem em que entraram.
+  def outros_carros
+    user_vehicles.order(:id).map { |v| { id: v.id, model: v.model, plate: v.plate } }
+  end
+
+  # Troca o carro principal: o antigo vai pra lista. O agendamento feito com o
+  # principal não guarda a placa (lê do perfil), então antes da troca ela é
+  # gravada nele: senão o lava-rápido esperaria um carro e chegaria outro.
+  def tornar_principal!(carro)
+    transaction do
+      lock!
+      antiga, modelo = vehicle_plate, vehicle_model
+      if antiga.present?
+        appointments.where(vehicle_plate: [nil, ""]).update_all(vehicle_plate: antiga, vehicle_model: modelo)
+      end
+      nova, novo_modelo = carro.plate, carro.model
+      carro.destroy!
+      update!(vehicle_plate: nova, vehicle_model: novo_modelo)
+      user_vehicles.create!(plate: antiga, model: modelo.presence || "Meu carro") if antiga.present?
+    end
   end
 
   # Como o carro aparece pro dono: placa primeiro, que é o que identifica no
@@ -373,6 +399,7 @@ class User < ApplicationRecord
       push_tokens.destroy_all
       favorite_car_washes.destroy_all
       notification_reads.destroy_all
+      user_vehicles.delete_all
 
       update_columns(
         email:                 "excluida-#{id}-#{SecureRandom.hex(4)}@#{DOMINIO_EXCLUIDA}",

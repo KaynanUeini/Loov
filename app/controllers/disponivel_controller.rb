@@ -335,6 +335,11 @@ class DisponivelController < ApplicationController
         acceptance_expires_at: Time.current + Appointment::ACCEPTANCE_TTL,
         metodo_pagamento:      pix ? "pix" : "cartao"
       )
+      # Outro carro do cliente: só os cadastrados. Sem placa, vai o principal.
+      if (outro = current_user.user_vehicles.find_by(plate: User.normalizar_placa(params[:vehicle_plate])))
+        appointment.vehicle_plate = outro.plate
+        appointment.vehicle_model = outro.model
+      end
       # Preço do Last Minute congelado na reserva: se o dono mudar depois, o
       # cliente paga o que viu. Vem do mesmo cálculo que montou a lista.
       preco = PrecoDinamico.new(car_wash).para(service, slot, last_minute: true)

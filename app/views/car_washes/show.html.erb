@@ -290,6 +290,8 @@
   .bk-time.is-loading { opacity: .6; cursor: progress; }
   .bk-time-zap { position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; border-radius: 50%; background: var(--coral-500); border: 2px solid var(--cream); color: var(--cream); display: flex; align-items: center; justify-content: center; }
   .bk-lmnote { display: flex; align-items: center; gap: 8px; margin: 14px 20px 0; font-size: 12px; color: var(--graphite); }
+  .bk-main .is-prazo { margin: 12px 20px 0; font-size: 12px; line-height: 1.6; color: var(--graphite); }
+  .bk-main .is-prazo a, .cw-pn .is-prazo a { color: inherit; font-weight: 600; text-decoration: underline; }
   .bk-lmnote.is-fora span { background: var(--sand); color: var(--graphite); }
   .bk-lmnote .bk-ativar { margin-left: auto; flex: none; padding: 6px 12px; border: 1.5px solid var(--ink); border-radius: 100px; background: transparent; color: var(--ink); font: 600 12px 'Inter', sans-serif; cursor: pointer; }
   .bk-lmnote span { flex: 0 0 18px; height: 18px; border-radius: 50%; background: var(--coral-500); color: var(--cream); display: flex; align-items: center; justify-content: center; }
@@ -393,7 +395,7 @@
     .bk-grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 36px; align-items: start; padding: 0 32px; }
     .bk-main .bk-head, .bk-main .bk-prog, .bk-main .bk-lab, .bk-main .bk-days, .bk-main .bk-times { padding-left: 0; padding-right: 0; }
     .bk-main .bk-sum { display: none; }
-    .bk-main .bk-closed, .bk-main .bk-break, .bk-main .bk-method, .bk-main .bk-when, .bk-main .bk-err, .bk-main .bk-lmnote { margin-left: 0; margin-right: 0; }
+    .bk-main .bk-closed, .bk-main .bk-break, .bk-main .bk-method, .bk-main .bk-when, .bk-main .bk-err, .bk-main .bk-lmnote, .bk-main .is-prazo { margin-left: 0; margin-right: 0; }
     .bk-days { display: grid; grid-template-columns: repeat(8, 1fr); overflow: visible; }
     .bk-day { width: auto; }
     .bk-times { grid-template-columns: repeat(6, 1fr); }
@@ -679,7 +681,7 @@
           <div class="cw-tabs">
             <div class="cw-seg" role="tablist">
               <button type="button" role="tab" data-tab="servicos" aria-selected="true">Serviços</button>
-              <button type="button" role="tab" data-tab="reviews" aria-selected="false">Reviews</button>
+              <button type="button" role="tab" data-tab="reviews" aria-selected="false">Avaliações</button>
               <button type="button" role="tab" data-tab="sobre" aria-selected="false">Sobre</button>
             </div>
           </div>
@@ -749,6 +751,8 @@
     faltas: current_user.faltas_recentes.count, ativos: current_user.agendamentos_comuns_ativos.count,
     limite: User::LIMITE_AGENDAMENTOS, has_card: current_user.has_payment_method?, card: current_user.card_display
   } : {}).to_json) %>;
+  // Os carros do cliente: com mais de um, a folha pergunta qual vai.
+  var CARROS = <%= raw json_escape((is_client && current_user.vehicle_plate.present? ? [{ plate: current_user.vehicle_plate, model: current_user.vehicle_model }] + current_user.outros_carros : []).to_json) %>;
   // Vale de fidelidade do cliente aqui (LoyaltyReward): quanto abate de cada
   // serviço. Entra sozinho no resumo; o cliente pode guardar pra depois.
   <% vale = is_client ? LoyaltyReward.disponivel_para(current_user, @car_wash) : nil %>
@@ -940,6 +944,8 @@
   // aceite de sempre, na página do Last Minute.
   var lmAbrindo = false;
   var LM_FORA_TXT = 'Fora do raio do Last Minute: ele vale para lava-rápidos a até ' + (CW.lm_raio_km || 5) + ' km de você.';
+  // Igual em todas as telas: metros quando é perto (era "0,0 km" a 44 m).
+  function distTxt(km) { km = Number(km); return km < 1 ? Math.round(km * 1000) + ' m' : km.toFixed(1).replace('.', ',') + ' km'; }
   // Aviso do Last Minute que não está liberado: longe demais, ou sem saber
   // onde o cliente está (aí com o botão pra ativar a localização).
   function lmTravadoHtml(estilo) {
@@ -1092,7 +1098,7 @@
       return '<div class="cw-hrow' + (isT ? ' is-today' : '') + '"><span class="cw-hday">' + WD_FULL[dow] + (isT ? '<span class="cw-today">hoje</span>' : '') + '</span>' +
         '<span class="cw-hval' + (closed ? ' is-closed' : '') + '">' + (closed ? 'Fechado' : oh.opens_at + ' – ' + oh.closes_at) + '</span></div>';
     }).join('') : '<div class="cw-ltxt">Horários não informados</div>';
-    var sub = [CW.bairro, CW.cidade, CW.uf].filter(Boolean).join(' · ') + (CW.cep ? '  ·  ' + CW.cep : '');
+    var sub = [CW.bairro, CW.cidade, CW.uf].filter(Boolean).join(' · ') + (CW.cep ? '  ·  ' + String(CW.cep).replace(/^(\d{5})(\d{3})$/, '$1-$2') : '');
     var hasCoords = CW.lat != null && CW.lng != null;
     var cap = Number(CW.capacity_per_slot) || 0;
     return '<div class="cw-about">' +
@@ -1103,7 +1109,7 @@
       '<div class="cw-info"><div class="cw-info-lab">Endereço</div>' +
         '<div class="cw-addr">' + esc(CW.logradouro ? CW.logradouro + (CW.numero ? ', ' + CW.numero : '') : CW.address || '—') + '</div>' +
         (sub.trim() ? '<div class="cw-addr-sub">' + esc(sub) + '</div>' : '') +
-        (CW.distance_km != null ? '<div class="cw-addr-dist">a ' + Number(CW.distance_km).toFixed(1).replace('.', ',') + ' km de você<span class="cw-rota-tempo"></span></div>' : '') +
+        (CW.distance_km != null ? '<div class="cw-addr-dist">a ' + distTxt(CW.distance_km) + ' de você<span class="cw-rota-tempo"></span></div>' : '') +
         (hasCoords ? '<div class="cw-minimap" id="' + mapId + '"></div>' : '') +
         '<a class="cw-mapbtn" target="_blank" rel="noopener" href="' + mapsUrl() + '">' + icon('map-pin', 14) + 'Abrir no mapa' + icon('arrow-up-right', 14) + '</a>' +
       '</div>' +
@@ -1285,7 +1291,9 @@
       var lm = livres.filter(function (t) { return t.disponivel_only; })[0];
       var comuns = livres.filter(function (t) { return !t.disponivel_only; }).slice(0, 7);
       escolhido = comuns.filter(function (t) { return (t.time || t) === pn.time; })[0] || null;
-      if (!lm && pn.times.some(function (t) { return t.disponivel_only && t.available !== false; })) {
+      // Longe demais pro Last Minute daqui: a linha dos 45 min, no fim, já
+      // leva pra quem tem vaga perto.
+      if (!lm && !CW.lm_fora_do_raio && pn.times.some(function (t) { return t.disponivel_only && t.available !== false; })) {
         corpo += lmTravadoHtml(' style="margin:0 0 12px"');
       }
       if (lm) {
@@ -1307,7 +1315,7 @@
           (difere ? '<small>' + (p < tabela ? HORA_OFF_IC : '') + 'R$ ' + moneyC(p) + '</small>' : '') + '</button>';
       }).join('') + outro + '</div>' +
         // O ícone e o nome bastam: o preço embaixo do horário já diz o resto.
-        (temOff ? '<p class="cw-pn-nota"><span class="cw-pn-off">' + HORA_OFF_IC + 'Hora Off</span></p>' : '');
+        (temOff ? '<p class="cw-pn-nota"><span class="cw-pn-off">' + HORA_OFF_IC + 'Hora Off</span></p>' : '') + (comuns.length ? notaPrazo(!!lm) : '');
       }
     }
     var preco = escolhido ? precoPn(escolhido) : tabela;
@@ -1325,6 +1333,11 @@
       // O preço numa linha própria: com desconto, o valor final descia sozinho.
       '<span class="cw-pn-lmc-p">' + (de ? 'a partir de ' : '') + (preco.de ? '<s>R$ ' + moneyC(preco.de) + '</s>' : '') + '<strong>R$ ' + moneyC(preco.por) + '</strong></span>' +
       '<button type="button" ' + attrs + ' aria-label="Reservar pelo Last Minute às ' + esc(hora) + '">Reservar</button></div>';
+  }
+  // Por que o primeiro horário não é "agora": sem isto o cliente via 13:30 no
+  // Last Minute, 14:30 aqui, e as 14:00 sumiam sem explicação.
+  function notaPrazo(temLm) {
+    return '<p class="cw-pn-nota is-prazo">Agendamento começa 45 min depois de agora.' + (temLm ? '' : ' Quer antes? <a href="/disponivel' + COORDS_QS + '">Veja o Last Minute.</a>') + '</p>';
   }
   function regraHtml() {
     var b = bloqueado();
@@ -1460,6 +1473,7 @@
       // Longe demais: a vaga de agora é do Last Minute, que vale só no raio
       // dele (como a vitrine). O horário aparece travado e isto explica.
       (bk.times.some(function (t) { return t.disponivel_only; }) ? lmTravadoHtml() : '') +
+      (bk.dateIdx === 0 && bk.times.some(function (t) { return !t.disponivel_only; }) ? notaPrazo(anyLm || !!CW.lm_fora_do_raio) : '') +
       (bk.error ? '<div class="bk-err">' + icon('alert-circle', 14) + '<span>' + esc(bk.error) + '</span></div>' : '');
     }
     return '<div class="bk-lab">Dia</div><div class="bk-days" id="bk-days">' + days + '</div><div class="bk-lab">Horário</div>' + body;
@@ -1494,7 +1508,7 @@
     var sinal = comSinal(), vSinal = sinalDe(total), resto = Math.max(0, Math.round((total - vSinal) * 100) / 100);
     var restoPct = (100 - Math.round(PCT * 100)) + '%', semCartao = sinal && !RULES.has_card;
     var addr = [[CW.logradouro, CW.numero].filter(Boolean).join(', '), CW.bairro].filter(Boolean).join(' · ') || CW.address || '';
-    var km = CW.distance_km != null ? Number(CW.distance_km).toFixed(1).replace('.', ',') + ' KM' : '';
+    var km = CW.distance_km != null ? distTxt(CW.distance_km).toUpperCase() : '';
     var quando = (WD_FULL[d.getDay()] + ', ' + d.getDate() + ' de ' + MESES_LONGOS[d.getMonth()]).toUpperCase();
     var x = function (cls) { return '<button type="button" class="ag-x ' + (cls || '') + '" data-ag-fechar aria-label="Fechar"' + (bk.submitting ? ' disabled' : '') + '>' + icon('x', 20) + '</button>'; };
     var topo = '<div class="ag-top"><div class="ag-handle"></div>' +
@@ -1524,7 +1538,7 @@
     var miolo = '<div class="ag-svc"><span>' + esc(s.title) + '</span><span>R$ ' + money(tabela, 2) + '</span></div>' +
       '<div class="ag-meta">' + (s.duration || 30) + ' min' + (s.description ? ' · ' + esc(s.description) : '') + '</div>' +
       (off > 0 ? '<div class="ag-off"><span>' + HORA_OFF_IC + 'Desconto Hora Off</span><b>−R$ ' + money(off, 2) + '</b></div>' : '') +
-      vale + paga + outroCarroHtml() + '<p class="ag-regra">' + regra + '</p>' +
+      vale + paga + (bk.outro ? '' : window.LoovCarros.html(CARROS, bk.carro, bk.submitting)) + outroCarroHtml() + '<p class="ag-regra">' + regra + '</p>' +
       (bk.error ? '<div class="ag-err" role="alert">' + icon('alert-circle', 14) + '<span>' + esc(bk.error) + '</span></div>' : '') +
       (bk.duplicado && !bk.outro ? '<button type="button" class="ag-outro-b" data-ag-outro>' + icon('plus', 16) + 'Agendar outro carro</button>' : '');
     var rotulo = bk.submitting ? '<span class="bk-spin"></span>'
@@ -1555,7 +1569,7 @@
   function abrirFolha() {
     if (!bk.service || !bk.time) return;
     if (!IS_CLIENT) { openLogin(); return; }
-    bk.error = null; bk.duplicado = false; bk.outro = null; agAberta = true; agOrigem = document.activeElement;
+    bk.error = null; bk.duplicado = false; bk.outro = null; bk.carro = null; agAberta = true; agOrigem = document.activeElement;
     pintarFolha();
     var bg = $('ag-bg'); bg.hidden = false;
     document.documentElement.style.overflow = 'hidden';
@@ -1580,7 +1594,7 @@
   function confirmar() {
     if (bk.submitting) return;
     if (comSinal() && !RULES.has_card) { location.href = cardUrl(); return; }
-    var placa = bk.outro ? placaNormal(bk.outro.plate) : '';
+    var placa = bk.outro ? placaNormal(bk.outro.plate) : bk.carro || '';
     if (bk.outro && !/^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/.test(placa)) {
       bk.error = 'Informe a placa do outro carro (ex: ABC1D23 ou ABC1234).'; pintarFolha();
       var c = document.querySelector('#ag-sh [data-ag-placa]'); if (c) c.focus();
@@ -1707,6 +1721,12 @@
       return;
     }
     if (e.target.closest('[data-ag-outro-x]')) { bk.outro = null; bk.error = null; pintarFolha(); return; }
+    if ((t = e.target.closest('#ag-bg [data-carro]'))) {
+      if (bk.submitting) return;
+      bk.carro = t.dataset.carro || null; bk.error = null; bk.duplicado = false; pintarFolha();
+      var cn = document.querySelector('#ag-sh [data-carro][aria-checked="true"]'); if (cn) cn.focus({ preventScroll: true });
+      return;
+    }
     if (e.target.closest('#ag-bg')) return;
     if ((t = e.target.closest('[data-lm]'))) { abrirLastMinute(t); return; }
     if ((t = e.target.closest('.cw-seg button'))) { setTab(t.dataset.tab); return; }
@@ -1767,5 +1787,6 @@
 </script>
 
 <%# Folha de reserva do Last Minute (a mesma da lista do Last Minute). %>
+<%= render "shared/escolha_carro" %>
 <%= render "disponivel/folha_reserva" %>
 <%= render "shared/confirmacao_agendamento" %>

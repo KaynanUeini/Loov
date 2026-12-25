@@ -110,6 +110,9 @@
   .dp-pin-wrap:focus-visible { outline: 0; }
   .dp-pin-wrap:focus-visible .dp-pin { outline: 2px solid var(--coral-500); outline-offset: 2px; }
   .dp-pin { transform: translate(-50%, -100%); display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; padding: 6px 11px; border-radius: 99px; background: var(--paper); color: var(--ink); font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 13px; letter-spacing: -0.2px; box-shadow: 0 4px 14px rgba(26,22,18,.28); border: 1px solid rgba(26,22,18,.08); cursor: pointer; transition: transform .15s, background .15s, color .15s; }
+  /* Não coube sem cobrir outro: vira ponto. Passar o mouse ou aproximar o mapa mostra o preço. */
+  .dp-pin.so-ponto:not(.is-hot) { width: 14px; height: 14px; padding: 0; font-size: 0; border: 2.5px solid #fff; background: var(--ink); box-shadow: 0 1px 5px rgba(40,35,28,.35); transform: translate(-50%, -50%); }
+  .dp-pin.so-ponto:not(.is-hot)::after { display: none; }
   .dp-pin::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 10px; height: 10px; background: inherit; transform: translateX(-50%) rotate(45deg); border-right: 1px solid rgba(26,22,18,.08); border-bottom: 1px solid rgba(26,22,18,.08); border-radius: 0 0 2px 0; }
   .dp-pin.is-hot { background: var(--coral-500); color: var(--cream); transform: translate(-50%, -100%) scale(1.12); z-index: 1000; }
   .dp-pin-wrap.is-hot { z-index: 1000 !important; }
@@ -612,6 +615,7 @@
 </div>
 
 <%# Folha de reserva %>
+<%= render "shared/escolha_carro" %>
 <%= render "disponivel/folha_reserva" %>
 <%= render "shared/confirmacao_agendamento" %>
 
@@ -700,6 +704,8 @@
     if (!navigator.geolocation) { if (!start) { state.loc = 'error'; render(); } return; }
     navigator.geolocation.getCurrentPosition(function (pos) {
       var fresh = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
+      // Escolheu um endereço na Home: a posição do aparelho não toma o lugar dele.
+      try { var l = JSON.parse(localStorage.getItem('loov_lugar') || 'null'); if (start && l && l.ate > Date.now()) return; } catch (e) {}
       try { localStorage.setItem(COORDS_KEY, JSON.stringify({ lat: fresh.latitude, lng: fresh.longitude })); } catch (e) {}
       if (!start) { state.coords = fresh; state.loc = 'granted'; load(); }
     }, function (err) {
@@ -883,7 +889,11 @@
     var c = state.coords;
     LoovMapa.cria($('dp-map'), { center: [c.longitude, c.latitude], zoom: 12.5 }, function (m) {
       if (!m) { semMapa(); return; }
-      map = m; criando = false; renderMap(validItems());
+      map = m; criando = false;
+      var pede = null;
+      map.on('zoom', function () { if (!pede) pede = requestAnimationFrame(function () { pede = null; arrumaPinos(); }); });
+      map.on('resize', arrumaPinos);
+      renderMap(validItems());
     }, semMapa);
   }
   function criaPino(id) {
@@ -908,7 +918,7 @@
     naTela.forEach(function (it) {
       var cw = it.car_wash, novo = !pins[cw.id], pino = pins[cw.id] || (pins[cw.id] = criaPino(cw.id)), txt = precoPino(it);
       pino.it = it;
-      if (pino.txt !== txt) { pino.txt = txt; pino.el.firstChild.textContent = txt; pino.el.setAttribute('aria-label', cw.name + ', ' + txt); pino.el.title = cw.name; }
+      if (pino.txt !== txt) { pino.txt = txt; pino.w = null; pino.el.firstChild.textContent = txt; pino.el.setAttribute('aria-label', cw.name + ', ' + txt); pino.el.title = cw.name; }
       pino.marca.setLngLat(ponto(cw)); if (novo) pino.marca.addTo(map);
     });
     var eu = [state.coords.longitude, state.coords.latitude];
@@ -916,6 +926,7 @@
       var me = document.createElement('div'); me.className = 'dp-me'; me.style.pointerEvents = 'none';
       meMarker = new maplibregl.Marker({ element: me }).setLngLat(eu).addTo(map);
     } else meMarker.setLngLat(eu);
+    arrumaPinos();
     // Enquadra quando aparecem os primeiros pinos e quando a busca muda o que
     // está na tela. A atualização de minuto em minuto não mexe no mapa que a
     // pessoa arrastou.
@@ -928,6 +939,28 @@
       var b = new maplibregl.LngLatBounds(eu, eu);
       naTela.forEach(function (it) { b.extend(ponto(it.car_wash)); });
       map.fitBounds(b, { padding: { top: 90, bottom: 56, left: 60, right: 76 }, maxZoom: 14.5, animate: !primeira });
+    });
+  }
+  // Com muitos lava-rápidos juntos um preço cobria o outro. Do mais perto pro
+  // mais longe, quem cabe mostra o preço; quem não cabe vira ponto (a mesma
+  // ideia do Perto de você).
+  function arrumaPinos() {
+    if (!map) return;
+    var ps = Object.keys(pins).map(function (id) { return pins[id]; }).filter(function (p) { return p.it && ponto(p.it.car_wash); });
+    ps.sort(function (a, b) { return (a.it.car_wash.distance_km == null ? 1e9 : Number(a.it.car_wash.distance_km)) - (b.it.car_wash.distance_km == null ? 1e9 : Number(b.it.car_wash.distance_km)); });
+    ps.forEach(function (p) {
+      if (p.w) return;
+      var pin = p.el.firstChild, era = pin.classList.contains('so-ponto');
+      pin.classList.remove('so-ponto'); p.w = pin.offsetWidth; p.h = pin.offsetHeight; pin.classList.toggle('so-ponto', era);
+    });
+    var pos = ps.map(function (p) { return map.project(ponto(p.it.car_wash)); }), ocupado = [];
+    function toca(a, b) { return a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]; }
+    ps.forEach(function (p, i) {
+      var q = pos[i], r = [q.x - p.w / 2 - 2, q.y - p.h - 6, q.x + p.w / 2 + 2, q.y];
+      var cabe = !i || (!ocupado.some(function (z) { return toca(r, z); }) &&
+        !pos.some(function (o, k) { return k !== i && toca(r, [o.x - 6, o.y - 6, o.x + 6, o.y + 6]); }));
+      p.el.firstChild.classList.toggle('so-ponto', !cabe);
+      ocupado.push(cabe ? r : [q.x - 7, q.y - 7, q.x + 7, q.y + 7]);
     });
   }
   // Card ↔ pino: passar por um acende o outro.
@@ -1507,7 +1540,7 @@
       if (!lista.length) { box.innerHTML = '<p class="dw-alt-t">Nenhum outro lava-rápido livre agora por perto</p>'; return; }
       state.alternativas = lista.slice(0, 3);
       box.innerHTML = '<p class="dw-alt-t">Livres agora, perto de você</p>' + state.alternativas.map(function (it, i) {
-        var cw = it.car_wash, km = cw.distance_km != null ? Number(cw.distance_km).toFixed(1).replace('.', ',') + ' km · ' : '';
+        var cw = it.car_wash, km = cw.distance_km != null ? fmtDistance(cw.distance_km) + ' · ' : '';
         return '<button type="button" class="dw-alt-i" data-alt="' + i + '"><span><b>' + esc(cw.name) + '</b><small>' + km +
           (it.slots && it.slots[0] ? fmtTime(it.slots[0]) + ' · ' : '') + 'a partir de R$ ' + money(it.min_price, 2) + '</small></span>' +
           '<em>Pedir aqui' + icon('arrow-right', 14) + '</em></button>';

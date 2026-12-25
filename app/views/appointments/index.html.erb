@@ -67,6 +67,7 @@
   .ag-vale svg { display: block; }
   .ag-price { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 15px; letter-spacing: -0.3px; color: var(--t); white-space: nowrap; }
   .ag-id { margin-top: 4px; font-family: 'JetBrains Mono', monospace; font-size: 9.5px; letter-spacing: .5px; color: var(--q); }
+  .ag-mais { display: flex; align-items: center; gap: 14px; margin-top: 20px; font-size: 13px; color: var(--graphite); }
   .ag-foot { display: flex; align-items: center; gap: 10px; margin-top: 4px; padding: 12px 0 10px; border-top: 1px solid var(--l); }
   .ag-code { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 100px; background: var(--coral-500); color: var(--cream); font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 500; letter-spacing: 1px; }
   .ag-card.is-today .ag-code { background: var(--cream); color: var(--ink); }
@@ -163,6 +164,9 @@
   .rv-tags { display: flex; flex-wrap: wrap; gap: 8px; }
   .rv-tag { display: inline-flex; align-items: center; gap: 5px; padding: 9px 14px; border-radius: 100px; background: var(--paper); border: 1px solid var(--stone); color: var(--graphite); font-size: 13px; font-weight: 600; transition: background .15s, border-color .15s; }
   .rv-tag:hover { border-color: var(--ink); }
+  .rv-tag.is-cheio { opacity: .4; cursor: default; }
+  .rv-tag.is-cheio:hover { border-color: var(--stone); }
+  .rv-help b { font-weight: 600; color: var(--ink); }
   .rv-tag.is-on { background: var(--ink); border-color: var(--ink); color: var(--cream); }
   .rv-comment { padding: 14px; background: var(--sand); border: 1px solid transparent; border-radius: 14px; transition: border-color .15s, box-shadow .15s; }
   .rv-comment:focus-within { border-color: var(--coral-500); box-shadow: 0 0 0 4px rgba(221,120,82,.14); }
@@ -320,7 +324,7 @@
   }
   function money2(v) { return 'R$ ' + (Number(v) || 0).toFixed(2).replace('.', ','); }
 
-  var state = { tab: 'proximos', pending: null, cancelling: false, review: null };
+  var state = { tab: 'proximos', pending: null, cancelling: false, review: null, mostrar: 20 };
 
   function lists() {
     var up = DATA.filter(function (a) { return ACTIVE.indexOf(a.status) !== -1 && !isPast(a); })
@@ -371,7 +375,8 @@
     if (a.status === 'attended' && a.reviewed && a.review && a.review.rating) {
       var st = '';
       for (var n = 1; n <= 5; n++) st += icon('star', 13, { color: n <= a.review.rating ? 'var(--coral-500)' : 'var(--stone)', fill: n <= a.review.rating ? 'var(--coral-500)' : 'none' });
-      out += '<div class="ag-foot"><span class="ag-stars">' + st + '</span><span class="ag-hint is-quiet">sua avaliação</span></div>';
+      out += '<div class="ag-foot"><span class="ag-stars">' + st + '</span><span class="ag-hint is-quiet">sua avaliação</span>' +
+        (a.review_id ? '<button type="button" class="ag-help" data-rv-editar="' + a.id + '">Editar</button>' : '') + '</div>';
     }
     if (a.status === 'attended' && !a.reviewed) {
       var bt = '';
@@ -426,6 +431,9 @@
     $('ag-n-past').textContent = L.past.length ? L.past.length : '';
     document.querySelectorAll('.ag-tabs button').forEach(function (b) { b.setAttribute('aria-selected', b.dataset.tab === state.tab ? 'true' : 'false'); });
 
+    // O resumo ao lado é dos próximos: em Anteriores ele dizia "Nada marcado"
+    // em cima de um histórico cheio.
+    $('ag-side-extra').style.display = state.tab === 'proximos' ? '' : 'none';
     var nx = L.up[0];
     $('ag-side-extra').innerHTML = nx
       ? '<div class="ag-eyebrow">Próximo</div><div class="ag-next"><b>' + sectionTitle(new Date(nx.scheduled_at)).replace(/^./, function (c) { return c.toUpperCase(); }) + ', ' + hm(nx.scheduled_at) + '</b><small>' + esc(nx.car_wash && nx.car_wash.name) + '</small></div>' +
@@ -439,14 +447,16 @@
         : LoovParaBrisa.html({ big: 'Nenhuma<br>lavagem', tv: { d: 'cal', p: 'nenhuma ainda', t: 'Nenhuma lavagem concluída' }, text: 'Seus atendimentos concluídos aparecem nesta aba, com o lava-rápido e o valor.', cta: { label: 'Encontrar lava-rápido', href: HOME } });
       return;
     }
+    // O histórico entra de 20 em 20: quem tem centenas não espera todas.
+    var total = list.length, vistos = state.tab === 'passados' ? Math.min(total, state.mostrar) : total;
     var groups = [];
-    list.forEach(function (a) {
+    list.slice(0, vistos).forEach(function (a) {
       var d = new Date(a.scheduled_at), key = d.toDateString(), last = groups[groups.length - 1];
       if (last && last.key === key) last.items.push(a); else groups.push({ key: key, title: sectionTitle(d), items: [a] });
     });
     $('ag-list').innerHTML = groups.map(function (g) {
       return '<h2 class="ag-day">' + esc(g.title) + '</h2><div class="ag-cards">' + g.items.map(card).join('') + '</div>';
-    }).join('');
+    }).join('') + (vistos < total ? '<div class="ag-mais"><button type="button" class="ag-help" data-ag-mais>Ver mais antigos</button><span>Mostrando ' + vistos + ' de ' + total + '</span></div>' : '');
   }
 
   // ── Dados: polling de 20 s com recuo (até 2 min) se falhar ───────────────
@@ -573,8 +583,11 @@
   // ── Avaliar (tela própria, com o voltar do navegador) ────────────────────
   function openReview(id, n, push) {
     var a = DATA.filter(function (x) { return x.id === id; })[0];
-    if (!a || a.status !== 'attended' || a.reviewed) return;
-    state.review = { a: a, rating: n || 0, tags: [], comment: '', sending: false };
+    if (!a || a.status !== 'attended' || (a.reviewed && !a.review_id)) return;
+    // Já avaliou: abre com o que a pessoa escreveu, pra corrigir.
+    var v = a.reviewed ? a.review || {} : null;
+    state.review = v ? { a: a, id: a.review_id, rating: v.rating || 0, tags: (v.tags || []).slice(), comment: v.comment || '', sending: false }
+      : { a: a, rating: n || 0, tags: [], comment: '', sending: false };
     if (push) history.pushState({ v: 'review', id: id, n: n }, '', '#avaliar-' + id);
     $('ag-main').classList.remove('is-on'); $('ag-review').classList.add('is-on');
     window.scrollTo(0, 0);
@@ -589,9 +602,10 @@
     var r = state.review, a = r.a, d = new Date(a.scheduled_at);
     var stars = '';
     for (var n = 1; n <= 5; n++) stars += '<button type="button" class="rv-star' + (n <= r.rating ? ' is-on' : '') + '" data-rv-star="' + n + '" aria-label="' + n + (n === 1 ? ' estrela' : ' estrelas') + '">' + icon('star', 42) + '</button>';
+    var cheio = r.tags.length >= MAX_TAGS;
     var tags = (TAGS_BY_RATING[r.rating] || []).map(function (t) {
       var on = r.tags.indexOf(t) !== -1;
-      return '<button type="button" class="rv-tag' + (on ? ' is-on' : '') + '" data-rv-tag="' + esc(t) + '" aria-pressed="' + on + '">' + (on ? icon('check', 11) : '') + esc(t) + '</button>';
+      return '<button type="button" class="rv-tag' + (on ? ' is-on' : '') + (!on && cheio ? ' is-cheio' : '') + '" data-rv-tag="' + esc(t) + '" aria-pressed="' + on + '"' + (!on && cheio ? ' disabled' : '') + '>' + (on ? icon('check', 11) : '') + esc(t) + '</button>';
     }).join('');
     var cw = a.car_wash || {};
     $('ag-review').innerHTML = '<div class="rv">' +
@@ -599,7 +613,7 @@
       '<div class="rv-grid">' +
         '<div class="rv-side">' +
           (window.LoovLogos ? '<div class="rv-logo">' + LoovLogos.logoOf(cw) + '</div>' : '') +
-          '<div class="rv-eyebrow">Avaliar atendimento</div>' +
+          '<div class="rv-eyebrow">' + (r.id ? 'Editar avaliação' : 'Avaliar atendimento') + '</div>' +
           '<h1 class="rv-title">Como foi na <em>' + esc(cw.name || 'lavagem') + '</em>?</h1>' +
           '<p class="rv-lead">' + esc(a.service && a.service.title || 'Serviço') + ' · ' + WD_CAP[d.getDay()] + ', ' + d.getDate() + ' de ' + MONTHS[d.getMonth()] + '.</p>' +
         '</div>' +
@@ -607,11 +621,11 @@
         '<div class="rv-sec" style="text-align:center">Sua nota</div>' +
         '<div class="rv-stars">' + stars + '</div>' +
         '<div class="rv-rlab' + (r.rating ? '' : ' is-off') + '">' + (r.rating ? RATING_LABELS[r.rating] : 'Toque nas estrelas') + '</div>' +
-        (r.rating ? '<div class="rv-div"></div><div class="rv-sec">Como foi o atendimento?</div><div class="rv-help">Selecione até ' + MAX_TAGS + ' opções</div><div class="rv-tags">' + tags + '</div>' +
+        (r.rating ? '<div class="rv-div"></div><div class="rv-sec">Como foi o atendimento?</div><div class="rv-help">' + (cheio ? '<b>' + MAX_TAGS + ' de ' + MAX_TAGS + ' escolhidas.</b> Desmarque uma para trocar.' : 'Selecione até ' + MAX_TAGS + ' opções') + '</div><div class="rv-tags">' + tags + '</div>' +
           '<div class="rv-sec" style="margin-top:24px">Comentário (opcional)</div>' +
           '<div class="rv-comment"><textarea id="rv-text" maxlength="' + MAX_COMMENT + '" placeholder="Conte mais sobre sua experiência…">' + esc(r.comment) + '</textarea>' +
           '<div class="rv-count' + (r.comment.length > MAX_COMMENT * 0.9 ? ' is-warn' : '') + '" id="rv-count">' + r.comment.length + '/' + MAX_COMMENT + '</div></div>' : '') +
-        '<button type="button" class="rv-send" data-rv-send' + (!r.rating || r.sending ? ' disabled' : '') + '>' + (r.sending ? '<span class="ag-spin"></span>' : icon('send', 14) + 'Enviar avaliação') + '</button>' +
+        '<button type="button" class="rv-send" data-rv-send' + (!r.rating || r.sending ? ' disabled' : '') + '>' + (r.sending ? '<span class="ag-spin"></span>' : icon('send', 14) + (r.id ? 'Salvar avaliação' : 'Enviar avaliação')) + '</button>' +
         '</div>' +
         '<p class="rv-note">Sua avaliação ajuda outros clientes e o lava-rápido a melhorar.</p>' +
       '</div></div></div>';
@@ -619,16 +633,17 @@
   function sendReview() {
     var r = state.review; if (!r || !r.rating || r.sending) return;
     r.sending = true; renderReview();
-    fetch('/client/reviews', {
-      method: 'POST', credentials: 'same-origin',
+    fetch('/client/reviews' + (r.id ? '/' + r.id : ''), {
+      method: r.id ? 'PATCH' : 'POST', credentials: 'same-origin',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF },
       body: JSON.stringify({ appointment_id: r.a.id, rating: r.rating, tags: r.tags, comment: r.comment.trim() || null })
     }).then(function (res) { return res.json().catch(function () { return {}; }); })
       .then(function (data) {
         if (data.ok) {
-          r.a.reviewed = true; r.a.review = { rating: r.rating, tags: r.tags };
+          r.a.reviewed = true; r.a.review_id = data.review && data.review.id;
+          r.a.review = { rating: r.rating, tags: r.tags, comment: r.comment.trim() };
           history.back(); // fecha a tela de avaliação pelo próprio histórico
-          toast('Avaliação enviada! Obrigado pelo feedback.');
+          toast(r.id ? 'Avaliação atualizada.' : 'Avaliação enviada! Obrigado pelo feedback.');
           return;
         }
         r.sending = false; renderReview(); toast(data.error || 'Erro ao enviar avaliação.', true);
@@ -644,7 +659,9 @@
 
   document.addEventListener('click', function (e) {
     var t;
-    if ((t = e.target.closest('.ag-tabs button'))) { state.tab = t.dataset.tab; render(); return; }
+    if ((t = e.target.closest('.ag-tabs button'))) { state.tab = t.dataset.tab; state.mostrar = 20; render(); return; }
+    if (e.target.closest('[data-ag-mais]')) { state.mostrar += 20; render(); return; }
+    if ((t = e.target.closest('[data-rv-editar]'))) { openReview(Number(t.dataset.rvEditar), 0, true); return; }
     if ((t = e.target.closest('[data-cancel]'))) { openCancel(Number(t.dataset.cancel)); return; }
     if ((t = e.target.closest('[data-ajuda]'))) { openAjuda(Number(t.dataset.ajuda)); return; }
     if ((t = e.target.closest('[data-aj-tipo]'))) { AJ.tipo = t.dataset.ajTipo; AJ.err = null; renderAjuda(); return; }

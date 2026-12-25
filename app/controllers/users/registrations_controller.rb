@@ -63,6 +63,7 @@ class Users::RegistrationsController < Devise::RegistrationsController
       cpf:            u.cpf,
       vehicle_model:  u.vehicle_model,
       vehicle_plate:  u.vehicle_plate,
+      outros_carros:  u.outros_carros,
       has_card:       u.stripe_payment_method_id.present?,
       card_display:   u.card_display,
       attended_count: u.appointments.where(status: "attended").count,
