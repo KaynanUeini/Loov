@@ -162,4 +162,33 @@ class MeusCarrosAvaliacaoEnderecoTest < ActionDispatch::IntegrationTest
       assert_empty json["lugares"]
     end
   end
+
+  # ── Last Minute segue a pessoa, não o endereço escolhido ──
+  test "oferta de Last Minute na lista usa a posição do aparelho" do
+    @cw.update_columns(latitude: -23.56, longitude: -46.65, hora_off_enabled: true)
+    pedidos = []
+    trocado = Module.new do
+      define_method(:desconto_em_breve?) { true }
+      define_method(:melhor_oferta) { |_s, com_last_minute: true| pedidos << !!com_last_minute; nil }
+    end
+    lista = ->(extra) do
+      pedidos.clear
+      get "/car_washes.json", params: { latitude: -23.56, longitude: -46.65 }.merge(extra)
+      assert_response :success
+      assert_in_delta 0, json.find { |c| c["id"] == @cw.id }["distance_km"], 0.05
+      pedidos.uniq
+    end
+    CarWashesController::LISTA_GUARDADA.clear
+    original = PrecoDinamico.method(:new)
+    PrecoDinamico.define_singleton_method(:new) { |*a, **k| original.call(*a, **k).extend(trocado) }
+    begin
+      assert_equal [true],  lista.({})                                               # sem endereço escolhido
+      assert_equal [false], lista.({ lm_latitude: -22.90, lm_longitude: -47.06 })    # a pessoa está em Campinas
+      assert_equal [false], lista.({ lm_latitude: "", lm_longitude: "" })            # não se sabe onde ela está
+      assert_equal [true],  lista.({ lm_latitude: -23.561, lm_longitude: -46.651 })  # perto de verdade
+    ensure
+      PrecoDinamico.singleton_class.send(:remove_method, :new)
+      CarWashesController::LISTA_GUARDADA.clear
+    end
+  end
 end

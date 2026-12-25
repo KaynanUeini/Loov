@@ -561,14 +561,17 @@
   // recarregava a página do lava-rápido só pra pôr lat/lng no endereço, e a
   // capa começava a animação duas vezes.
   function lojaHref(id) {
-    var c = state.coords;
+    var c = state.aparelho;
     return '/car_washes/' + id + (c && c.latitude != null && c.longitude != null
       ? '?latitude=' + encodeURIComponent(c.latitude) + '&longitude=' + encodeURIComponent(c.longitude) : '');
   }
 
   // ── Estado ────────────────────────────────────────────────────────────────
   var state = {
-    shops: [], disponiveis: [], coords: null, locating: true,
+    // coords: de onde a lista parte (o endereço escolhido ou o aparelho).
+    // aparelho: onde a pessoa está. O Last Minute usa só esta, porque a vaga é
+    // pra já e ela precisa chegar a tempo.
+    shops: [], disponiveis: [], coords: null, aparelho: null, locating: true,
     loading: true, error: null,
     categories: [], so: [], ordem: null,
     search: '', searchMode: false, searchConfirmed: false,
@@ -618,13 +621,19 @@
   }
   function readRecents() { try { var r = JSON.parse(localStorage.getItem(RECENTS_KEY) || '[]'); return Array.isArray(r) ? r.slice(0, 15) : []; } catch (e) { return []; } }
   function writeRecents() { try { localStorage.setItem(RECENTS_KEY, JSON.stringify(state.recents)); } catch (e) {} }
-  function qs() { return state.coords ? '?latitude=' + state.coords.latitude + '&longitude=' + state.coords.longitude : ''; }
+  function posQs(c) { return c ? '?latitude=' + c.latitude + '&longitude=' + c.longitude : ''; }
+  // A lista parte do endereço escolhido; as ofertas de Last Minute dela, não.
+  function listaQs() {
+    if (!state.coords) return '';
+    var a = state.aparelho;
+    return posQs(state.coords) + (state.coords === a ? '' : '&lm_latitude=' + (a ? a.latitude : '') + '&lm_longitude=' + (a ? a.longitude : ''));
+  }
 
   // ── Dados (mesmos endpoints do app) ───────────────────────────────────────
   function loadShops(silent) {
     if (!silent) { state.loading = true; renderList(); }
     state.error = null;
-    return fetch('/car_washes.json' + qs(), { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+    return fetch('/car_washes.json' + listaQs(), { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
       .then(function (r) {
         if (!r.ok) throw new Error('Erro ' + r.status + ' ao carregar lava-rápidos.');
         return r.json();
@@ -641,8 +650,8 @@
   }
 
   function loadDisponiveis() {
-    if (!state.coords) return Promise.resolve();
-    return fetch('/disponivel' + qs(), { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+    if (!state.aparelho) return Promise.resolve();
+    return fetch('/disponivel' + posQs(state.aparelho), { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
       .then(function (r) { return r.ok ? r.json() : []; })
       .then(function (list) {
         var seen = {};
@@ -659,8 +668,11 @@
   function load(silent) { return Promise.all([loadShops(silent), loadDisponiveis()]).then(talvezIniciarTour); }
 
   // ── Localização: URL → cache → GPS (o cache solta a tela na hora) ─────────
-  function setCoords(c) {
-    state.coords = c;
+  // Só a posição do aparelho vai pra URL e pro cache: as outras páginas usam as
+  // duas pra saber se o Last Minute vale.
+  function setAparelho(c) {
+    state.aparelho = c;
+    if (!lugarEscolhido()) state.coords = c;
     try { localStorage.setItem(COORDS_KEY, JSON.stringify({ lat: c.latitude, lng: c.longitude })); } catch (e) {}
     var u = new URL(window.location);
     u.searchParams.set('latitude', c.latitude); u.searchParams.set('longitude', c.longitude);
@@ -668,28 +680,41 @@
   }
   function initLocation() {
     var meu = lugarEscolhido();
-    if (meu) { usaLugar(meu); load(); return; } // o GPS não desfaz a escolha
     var u = new URL(window.location), lat = parseFloat(u.searchParams.get('latitude')), lng = parseFloat(u.searchParams.get('longitude'));
     var start = null;
     if (!isNaN(lat) && !isNaN(lng)) start = { latitude: lat, longitude: lng };
     else { try { var c = JSON.parse(localStorage.getItem(COORDS_KEY) || 'null'); if (c) start = { latitude: c.lat, longitude: c.lng }; } catch (e) {} }
 
-    if (start) { setCoords(start); state.locating = false; renderLoc(); load(); buscaLugar(start, false); }
+    // Antes o endereço escolhido ia pra URL e pro cache: não é onde a pessoa está.
+    var ult = lugarGuardado();
+    if (start && ult && Number(ult.lat) === start.latitude && Number(ult.lng) === start.longitude) {
+      start = null;
+      try { localStorage.removeItem(COORDS_KEY); } catch (e) {}
+      u.searchParams.delete('latitude'); u.searchParams.delete('longitude'); history.replaceState(null, '', u);
+    }
+
+    if (start) setAparelho(start);
+    if (meu) { usaLugar(meu); load(); } // o GPS não desfaz a escolha, só serve ao Last Minute
+    else if (start) { state.locating = false; renderLoc(); load(); buscaLugar(start, false); }
 
     if (!navigator.geolocation) {
       state.locating = false; renderLoc();
-      if (!start) load();
+      if (!start && !meu) load();
       return;
     }
     navigator.geolocation.getCurrentPosition(function (pos) {
-      if (lugarEscolhido()) return; // escolheu um endereço enquanto o GPS respondia
       var fresh = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
+      if (lugarEscolhido()) {
+        if (!start || distanceKm(start, fresh) > 0.3) { setAparelho(fresh); load(true); }
+        return;
+      }
       // A posição nova diz a margem de erro: com até 100 m, o nome ganha a rua.
       buscaLugar(fresh, pos.coords.accuracy != null && pos.coords.accuracy <= 100);
-      if (!start) { setCoords(fresh); state.locating = false; renderLoc(); load(); return; }
+      if (!start) { setAparelho(fresh); state.locating = false; renderLoc(); load(); return; }
       // Só refaz se a pessoa se moveu o bastante pra mudar a ordem da lista.
-      if (distanceKm(start, fresh) > 0.3) { setCoords(fresh); load(true); }
+      if (distanceKm(start, fresh) > 0.3) { setAparelho(fresh); load(true); }
     }, function () {
+      if (lugarEscolhido()) return;
       state.locating = false; renderLoc();
       if (!start) load();
     }, { enableHighAccuracy: false, timeout: start ? 12000 : 6000, maximumAge: 300000 });
@@ -719,7 +744,7 @@
   function usaLugar(l) {
     lugarPreciso = true; // o nome é o que a pessoa escolheu
     state.lugar = l.nome; state.locating = false;
-    setCoords({ latitude: l.lat, longitude: l.lng }); renderLoc();
+    state.coords = { latitude: Number(l.lat), longitude: Number(l.lng) }; renderLoc();
   }
 
   // ── Procurar perto de onde? ───────────────────────────────────────────────
@@ -775,7 +800,7 @@
     navigator.geolocation.getCurrentPosition(function (pos) {
       lugarPreciso = false; lugarPedido = false; state.lugar = null; state.locating = false;
       var c = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
-      setCoords(c); renderLoc(); buscaLugar(c, pos.coords.accuracy != null && pos.coords.accuracy <= 100); load();
+      setAparelho(c); renderLoc(); buscaLugar(c, pos.coords.accuracy != null && pos.coords.accuracy <= 100); load();
     }, function (err) {
       // Não deu: fica onde estava, e diz por quê.
       state.locating = false; state.lugar = nome;
@@ -849,9 +874,10 @@
   }
   function renderLastMinute() {
     var sec = $('ch-lm');
-    sec.classList.toggle('is-off', !state.coords);
-    if (!state.coords) return;
-    document.querySelectorAll('[data-lm-all]').forEach(function (a) { a.href = '/disponivel' + qs(); });
+    sec.classList.toggle('is-off', !state.aparelho);
+    if (!state.aparelho) return;
+    var perto = lugarEscolhido() ? ' perto de onde você está agora.' : ' perto de você.';
+    document.querySelectorAll('[data-lm-all]').forEach(function (a) { a.href = '/disponivel' + posQs(state.aparelho); });
     var list = vagasAgora(), body = $('ch-lm-body');
     var comum = commonSlot(list), strip = $('ch-lm-strip'), helper = $('ch-lm-helper');
     if (comum) {
@@ -859,10 +885,10 @@
       $('ch-lm-strip-time').textContent = hm(new Date(comum));
       $('ch-lm-strip-chip').textContent = cm <= 0 ? 'agora' : 'em ' + cm + ' min';
       strip.hidden = false;
-      helper.textContent = list.length + (list.length === 1 ? ' vaga livre' : ' vagas livres') + ' perto de você.';
+      helper.textContent = list.length + (list.length === 1 ? ' vaga livre' : ' vagas livres') + perto;
     } else {
       strip.hidden = true;
-      helper.textContent = 'Vagas abertas nos próximos 30 min perto de você.';
+      helper.textContent = 'Vagas abertas nos próximos 30 min' + perto;
     }
     var keepScroll = $('ch-lm-track') ? $('ch-lm-track').scrollLeft : 0;
     if (!list.length) {
@@ -878,7 +904,7 @@
       var dist = fmtDistance(cw.distance_km);
       var reviews = Number(cw.reviews_count) || 0, rating = Number(cw.rating_avg) || 0;
       var street = cw.logradouro ? cw.logradouro + (cw.numero ? ', ' + cw.numero : '') : null;
-      var href = '/disponivel?car_wash_id=' + cw.id + (state.coords ? '&latitude=' + state.coords.latitude + '&longitude=' + state.coords.longitude : '');
+      var href = '/disponivel?car_wash_id=' + cw.id + '&latitude=' + state.aparelho.latitude + '&longitude=' + state.aparelho.longitude;
       return '<a class="ch-lm" href="' + href + '">' +
         '<div class="ch-lm-stats"><div class="ch-lm-stat"><div class="ch-lm-val">' + (price ? '<span class="ch-lm-cur">R$ </span>' + esc(price) : '—') + '</div><div class="ch-lm-lab">A PARTIR DE</div></div>' +
         '<div class="ch-lm-div"></div><div class="ch-lm-stat"><div class="ch-lm-val">' + esc(dist || '—') + '</div><div class="ch-lm-lab">DISTÂNCIA</div></div></div>' +
@@ -1340,7 +1366,7 @@
   var tour = { passo: -1, agendado: false, el: null };
 
   function talvezIniciarTour() {
-    if (!TOUR_HOME || tour.agendado || !state.coords || state.loading || !state.shops.length || state.searchMode) return;
+    if (!TOUR_HOME || tour.agendado || !state.aparelho || state.loading || !state.shops.length || state.searchMode) return;
     tour.agendado = true;
     setTimeout(function () {
       if (state.searchMode || document.visibilityState !== 'visible') { tour.agendado = false; return; }
