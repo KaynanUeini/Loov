@@ -379,6 +379,13 @@ class Appointment < ApplicationRecord
     regular? && cancelled? && acceptance_expires_at.present? && stripe_payment_intent_id.present?
   end
 
+  # Passou do horário (duração + 15 min, a mesma conta da Agenda) e o dono
+  # ainda não disse se o cliente veio. Não conclui sozinho: contaria carimbo
+  # e faturamento de quem talvez não tenha ido.
+  def horario_encerrado?
+    confirmed? && scheduled_at.present? && scheduled_at + ((service&.duration.presence || 30).to_i + 15).minutes < Time.current
+  end
+
   # O que a Agenda do cliente mostra sobre a situação e o dinheiro deste
   # pedido: { rotulo:, texto: }. Texto separado pra cartão e Pix: antes do
   # aceite o Pix não pagou nem reservou nada.
@@ -392,6 +399,8 @@ class Appointment < ApplicationRecord
     st     = status_para_cliente
     hora   = ->(t) { t&.in_time_zone("America/Sao_Paulo")&.strftime("%H:%M") }
     por_loja = %w[owner attendant agent closure admin].include?(cancelled_by_role.to_s)
+
+    return visita_sem_resposta(pago, brl) if horario_encerrado?
 
     if regular?
       return { rotulo: "Confirmado", texto: pagou ? "Sinal de #{brl.(pago)} pago no cartão · #{brl.(resto)} no lava-rápido" : "#{brl.(total)} no lava-rápido" } if confirmed?
@@ -1013,6 +1022,12 @@ class Appointment < ApplicationRecord
 
   # ── VALIDAÇÕES PRIVADAS ───────────────────────────────────────────────────
   private
+
+  def visita_sem_resposta(pago, brl)
+    depois = car_wash&.loyalty_program&.active? ? "O carimbo e a avaliação aparecem" : "A avaliação aparece"
+    sinal  = stripe_payment_intent_id.present? && pago.positive? ? "#{brl.(pago)} pagos no app · " : ""
+    { rotulo: "Horário encerrado", texto: "#{sinal}Esperando o lava-rápido confirmar sua visita. #{depois} depois disso." }
+  end
 
   def within_operating_hours
     return unless scheduled_at && car_wash

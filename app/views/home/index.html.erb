@@ -1,6 +1,8 @@
 <% if user_signed_in? && (current_user.owner? || current_user.attendant?) %>
 
 <style>
+  /* Botão e campo não herdam a fonte sozinhos: sem isto saíam em Arial. */
+  button, input, select, textarea { font-family: inherit; }
   /* ── OWNER DASHBOARD (web) — espelha OwnerDashboardScreen.js ───────── */
   * { box-sizing: border-box; margin: 0; padding: 0; }
   :root {
@@ -215,6 +217,7 @@
   /* Pendências de dias anteriores: faixa igual à das aprovações, com o
      ponto vermelho piscando (o ponto de pendência do iOS). */
   .od-past-strip { display:flex; align-items:center; gap:12px; min-height:52px; margin-bottom:18px; padding:12px 16px; border:1px solid var(--od-stone); border-radius:16px; background:var(--od-paper); color:var(--od-ink) !important; text-decoration:none !important; cursor:pointer; transition:border-color .15s; }
+  #od-past-list .owner-dash-card { margin-bottom:12px; }
   .od-past-strip:hover { border-color:var(--od-ink); }
   .od-past-strip.hidden { display:none; }
   .od-past-strip > span { flex:1; min-width:0; font-size:14px; font-weight:600; }
@@ -1020,8 +1023,8 @@
     <div class="owner-dash-sheet-handle"></div>
     <div class="owner-dash-sheet-header">
       <div>
-        <div class="owner-dash-sheet-title">Pendências anteriores</div>
-        <div class="owner-dash-sheet-sub" id="od-past-sub" style="margin-bottom:0;">0 aguardando sua confirmação</div>
+        <div class="owner-dash-sheet-title">Estes clientes vieram?</div>
+        <div class="owner-dash-sheet-sub" id="od-past-sub" style="margin-bottom:0;">0 atendimentos sem resposta.</div>
       </div>
       <button class="owner-dash-sheet-close" data-od-close="past"><i class="fas fa-xmark"></i></button>
     </div>
@@ -1176,7 +1179,7 @@
 
     <%# Pendências de dias anteriores: faixa discreta; o número fica na folha. %>
     <a class="od-past-strip hidden" id="od-past-banner" href="#" onclick="openPastSheet(); return false;" role="button">
-      <i></i><span>Pendências de dias anteriores</span><i data-feather="chevron-right" style="width:18px;height:18px"></i>
+      <i></i><span id="od-past-txt">Clientes esperando você dizer se vieram</span><i data-feather="chevron-right" style="width:18px;height:18px"></i>
     </a>
 
     <%# Seção Atendimentos %>
@@ -1523,11 +1526,11 @@
     const primaryHtml = acoes ? `
       <div class="owner-dash-actions${solo ? ' solo' : ''}">
         ${comAusente ? `<button class="owner-dash-btn-ghost" data-action="noshow">
-          <i class="fas fa-user-xmark"></i> Ausente
+          <i class="fas fa-user-xmark"></i> ${isPast ? 'Não veio' : 'Ausente'}
         </button>` : ''}
         ${(acoes === 'ficha' || acoes === 'ausente+ficha')
           ? `<button class="od-btn-ficha" data-action="ficha"><i class="fas fa-camera"></i> Ficha de entrada</button>`
-          : `<button class="owner-dash-btn-primary" data-action="attend"><i class="fas fa-check"></i> ${isPast ? 'Compareceu' : 'Finalizado'}</button>`}
+          : `<button class="owner-dash-btn-primary" data-action="attend"><i class="fas fa-check"></i> ${isPast ? 'Veio' : 'Finalizado'}</button>`}
       </div>
     ` : '';
 
@@ -1645,17 +1648,17 @@
   }
 
   // ── Pendência de dia anterior: confirma no próprio card ───────────────
-  // Não tem Reverter, então Ausente/Compareceu viram uma pergunta na hora, e
+  // Não tem Reverter, então Não veio/Veio viram uma pergunta na hora, e
   // só o Confirmar vai pro servidor. Com a resposta o card sai e o painel
   // recarrega por trás: esperar o recarregar deixava o card parado e o dono
   // tocava de novo, às vezes no card de baixo, que subia pro lugar dele.
   function pedirConfirmacao(appt, act, card) {
     const acts = card.querySelector('.owner-dash-actions');
     if (!acts || card.querySelector('.od-confirm')) return;
-    const nome = (appt.client || '').split(' ')[0] || 'o cliente';
+    const nome = (appt.client || '').split(' ')[0] || 'O cliente';
     const box = document.createElement('div');
     box.className = 'od-confirm';
-    box.innerHTML = `<b>Marcar ${escapeHtml(nome)} como ${act === 'attend' ? 'compareceu' : 'ausente'}?</b>
+    box.innerHTML = `<b>${act === 'attend' ? `${escapeHtml(nome)} veio?` : `${escapeHtml(nome)} não veio?`}</b>
       <small>Não dá pra desfazer depois.</small>
       <div class="owner-dash-actions">
         <button type="button" class="owner-dash-btn-ghost" data-c="voltar">Voltar</button>
@@ -1675,7 +1678,7 @@
       const r = await patchJson(`/owner/checkins/${appt.id}/${path}`);
       actionLoadingId = null;
       if (!r.ok) { voltar(); showToast(r.data.error || 'Ação falhou.', 'error'); return; }
-      showToast(path === 'attend' ? 'Marcado como compareceu.' : 'Marcado como ausente.', path === 'attend' ? 'success' : 'info');
+      showToast(path === 'attend' ? 'Anotado: o cliente veio.' : 'Anotado: o cliente não veio.', path === 'attend' ? 'success' : 'info');
       unresolvedPast = unresolvedPast.filter(a => a.id !== appt.id);
       // Fecha a altura antes de tirar, pros de baixo subirem devagar.
       card.style.height = card.offsetHeight + 'px';
@@ -1684,8 +1687,14 @@
       loadDashboard(true);
     });
   }
+  // A faixa do painel e o topo da folha dizem quantos e por que responder.
+  function textosPendencias() {
+    const n = unresolvedPast.length;
+    document.getElementById('od-past-txt').textContent = n === 1 ? '1 cliente esperando você dizer se veio' : `${n} clientes esperando você dizer se vieram`;
+    document.getElementById('od-past-sub').textContent = `${n} ${n === 1 ? 'atendimento' : 'atendimentos'} sem resposta. Só depois disso o valor entra no seu faturamento e a visita conta para o cliente.`;
+  }
   function atualizarPendencias() {
-    document.getElementById('od-past-sub').textContent = `${unresolvedPast.length} aguardando sua confirmação`;
+    textosPendencias();
     document.getElementById('od-past-banner').classList.toggle('hidden', unresolvedPast.length === 0);
     autoClosePastIfEmpty();
   }
@@ -1740,6 +1749,7 @@
     }
 
     // Past pending banner
+    textosPendencias();
     document.getElementById('od-past-banner').classList.toggle('hidden', unresolvedPast.length === 0);
 
   }
@@ -2387,8 +2397,7 @@
   // ── Modal: past pending sheet ─────────────────────────────────────────
   window.openPastSheet = function() {
     const list = document.getElementById('od-past-list');
-    const sub  = document.getElementById('od-past-sub');
-    sub.textContent = `${unresolvedPast.length} aguardando sua confirmação`;
+    textosPendencias();
     list.innerHTML = '';
     unresolvedPast.forEach(a => {
       list.appendChild(renderCard(a, { isPast:true, showDate:true }));

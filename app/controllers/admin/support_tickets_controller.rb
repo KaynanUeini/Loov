@@ -31,6 +31,7 @@ module Admin
           messages:         messages,
           message_count:    messages.count,
           agent_draft:      t.agent_draft,
+          agent_draft_tipo: t.tipo_do_rascunho,
           agent_drafted_at: t.agent_drafted_at&.strftime("%d/%m %H:%M"),
           agent_sent:       t.agent_sent,
           # Cliente de Last Minute não atendido e o dono discordou: a equipe
@@ -80,7 +81,7 @@ module Admin
       if success
         render json: { ok: true, message: "Rascunho enviado como resposta oficial." }
       else
-        render json: { error: "Não foi possível enviar o rascunho." }, status: :unprocessable_entity
+        render json: { error: ticket.tipo_do_rascunho == "pronto" ? "Não foi possível enviar o rascunho." : "Este texto é um recado pra equipe, não uma resposta pronta. Escreva a resposta e use Responder." }, status: :unprocessable_entity
       end
     end
 

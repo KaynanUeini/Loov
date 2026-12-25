@@ -316,7 +316,8 @@ class CarWashesController < ApplicationController
       # Programa de fidelidade ativo (selo na página do lava-rápido). Com
       # cliente logado, já vem o cartão dele (quantas visitas tem ali).
       loyalty:           (lp = cw.loyalty_program)&.active? ?
-                           lp.cartao_para(user_signed_in? && current_user.client? ? current_user : nil) : nil,
+                           lp.cartao_para(user_signed_in? && current_user.client? ? current_user : nil)
+                             .merge(reward_description: lp.premio) : nil, # a tela já diz "a cada N visitas"
       reviews:           Review.where(car_wash_id: cw.id)
                                .order(created_at: :desc)
                                .limit(20)

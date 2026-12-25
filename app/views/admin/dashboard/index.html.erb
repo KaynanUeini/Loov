@@ -900,6 +900,9 @@
     $('sup-lista').innerHTML = sup.lista.length ? sup.lista.map(chamadoHtml).join('')
       : '<div class="list"><div class="vazio"><b>Nenhum chamado</b>Nada neste filtro.</div></div>';
   }
+  function recadoTxt(s) {
+    return s.indexOf('pending_cancel:') === 0 ? 'A IA está esperando a pessoa confirmar um cancelamento.' : s.replace(/^\[|\]$/g, '');
+  }
   function chamadoHtml(t) {
     var st = t.status === 'resolved' ? '<span class="st is-ok"><i></i>Resolvido</span>' : t.status === 'in_progress' ? '<span class="st"><i></i>Em andamento</span>' : '<span class="st is-wait"><i></i>Aberto</span>';
     var quem = t.owner_name || t.owner_email || '—';
@@ -908,10 +911,14 @@
         '<p>Procedente devolve o valor ao cliente e conta pra suspensão do Last Minute da loja. Improcedente não devolve e não conta.</p>' +
         '<div class="acts-row"><button type="button" class="pill sm coral" data-decidir="' + t.nao_atendido.id + '" data-proc="1">' + ic('check', 14) + 'Procedente</button>' +
         '<button type="button" class="pill sm" data-decidir="' + t.nao_atendido.id + '" data-proc="0">' + ic('x', 14) + 'Improcedente</button></div></div>' : '';
+    // Recado interno (a IA não sugeriu nada, escalou…): só informa, sem
+    // aprovar nem editar. Com [lacunas], a equipe completa antes de enviar.
+    var recado = t.agent_draft_tipo === 'recado', completar = t.agent_draft_tipo === 'completar';
     var rascunho = t.agent_draft && !t.agent_sent
-      ? '<div class="caixa ia-box"><div class="mono">' + ic('cpu', 14) + 'Rascunho da IA · ' + esc(t.agent_drafted_at || '') + '</div><p data-rascunho="' + t.id + '">' + esc(t.agent_draft) + '</p>' +
-        '<div class="acts-row"><button type="button" class="pill sm dark" data-aprovar="' + t.id + '">' + ic('check', 14) + 'Aprovar e enviar</button>' +
-        '<button type="button" class="pill sm" data-editar="' + t.id + '">' + ic('edit', 14) + 'Editar</button>' +
+      ? '<div class="caixa ia-box"><div class="mono">' + ic(recado ? 'alert' : 'cpu', 14) + (recado ? 'Recado da IA · só a equipe vê' : 'Rascunho da IA') + ' · ' + esc(t.agent_drafted_at || '') + '</div><p data-rascunho="' + t.id + '">' + esc(recado ? recadoTxt(t.agent_draft) : t.agent_draft) + '</p>' +
+        (completar ? '<p><b>Falta completar o que está entre [colchetes].</b> Toque em Editar, complete e envie em Responder.</p>' : '') +
+        '<div class="acts-row">' + (recado || completar ? '' : '<button type="button" class="pill sm dark" data-aprovar="' + t.id + '">' + ic('check', 14) + 'Aprovar e enviar</button>') +
+        (recado ? '' : '<button type="button" class="pill sm" data-editar="' + t.id + '">' + ic('edit', 14) + 'Editar</button>') +
         '<button type="button" class="pill sm danger" data-descartar="' + t.id + '">' + ic('trash', 14) + 'Descartar</button></div></div>' : '';
     var msgs = (t.messages || []).map(function (m) {
       return '<div class="msg ' + (m.from_admin ? 'de-loov' : 'de-user') + '"><div class="quem">' + esc(m.author) + '</div><div class="txt">' + esc(m.body) + '</div><div class="hora">' + esc(m.created_at) + '</div></div>';
@@ -940,7 +947,7 @@
             var t = (l || []).filter(function (x) { return x.id === id; })[0];
             if (t && t.agent_draft) {
               carregaSuporte();
-              var ruim = t.agent_draft.charAt(0) === '[';
+              var ruim = t.agent_draft_tipo === 'recado';
               toast(ruim ? 'A IA não gerou um rascunho utilizável: veja o aviso no chamado.' : 'Rascunho pronto. Revise e aprove no chamado.', ruim ? 'err' : null);
             } else espera();
           }).catch(espera);

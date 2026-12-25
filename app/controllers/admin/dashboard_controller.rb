@@ -100,7 +100,7 @@ module Admin
         last_minute:          aguardando.count,
         last_minute_vence_em: aguardando.minimum(:acceptance_expires_at)&.then { |t| [(t - Time.current).to_i, 0].max },
         suporte:              abertos.count,
-        suporte_com_rascunho: abertos.where.not(agent_draft: [nil, ""]).where(agent_sent: false).count,
+        suporte_com_rascunho: abertos.com_rascunho.count,
         # "Não fui atendido" com o dono discordando: a equipe decide.
         nao_atendidos:        contestado.count,
         nao_atendido_exemplo: exemplo && { loja: exemplo.car_wash&.name, valor: exemplo.valor.to_f }

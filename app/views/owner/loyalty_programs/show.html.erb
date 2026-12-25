@@ -224,13 +224,15 @@
     if (st.type === 'fixed') $('fp-fix').value = DATA.reward_value;
   }
   function money(v) { var n = Number(v); return (n % 1 ? n.toFixed(2) : String(n)).replace('.', ','); }
-  // A mesma frase que o servidor gera (LoyaltyProgram#gerar_descricao).
+  // A mesma frase que o servidor gera (LoyaltyProgram#premio).
   function descricao() {
-    if (st.type === 'percent') { var p = parseInt($('fp-pct').value, 10); return p > 0 ? p + '% de desconto na próxima visita' : ''; }
-    if (st.type === 'fixed') { var f = Number(String($('fp-fix').value).replace(',', '.')); return f > 0 ? 'R$ ' + money(f) + ' de desconto na próxima visita' : ''; }
-    if (st.type === 'free_service') { var sv = SERVICES.find(function (x) { return x.id === st.serviceId; }); return sv ? sv.title + ' grátis na próxima visita' : ''; }
+    if (st.type === 'percent') { var p = parseInt($('fp-pct').value, 10); return p > 0 ? p + '% de desconto' : ''; }
+    if (st.type === 'fixed') { var f = Number(String($('fp-fix').value).replace(',', '.')); return f > 0 ? 'R$ ' + money(f) + ' de desconto' : ''; }
+    if (st.type === 'free_service') { var sv = SERVICES.find(function (x) { return x.id === st.serviceId; }); return sv ? sv.title + ' grátis' : ''; }
     return $('fp-reward').value.trim();
   }
+  // Como fica no cartão de quem ainda está juntando (LoyaltyProgram#premio_no_cartao).
+  function noCartao(premio, v) { return st.type === 'gift' || !premio ? premio : premio + ' ao completar ' + v + (v === 1 ? ' visita' : ' visitas'); }
   function renderSvcs() {
     $('fp-svcs').innerHTML = SERVICES.length
       ? SERVICES.map(function (sv) { return '<button type="button" class="fp-svc" role="radio" aria-checked="' + (sv.id === st.serviceId) + '" data-svc="' + sv.id + '"><span class="fp-radio"></span><span class="fp-svc-t">' + esc(sv.title) + '</span><span class="fp-svc-p">R$ ' + money(sv.price) + '</span></button>'; }).join('')
@@ -266,7 +268,7 @@
     var filled = Math.floor(v * 0.6), shown = Math.min(v, 10), html = '';
     for (var i = 0; i < shown; i++) html += '<i class="' + (i < filled ? 'is-on' : '') + '">' + (i < filled ? fi('check', 13) : '') + '</i>';
     $('fp-prev-stamps').innerHTML = html;
-    $('fp-prev-reward').textContent = reward || 'Escolha a recompensa';
+    $('fp-prev-reward').textContent = noCartao(reward, v) || 'Escolha a recompensa';
     $('fp-prev-badge').textContent = filled + '/' + v;
     $('fp-prev-cap').textContent = filled + ' DE ' + v + ' VISITAS (EXEMPLO)' + (v > 10 ? ' · MOSTRANDO 10' : '');
     $('fp-card').classList.toggle('is-off', !st.active);
