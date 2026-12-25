@@ -37,7 +37,7 @@ module Client
     # Os cartões que aparecem na Fidelidade. Depois de usar o vale, o cartão
     # novo só aparece com o primeiro carimbo — vazio não tem o que mostrar.
     def cartoes_visiveis
-      cards = LoyaltyProgram.where(active: true).includes(:car_wash)
+      cards = LoyaltyProgram.where(active: true).includes(:car_wash, :reward_service)
                             .map { |lp| lp.cartao_para(current_user, historico: true) }
                             .select { |c| c[:visits_total].positive? }
       com_cartoes_completos(cards).reject { |c| c[:filled].zero? }
@@ -88,7 +88,7 @@ module Client
     def programas_perto(excluir_ids)
       programas = LoyaltyProgram.where(active: true, car_wash_id: CarWash.no_ar.select(:id))
                                 .where.not(car_wash_id: excluir_ids)
-                                .includes(:car_wash).to_a
+                                .includes(:car_wash, :reward_service).to_a
       lat = params[:latitude].presence&.to_f
       lng = params[:longitude].presence&.to_f
 
@@ -102,7 +102,7 @@ module Client
           address:            cw.endereco_curto,
           distance_km:        dist,
           visits_required:    lp.visits_required,
-          reward_description: lp.reward_description,
+          reward_description: lp.premio, # a tela já diz "A cada N visitas"
           created_at:         lp.created_at
         }
       end

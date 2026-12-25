@@ -18,19 +18,26 @@ class LoyaltyProgram < ApplicationRecord
   validates :valid_days,         numericality: { only_integer: true, greater_than: 0, less_than_or_equal_to: 365 }
   validate  :servico_do_lava_rapido, if: -> { reward_type == "free_service" }
 
-  # Nos tipos que o sistema calcula, a frase que o cliente vê sai da regra —
-  # não tem como o texto dizer uma coisa e o desconto ser outra.
-  before_validation :gerar_descricao
+  # A recompensa sai daqui, e só daqui, pra todas as telas do site e do app.
+  # Nos tipos que o sistema calcula ela vem da regra (o texto não tem como
+  # dizer uma coisa e o desconto ser outra); no brinde, é o que o dono escreveu.
+  #   premio           "Lavagem Simples grátis"
+  #   premio_no_cartao "Lavagem Simples grátis ao completar 5 visitas" (ainda juntando)
+  #   premio_ganho     "Lavagem Simples grátis na próxima visita" (já completou)
+  before_validation { self.reward_description = premio_calculado if premio_calculado }
 
-  def gerar_descricao
-    case reward_type
-    when "percent"
-      self.reward_description = "#{reward_value.to_f.round}% de desconto na próxima visita" if reward_value.present?
-    when "fixed"
-      self.reward_description = "R$ #{dinheiro(reward_value)} de desconto na próxima visita" if reward_value.present?
-    when "free_service"
-      self.reward_description = "#{reward_service.title} grátis na próxima visita" if reward_service
-    end
+  # Programas criados antes guardam no banco "… na próxima visita", que quem
+  # ainda está juntando lia como se já tivesse ganhado: vale a regra.
+  def reward_description = premio_calculado || super
+  alias premio reward_description
+
+  def premio_no_cartao
+    return premio unless premio_calculado
+    "#{premio} ao completar #{visits_required} #{visits_required == 1 ? 'visita' : 'visitas'}"
+  end
+
+  def premio_ganho
+    premio_calculado ? "#{premio} na próxima visita" : premio
   end
 
   # Cria o vale do cliente que completou o cartão no atendimento `appointment`.
@@ -46,7 +53,7 @@ class LoyaltyProgram < ApplicationRecord
       reward_value:          reward_type == "free_service" ? reward_service&.price : reward_value,
       reward_service_id:     reward_type == "free_service" ? reward_service_id : nil,
       reward_service_title:  reward_type == "free_service" ? reward_service&.title : nil,
-      description:           reward_description,
+      description:           premio_ganho,
       expires_at:            (Time.current + valid_days.days).in_time_zone("America/Sao_Paulo").end_of_day
     )
     avisar_vale(vale) if avisar
@@ -78,7 +85,7 @@ class LoyaltyProgram < ApplicationRecord
       car_wash_id:        car_wash_id,
       car_wash_name:      car_wash.name,
       car_wash_logo_url:  car_wash.logo_url,
-      reward_description: reward_description,
+      reward_description: completo ? premio_ganho : premio_no_cartao,
       visits_required:    meta,
       visits_total:       visitas,
       filled:             completo ? meta : ciclo,
@@ -93,6 +100,14 @@ class LoyaltyProgram < ApplicationRecord
   end
 
   private
+
+  def premio_calculado
+    case reward_type
+    when "percent"      then "#{reward_value.to_f.round}% de desconto" if reward_value.present?
+    when "fixed"        then "R$ #{dinheiro(reward_value)} de desconto" if reward_value.present?
+    when "free_service" then "#{reward_service.title} grátis" if reward_service
+    end
+  end
 
   # O cliente já usou o vale do cartão que completou por último: o cartão
   # do momento é o novo, ainda sem carimbo.

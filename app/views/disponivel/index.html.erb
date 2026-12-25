@@ -17,9 +17,7 @@
 <%= render "shared/loov_logos" %>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@1,9..144,600,100,1&display=swap">
 <script src="/vendor/feather-4.29.2.min.js"></script>
-<%# Leaflet (BSD-2) hospedado aqui; mapa do OpenStreetMap, sem chave de API. %>
-<link rel="stylesheet" href="/vendor/leaflet-1.9.4/leaflet.css">
-<script src="/vendor/leaflet-1.9.4/leaflet.js"></script>
+<%= render "shared/mapa_creme" %>
 
 <style>
   /* Menu do topo é translúcido; sobre o fundo escuro ele ficava cinza. */
@@ -87,7 +85,6 @@
   .dp-busca-nada { padding: 28px var(--pad) 80px; text-align: center; }
   .dp-busca-nada h3 { margin: 0 !important; font-family: 'Space Grotesk', sans-serif !important; font-weight: 600; font-size: 16px; letter-spacing: -0.2px; color: var(--cream) !important; }
   .dp-busca-nada p { margin: 6px auto 0; max-width: 42ch; font-size: 13px; line-height: 19px; color: #b5ae9f; }
-  .dp-pin.is-fora { background: var(--paper); color: var(--ash); opacity: .5; }
   .dp-card.is-hot { box-shadow: 0 0 0 2px var(--coral-500), 0 18px 32px rgba(0,0,0,.35); }
   .dp-stat b small { font-size: 15px; letter-spacing: 0; margin-right: 3px; font-weight: 600; }
   .dp-when { color: var(--coral-500); font-weight: 600; }
@@ -96,10 +93,22 @@
      alterna com o botão flutuante "Mapa"/"Lista". */
   .dp-split { position: relative; }
   .dp-mapcol { display: none; }
-  /* isolation: as camadas do Leaflet ficam dentro do mapa, abaixo do menu. */
-  .dp-map { position: relative; z-index: 0; isolation: isolate; width: 100%; height: 100%; border-radius: 24px; overflow: hidden; background: #e9e5dc; }
-  .dp-map .leaflet-tile-pane { filter: grayscale(.85) sepia(.18) brightness(1.04) contrast(.92); }
-  .dp-map .leaflet-control-attribution { font-size: 10px; background: rgba(250,250,246,.85); }
+  /* isolation: os pinos ficam dentro do mapa, abaixo do menu. */
+  .dp-map { position: relative; z-index: 0; isolation: isolate; width: 100%; height: 100%; border-radius: 24px; overflow: hidden; background: #f1ece1; }
+  .dp-map.maplibregl-map { font: inherit; }
+  .dp-map .maplibregl-ctrl-top-left, .dp-map .maplibregl-ctrl-top-right { z-index: 1100; }
+  .dp-map .maplibregl-ctrl-top-left .maplibregl-ctrl { margin: 14px 0 0 14px; }
+  .dp-map .maplibregl-ctrl-attrib { padding: 2px 8px; border-radius: 8px; background: rgba(255,255,255,.75); font-size: 11px; line-height: 1.5; color: var(--graphite); }
+  @media (max-width: 480px) { .dp-map .maplibregl-ctrl-attrib { max-width: calc(100vw - 150px); font-size: 10px; } }
+  .dp-map .maplibregl-ctrl-top-right .maplibregl-ctrl { margin: 14px 14px 0 0; }
+  .dp-map .maplibregl-ctrl-group { border-radius: 14px; overflow: hidden; background: var(--cream); box-shadow: 0 8px 20px rgba(40,35,28,.16); }
+  .dp-map .maplibregl-ctrl-group button { width: 46px; height: 44px; }
+  .dp-map .maplibregl-ctrl-group button + button { border-top: 1px solid var(--stone); }
+  /* O pino nasce no ponto exato e o balão sobe a partir dele. */
+  .dp-pin-wrap { width: 0; height: 0; z-index: 1; }
+  .dp-pin-wrap:hover { z-index: 1000 !important; }
+  .dp-pin-wrap:focus-visible { outline: 0; }
+  .dp-pin-wrap:focus-visible .dp-pin { outline: 2px solid var(--coral-500); outline-offset: 2px; }
   .dp-pin { transform: translate(-50%, -100%); display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; padding: 6px 11px; border-radius: 99px; background: var(--paper); color: var(--ink); font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 13px; letter-spacing: -0.2px; box-shadow: 0 4px 14px rgba(26,22,18,.28); border: 1px solid rgba(26,22,18,.08); cursor: pointer; transition: transform .15s, background .15s, color .15s; }
   .dp-pin::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 10px; height: 10px; background: inherit; transform: translateX(-50%) rotate(45deg); border-right: 1px solid rgba(26,22,18,.08); border-bottom: 1px solid rgba(26,22,18,.08); border-radius: 0 0 2px 0; }
   .dp-pin.is-hot { background: var(--coral-500); color: var(--cream); transform: translate(-50%, -100%) scale(1.12); z-index: 1000; }
@@ -501,6 +510,10 @@
   .dp-toast.is-on { opacity: 1; transform: translate(-50%, 0); }
   .dp-toast.is-err { color: var(--rose-500); }
 
+  /* Sem WebGL ou com o servidor do mapa fora: a lista ocupa a tela toda. */
+  .dp.sem-mapa .dp-split { display: block !important; }
+  .dp.sem-mapa .dp-mapcol, .dp.sem-mapa .dp-maptoggle { display: none !important; }
+
   /* ── Responsivo ───────────────────────────────────────────────────────── */
   @media (min-width: 640px) {
     .dp-list { grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 18px; }
@@ -853,47 +866,69 @@
   }
 
   // ── mapa ─────────────────────────────────────────────────────────────────
-  var map = null, pins = {}, meMarker = null, fitted = false;
+  // O Mapa Creme (shared/_mapa_creme), o mesmo do Perto de você.
+  var map = null, criando = false, pins = {}, meMarker = null, enquadrado = null;
   var wideMap = window.matchMedia('(min-width: 1100px)');
   function mapVisible() { return wideMap.matches || $('dp').classList.contains('map-mode'); }
+  function ponto(cw) { var lat = parseFloat(cw.latitude), lng = parseFloat(cw.longitude); return isNaN(lat) || isNaN(lng) ? null : [lng, lat]; }
+  function precoPino(it) { var p = itemMinPrice(it); return isFinite(p) ? 'R$ ' + (Math.round(p) === p ? p : money(p, 2)) : it.car_wash.name; }
+  function semMapa() {
+    map = null; criando = false; pins = {}; meMarker = null;
+    if ($('dp').classList.contains('map-mode')) toggleMapMode();
+    $('dp').classList.add('sem-mapa');
+  }
+  function criaMapa() {
+    if (criando) return;
+    criando = true;
+    var c = state.coords;
+    LoovMapa.cria($('dp-map'), { center: [c.longitude, c.latitude], zoom: 12.5 }, function (m) {
+      if (!m) { semMapa(); return; }
+      map = m; criando = false; renderMap(validItems());
+    }, semMapa);
+  }
+  function criaPino(id) {
+    var el = document.createElement('div');
+    el.className = 'dp-pin-wrap'; el.tabIndex = 0; el.setAttribute('role', 'button');
+    el.innerHTML = '<div class="dp-pin" data-pin="' + id + '"></div>';
+    var pino = { el: el, it: null, marca: new maplibregl.Marker({ element: el, anchor: 'top-left' }) };
+    el.addEventListener('click', function (e) { e.stopPropagation(); openSheet(pino.it); });
+    el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openSheet(pino.it); } });
+    el.addEventListener('mouseover', function () { hot(id, true); });
+    el.addEventListener('mouseout', function () { hot(id, false); });
+    return pino;
+  }
   function renderMap(valid) {
-    if (!window.L || !mapVisible()) return;
-    if (!map) {
-      map = L.map('dp-map', { zoomControl: true, attributionControl: true, scrollWheelZoom: true });
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19, attribution: '&copy; OpenStreetMap'
-      }).addTo(map);
-    }
-    Object.keys(pins).forEach(function (k) { map.removeLayer(pins[k]); }); pins = {};
-    var pts = [];
-    valid.forEach(function (it) {
-      var cw = it.car_wash, lat = parseFloat(cw.latitude), lng = parseFloat(cw.longitude);
-      if (isNaN(lat) || isNaN(lng)) return;
-      var p = itemMinPrice(it);
-      var fora = state.buscando && !bateBusca(it);
-      var html = '<div class="dp-pin' + (fora ? ' is-fora' : '') + '" data-pin="' + cw.id + '">' + (isFinite(p) ? 'R$ ' + (Math.round(p) === p ? p : money(p, 2)) : esc(cw.name)) + '</div>';
-      var m = L.marker([lat, lng], { icon: L.divIcon({ html: html, className: 'dp-pin-wrap', iconSize: null }), keyboard: true, title: cw.name, riseOnHover: true });
-      m.on('click', function () { openSheet(it); });
-      m.on('mouseover', function () { hot(cw.id, true); });
-      m.on('mouseout', function () { hot(cw.id, false); });
-      m.addTo(map); pins[cw.id] = m; pts.push([lat, lng]);
+    if (!state.coords || !mapVisible() || $('dp').classList.contains('sem-mapa')) return;
+    if (!map) { criaMapa(); return; }
+    // Buscando, o mapa mostra só o que a lista mostra.
+    var procura = state.buscando && normaliza(state.busca.trim());
+    var naTela = (procura ? valid.filter(bateBusca) : valid).filter(function (it) { return ponto(it.car_wash); });
+    var ids = naTela.map(function (it) { return String(it.car_wash.id); });
+    Object.keys(pins).forEach(function (id) { if (ids.indexOf(id) === -1) { pins[id].marca.remove(); delete pins[id]; } });
+    naTela.forEach(function (it) {
+      var cw = it.car_wash, novo = !pins[cw.id], pino = pins[cw.id] || (pins[cw.id] = criaPino(cw.id)), txt = precoPino(it);
+      pino.it = it;
+      if (pino.txt !== txt) { pino.txt = txt; pino.el.firstChild.textContent = txt; pino.el.setAttribute('aria-label', cw.name + ', ' + txt); pino.el.title = cw.name; }
+      pino.marca.setLngLat(ponto(cw)); if (novo) pino.marca.addTo(map);
     });
-    if (state.coords) {
-      var me = [state.coords.latitude, state.coords.longitude];
-      if (!meMarker) meMarker = L.marker(me, { icon: L.divIcon({ html: '<div class="dp-me"></div>', className: '', iconSize: [18, 18], iconAnchor: [9, 9] }), interactive: false, keyboard: false }).addTo(map);
-      else meMarker.setLatLng(me);
-      pts.push(me);
-    }
-    // Enquadra depois do mapa ter tamanho real — calculado com o container
-    // ainda sem layout, o zoom saía fechado e mostrava 2 de 20 pinos.
-    // Só conta como enquadrado com pinos: o primeiro desenho acontece ainda
-    // carregando, só com a posição do cliente.
-    if (!fitted && Object.keys(pins).length) {
-      fitted = true;
-      requestAnimationFrame(function () { map.invalidateSize(); map.fitBounds(pts, { padding: [56, 56], maxZoom: 15 }); });
-    } else {
-      setTimeout(function () { map.invalidateSize(); }, 50);
-    }
+    var eu = [state.coords.longitude, state.coords.latitude];
+    if (!meMarker) {
+      var me = document.createElement('div'); me.className = 'dp-me'; me.style.pointerEvents = 'none';
+      meMarker = new maplibregl.Marker({ element: me }).setLngLat(eu).addTo(map);
+    } else meMarker.setLngLat(eu);
+    // Enquadra quando aparecem os primeiros pinos e quando a busca muda o que
+    // está na tela. A atualização de minuto em minuto não mexe no mapa que a
+    // pessoa arrastou.
+    var quadro = procura ? ids.slice().sort().join() : 'todos';
+    if (!ids.length || quadro === enquadrado) return;
+    var primeira = enquadrado === null; enquadrado = quadro;
+    requestAnimationFrame(function () {
+      if (!map) return;
+      map.resize();
+      var b = new maplibregl.LngLatBounds(eu, eu);
+      naTela.forEach(function (it) { b.extend(ponto(it.car_wash)); });
+      map.fitBounds(b, { padding: { top: 90, bottom: 56, left: 60, right: 76 }, maxZoom: 14.5, animate: !primeira });
+    });
   }
   // Card ↔ pino: passar por um acende o outro.
   function hot(id, on) {
@@ -907,7 +942,7 @@
     $('dp-maptoggle-txt').textContent = on ? 'Lista' : 'Mapa';
     $('dp-maptoggle-ic').innerHTML = icon(on ? 'list' : 'map', 16);
     window.scrollTo(0, 0);
-    fitted = false;
+    enquadrado = null;
     renderMap(validItems());
   }
 

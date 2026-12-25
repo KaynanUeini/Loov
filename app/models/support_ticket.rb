@@ -16,6 +16,28 @@ class SupportTicket < ApplicationRecord
 
   STATUSES = %w[open in_progress resolved].freeze
 
+  # agent_draft guarda a resposta sugerida pela IA e também recados internos:
+  # o motivo de ela não ter sugerido nada, a escalação e o cancelamento
+  # pendente. Recado não é resposta: nunca vai pro cliente. Texto novo gravado
+  # em agent_draft que não seja resposta precisa começar com um destes.
+  RECADOS_INTERNOS = ["[A IA ", "[A resposta da IA ", "[Erro ao gerar ", "[Escalado:", "pending_cancel:"].freeze
+
+  scope :com_rascunho, -> {
+    RECADOS_INTERNOS.reduce(where.not(agent_draft: [nil, ""]).where(agent_sent: false)) do |q, inicio|
+      q.where.not("support_tickets.agent_draft LIKE ?", "#{sanitize_sql_like(inicio)}%")
+    end
+  }
+
+  def self.recado_interno?(texto) = texto.to_s.strip.start_with?(*RECADOS_INTERNOS)
+
+  # nil | "recado" (não é resposta) | "completar" (a IA deixou [entre
+  # colchetes] o que a equipe precisa preencher) | "pronto".
+  def tipo_do_rascunho
+    return nil if agent_draft.blank?
+    return "recado" if self.class.recado_interno?(agent_draft)
+    agent_draft.match?(/\[[^\]]+\]/) ? "completar" : "pronto"
+  end
+
   validates :category, inclusion: { in: CATEGORIES }
   validates :status,   inclusion: { in: STATUSES }
 

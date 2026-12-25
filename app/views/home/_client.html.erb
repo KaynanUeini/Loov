@@ -1015,14 +1015,27 @@
   }
 
   // ── Render: busca ─────────────────────────────────────────────────────────
+  var BUSCA_COMUNS = ['lava', 'rapido', 'rapidos', 'jato', 'lavagem', 'car', 'wash', 'auto', 'carro', 'para', 'com', 'dos', 'das'];
   function searchResults() {
     var q = normalize(state.search.trim());
     if (!q) return [];
     var svc = q.length >= 5; // "lava" bateria em todo mundo
-    return state.shops.filter(function (cw) {
-      return normalize(cw.name).indexOf(q) !== -1 || normalize(cw.bairro).indexOf(q) !== -1 ||
-        (svc && (cw.services || []).some(function (s) { return normalize(s.title).indexOf(q) !== -1 || normalize(s.category).indexOf(q) !== -1; }));
-    }).slice(0, 15);
+    function bate(cw, t, comServico) {
+      return normalize(cw.name).indexOf(t) !== -1 || normalize(cw.bairro).indexOf(t) !== -1 ||
+        (comServico && (cw.services || []).some(function (s) { return normalize(s.title).indexOf(t) !== -1 || normalize(s.category).indexOf(t) !== -1; }));
+    }
+    var frase = state.shops.filter(function (cw) { return bate(cw, q, svc); });
+    // Mais de uma palavra: também quem tem todas, em qualquer ordem ("dimax
+    // vila yara"). Se ninguém tem, quem tem alguma: "estética automotiva"
+    // acha as "Auto Estética". As palavras de quase todo nome não contam.
+    var termos = q.split(/[^a-z0-9]+/).filter(function (t) { return t.length >= 3 && BUSCA_COMUNS.indexOf(t) === -1; });
+    if (!termos.length || q.indexOf(' ') === -1) return frase.slice(0, 15);
+    var todas = state.shops.filter(function (cw) {
+      return frase.indexOf(cw) === -1 && termos.every(function (t) { return bate(cw, t, t.length >= 5); });
+    });
+    var achados = frase.concat(todas);
+    if (!achados.length) achados = state.shops.filter(function (cw) { return termos.some(function (t) { return bate(cw, t, t.length >= 5); }); });
+    return achados.slice(0, 15);
   }
   function resultRow(shop, removable) {
     var sub = shop.bairro ? 'Lava-rápido · ' + shop.bairro : (shop.cidade ? 'Lava-rápido · ' + shop.cidade : 'Lava-rápido');

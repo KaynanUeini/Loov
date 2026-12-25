@@ -243,7 +243,7 @@ class CeoAssistantService
       .to_f.round(1) rescue 0
 
     # Rascunhos do agente pendentes
-    agent_drafts_pending = SupportTicket.where.not(agent_draft: nil).where(agent_sent: false).count
+    agent_drafts_pending = SupportTicket.com_rascunho.count
 
     {
       total_tickets:         total_tickets,

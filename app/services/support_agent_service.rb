@@ -122,7 +122,9 @@ class SupportAgentService
 
   def approve_and_send!(admin_user, custom_body = nil)
     body = custom_body.presence || @ticket.agent_draft
-    return false if body.blank?
+    return false if body.blank? || SupportTicket.recado_interno?(body)
+    # Rascunho com [lacuna] só sai depois de completado (custom_body).
+    return false if custom_body.blank? && @ticket.tipo_do_rascunho != "pronto"
     ActiveRecord::Base.transaction do
       @ticket.messages.create!(user: admin_user, body: body, from_admin: true)
       @ticket.update_columns(status: "in_progress", agent_sent: true, updated_at: Time.current)
