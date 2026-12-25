@@ -1,37 +1,59 @@
-<div class="loov-center-page">
-  <div class="loov-center-card">
-    <div class="loov-eyebrow"><span class="dot"></span>NOVA SENHA</div>
-    <h1 class="loov-h1" style="font-size:clamp(28px,4.5vw,38px);">
-      Criar uma <span class="accent">nova senha</span>.
-    </h1>
-    <p class="loov-lead">
-      Defina sua nova senha e recupere o acesso à sua conta.
-    </p>
+<%# Nova senha (link do e-mail): o mesmo desenho do Entrar. %>
+<%= render "devise/shared/lx_estilo" %>
 
-    <%= form_for(resource, as: resource_name, url: password_path(resource_name), html: { method: :put, style: "text-align:left;" }) do |f| %>
-      <%= render "devise/shared/error_messages", resource: resource %>
-      <%= f.hidden_field :reset_password_token %>
+<div class="lx-login">
+  <%= render "devise/shared/lx_marca" %>
 
-      <div class="loov-field">
-        <%= f.label :password, "Nova senha", class: "loov-label" %>
-        <%= f.password_field :password, autofocus: true, autocomplete: "new-password",
-            class: "loov-input", placeholder: "••••••••" %>
-        <% if @minimum_password_length %>
-          <div class="loov-help">Mínimo <%= @minimum_password_length %> caracteres.</div>
-        <% end %>
+  <section class="lx-panel">
+    <canvas class="curvas" data-curvas="claro"></canvas>
+    <div class="lx-form-wrap">
+      <h2 class="lx-title">Crie outra senha.</h2>
+      <p class="lx-sub">Depois é só entrar com ela.</p>
+
+      <%= render "devise/shared/flash" %>
+      <% if resource.errors.any? %>
+        <div class="loov-auth-flash loov-auth-flash--erro" role="alert">
+          <span class="loov-auth-flash-icon" aria-hidden="true">!</span>
+          <span><% if resource.errors.include?(:reset_password_token) %>Este link venceu ou já foi usado. <%= link_to "Peça outro", new_password_path(resource_name), style: "color:inherit;font-weight:600;text-decoration:underline" %>.<% else %><%= resource.errors.full_messages.to_sentence %><% end %></span>
+        </div>
+      <% end %>
+
+      <%= form_for(resource, as: resource_name, url: password_path(resource_name), html: { method: :put, id: "lx-senha-form" }) do |f| %>
+        <%= f.hidden_field :reset_password_token %>
+
+        <div class="lx-field">
+          <%= f.label :password, "Nova senha", class: "lx-label" %>
+          <%= f.password_field :password, autofocus: true, autocomplete: "new-password", required: true,
+                class: "lx-input", placeholder: @minimum_password_length ? "Pelo menos #{@minimum_password_length} caracteres" : "Nova senha" %>
+        </div>
+
+        <div class="lx-field">
+          <%= f.label :password_confirmation, "Repita a senha", class: "lx-label" %>
+          <%= f.password_field :password_confirmation, autocomplete: "new-password", required: true,
+                class: "lx-input", placeholder: "A mesma senha" %>
+        </div>
+
+        <button type="submit" class="lx-submit" style="margin-top:8px">
+          <span class="lx-spin" aria-hidden="true"></span>
+          <span class="lx-submit-label">Salvar nova senha</span>
+          <svg class="lx-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+        </button>
+      <% end %>
+
+      <div class="lx-alt">
+        <span>Lembrou a antiga?</span>
+        <%= link_to "Voltar para Entrar", new_session_path(resource_name) %>
       </div>
-
-      <div class="loov-field">
-        <%= f.label :password_confirmation, "Confirmar senha", class: "loov-label" %>
-        <%= f.password_field :password_confirmation, autocomplete: "new-password",
-            class: "loov-input", placeholder: "Repita a senha" %>
-      </div>
-
-      <%= f.submit "Alterar senha", class: "loov-btn-primary loov-btn-block loov-btn-lg", style: "margin-top:12px;" %>
-    <% end %>
-
-    <div class="loov-footer-row">
-      <%= render "devise/shared/links" %>
     </div>
-  </div>
+  </section>
 </div>
+
+<script>
+  // Trava contra duplo clique; volta ao normal se a página vier do cache.
+  (function () {
+    var form = document.getElementById('lx-senha-form'), btn = form && form.querySelector('.lx-submit');
+    if (!btn) return;
+    form.addEventListener('submit', function () { if (form.checkValidity()) btn.classList.add('is-loading'); });
+    window.addEventListener('pageshow', function () { btn.classList.remove('is-loading'); });
+  })();
+</script>

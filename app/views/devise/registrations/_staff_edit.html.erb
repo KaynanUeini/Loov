@@ -106,7 +106,7 @@
       Atendente sai da equipe e a conta fica anônima. %>
   <%= render "devise/registrations/account_security", security_errors: security_errors, danger: (dono ? {
         title: "Excluir minha conta e o lava-rápido",
-        text: "Como há clientes com horário marcado e pagamentos do Last Minute, a exclusão é feita pela equipe Loov. Ao pedir, abrimos uma conversa no Suporte e avisamos quando estiver concluída.",
+        text: "Como a conta guarda a agenda, os pagamentos e o histórico do lava-rápido, a exclusão é feita pela equipe Loov. Ao pedir, abrimos uma conversa no Suporte e avisamos quando estiver concluída.",
         ask: "Pedir exclusão da conta", confirm: "Sim, pedir a exclusão" } : {
         title: "Excluir minha conta",
         text: "Seus dados pessoais são apagados e você sai da equipe do lava-rápido. Não dá pra desfazer.",
@@ -170,7 +170,12 @@
     .then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; })
     .then(function (list) {
       var n = Array.isArray(list) ? list.filter(function (x) { return !x.read; }).length : 0;
-      if (!n) return;
+      if (!n) {
+        // Já lida não é resolvida: aprovação e contestação seguem esperando.
+        var e = Array.isArray(list) ? list.filter(function (x) { return x.type === 'pending_change' || x.type === 'nao_atendido'; }).length : 0;
+        if (e) $('st-notif-sub').textContent = e + (e > 1 ? ' esperam' : ' espera') + ' sua resposta';
+        return;
+      }
       $('st-notif-sub').textContent = n + ' não lida' + (n > 1 ? 's' : '');
       var b = $('st-notif-badge'); b.textContent = n > 9 ? '9+' : n; b.classList.remove('is-off');
     });

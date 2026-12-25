@@ -1,7 +1,7 @@
 <%#
   Agendamentos — porte do OwnerAgendamentosScreen do app.
 
-  Mesmos dados e filtros do app (Hoje · 7 dias · 30 dias, agrupado por dia,
+  Mesmos dados e filtros do app, mais Anteriores (Hoje · 7 dias · 30 dias, agrupado por dia,
   detalhe do agendamento). No desktop a largura sobra, então vira lista +
   painel de detalhe fixo ao lado, o par mestre-detalhe do Mail e da fila do
   Spotify: escolher um card não tira o dono da lista. Sem nada escolhido, o
@@ -100,6 +100,10 @@
   .ag-card:hover { border-color: var(--coral-300); }
   .ag-card:focus-visible { outline: 2px solid var(--coral-500); outline-offset: 2px; }
   .ag-card.sel { border-color: var(--coral-500); box-shadow: 0 0 0 3px rgba(220,120,82,.12); }
+  .ag-tag.off { background: transparent; border: 1px solid var(--stone); color: var(--graphite); }
+  .ag-mais { width: 100%; height: 46px; margin-top: 6px; border-radius: 99px; border: 1.5px solid var(--ink); background: transparent; color: var(--ink); font: 600 14px 'Inter', sans-serif; cursor: pointer; }
+  .ag-mais:hover { background: var(--sand); }
+  .ag-mais:disabled { opacity: .5; cursor: default; }
   .ag-card.past { opacity: .55; }
   .ag-card.past:hover, .ag-card.past.sel { opacity: 1; }
   .ag-tc {
@@ -213,7 +217,7 @@
   }
   @media (max-width: 640px) {
     .ag-seg { width: 100%; }
-    .ag-seg button { flex: 1; }
+    .ag-seg button { flex: 1; padding-left: 8px; padding-right: 8px; white-space: nowrap; }
     .ag-search kbd { display: none; }
   }
 </style>
@@ -223,6 +227,7 @@
     <div class="ag-head">
       <div><%= render "shared/page_head", back_href: voltar_do_dono, back_id: "ag-back", eyebrow: "Agenda", title: "Agendamentos" %></div>
       <div class="ag-seg" role="group" aria-label="Período">
+        <button type="button" data-days="ant" aria-pressed="false">Anteriores</button>
         <button type="button" data-days="1" aria-pressed="true">Hoje</button>
         <button type="button" data-days="7" aria-pressed="false">7 dias</button>
         <button type="button" data-days="30" aria-pressed="false">30 dias</button>
@@ -264,7 +269,8 @@
   const startMs = a => new Date(a.scheduled_at).getTime();
   const endMs = a => startMs(a) + (a.service_duration || 0) * 60000;
 
-  const st = { days: 1, groups: [], total: 0, loading: true, q: '', sel: null, details: {}, detLoading: null };
+  // `ant`: a aba Anteriores (o que já passou), de 30 em 30 dias.
+  const st = { days: 1, ant: false, antDays: 30, resumo: {}, mais: false, buscandoMais: false, groups: [], total: 0, loading: true, q: '', sel: null, details: {}, detLoading: null };
 
   function fmtDayLong(iso) {
     const [y, m, d] = iso.split('-').map(Number);
@@ -297,6 +303,16 @@
 
   // ── Números ───────────────────────────────────────────────────────────
   function renderStats() {
+    if (st.ant) {
+      const r = st.resumo || {}, v = x => st.loading ? '—' : x;
+      const ultimos = `nos últimos ${st.antDays} dias`;
+      document.getElementById('ag-stats').innerHTML = `
+        <div class="ag-stat"><div class="ag-mono">Atendidos</div>
+          <div class="ag-stat-v">${v(r.attended || 0)}</div><div class="ag-stat-s">${ultimos}</div>${!st.loading && r.services_total != null ? `<div class="ag-stat-s">${brl(r.services_total)} em serviços</div>` : ''}</div>
+        <div class="ag-stat"><div class="ag-mono">Não vieram</div>
+          <div class="ag-stat-v">${v(r.no_show || 0)}</div><div class="ag-stat-s">${ultimos}</div></div>`;
+      return;
+    }
     const list = allAppts();
     const sum = list.reduce((n, a) => n + (a.price || 0), 0);
     const period = st.days === 1 ? 'hoje' : `nos próximos ${st.days} dias`;
@@ -311,13 +327,15 @@
 
   // ── Lista ─────────────────────────────────────────────────────────────
   function card(a) {
-    const past = endMs(a) < Date.now() && a.status !== 'pending_acceptance';
-    const due = dueAt(a);
+    const past = !st.ant && endMs(a) < Date.now() && a.status !== 'pending_acceptance';
+    const due = st.ant ? null : dueAt(a);
     let tags = '';
     if (a.walk_in) tags += `<span class="ag-tag">AVULSO</span>`;
     if (isLM(a)) tags += `<span class="ag-zap" title="Last Minute">${ic('zap', 11)}</span>`;
     if (a.status === 'pending_acceptance') tags += `<span class="ag-tag wait">AGUARDANDO ACEITE</span>`;
     if (a.status === 'attended') tags += `<span class="ag-tag done">${ic('check', 11)}ATENDIDO</span>`;
+    if (a.status === 'no_show') tags += `<span class="ag-tag off">NÃO VEIO</span>`;
+    if (st.ant && a.status === 'confirmed') tags += `<span class="ag-tag wait">SEM RESPOSTA</span>`;
     return `
       <button type="button" class="ag-card${st.sel === a.id ? ' sel' : ''}${past ? ' past' : ''}" data-id="${a.id}"
               aria-label="${esc(a.time)}, ${esc(a.client_name)}, ${esc(a.service_title)}">
@@ -337,6 +355,13 @@
     const el = document.getElementById('ag-list');
     if (st.loading) { el.innerHTML = '<div class="ag-skel"></div>'.repeat(4); return; }
     const groups = visibleGroups();
+    const mais = st.ant && st.mais ? `<button type="button" class="ag-mais" data-mais ${st.buscandoMais ? 'disabled' : ''}>${st.buscandoMais ? 'Buscando…' : 'Ver mais antigos'}</button>` : '';
+    if (!groups.length && st.ant) {
+      el.innerHTML = `<div class="ag-empty"><div class="ag-empty-i">${ic(st.q ? 'search' : 'calendar', 28)}</div>
+        <b>${st.q ? 'Nada encontrado' : 'Nenhum atendimento'}</b>
+        <span>${st.q ? `Nenhum cliente ou serviço com "${esc(st.q)}" nos últimos ${st.antDays} dias.` : `Nada passou pela agenda nos últimos ${st.antDays} dias.`}</span></div>${mais}`;
+      return;
+    }
     if (!groups.length) {
       const period = st.days === 1 ? 'para hoje' : `nos próximos ${st.days} dias`;
       el.innerHTML = `<div class="ag-empty"><div class="ag-empty-i">${ic(st.q ? 'search' : 'calendar', 28)}</div>
@@ -349,10 +374,14 @@
       return `<section class="ag-day">
         <div class="ag-day-h"><span class="ag-day-l">${esc(g.label)}</span>
           <span class="ag-day-d">${esc(fmtDayLong(g.date))}</span>
-          <span class="ag-day-c">${g.count} · ${brl(sum)}</span></div>
+          <span class="ag-day-c">${st.ant ? resumoDia(g.appointments) : `${g.count} · ${brl(sum)}`}</span></div>
         ${g.appointments.map(card).join('')}
       </section>`;
-    }).join('');
+    }).join('') + mais;
+  }
+  function resumoDia(l) {
+    const a = l.filter(x => x.status === 'attended').length, f = l.filter(x => x.status === 'no_show').length, s = l.length - a - f;
+    return [a && `${a} ${a === 1 ? 'atendido' : 'atendidos'}`, f && `${f} ${f === 1 ? 'falta' : 'faltas'}`, s && `${s} sem resposta`].filter(Boolean).join(' · ');
   }
 
   // ── Detalhe ───────────────────────────────────────────────────────────
@@ -390,7 +419,7 @@
         ${d.commission_amount ? `<div class="ag-vr"><span>Taxa Loov · 5% do total</span><b>− ${brl(d.commission_amount)}</b></div>
         ${d.taxa_pagamento ? `<div class="ag-vr"><span>Taxa do pagamento · ${d.metodo_pagamento === 'pix' ? 'Pix' : 'cartão'}</span><b>− ${brl(d.taxa_pagamento)}</b></div>` : ''}
         <div class="ag-vr"><span>Fica com você do app</span><b>${brl(Math.max(0, Number(d.prepayment_amount || 0) - Number(d.commission_amount) - Number(d.taxa_pagamento || 0)))}</b></div>` : ''}
-        ${due != null ? `<div class="ag-vr due"><span>A receber na loja</span><b>${brl(due)}</b></div>` : ''}
+        ${due != null && a.status !== 'no_show' ? `<div class="ag-vr due"><span>${a.status === 'attended' ? 'Pago na loja' : 'A receber na loja'}</span><b>${brl(due)}</b></div>` : ''}
       </div>
       <div class="ag-block">
         <div class="ag-fl">${ic('tag', 11)}TIPO</div>
@@ -399,6 +428,7 @@
           ${a.walk_in ? `<span class="ag-pill">AVULSO</span>` : ''}
           ${a.status === 'pending_acceptance' ? `<span class="ag-pill">AGUARDANDO ACEITE</span>` : ''}
           ${a.status === 'attended' ? `<span class="ag-pill">ATENDIDO</span>` : ''}
+          ${a.status === 'no_show' ? `<span class="ag-pill">NÃO VEIO</span>` : ''}
         </div>
       </div>
       ${!sheet && desktop() ? `<div class="ag-det-hint">Use ↑ ↓ para percorrer a lista</div>` : ''}`;
@@ -410,6 +440,11 @@
     if (st.loading) { side.innerHTML = '<div class="ag-skel" style="height:320px;margin:0"></div>'; return; }
     const list = allAppts();
     const a = list.find(x => x.id === st.sel) || (st.sel == null ? nextAppt() : null);
+    if (!a && st.ant) {
+      side.innerHTML = `<div class="ag-empty" style="padding:32px 8px"><div class="ag-empty-i">${ic('list', 26)}</div>
+        <b>${list.length ? 'Escolha um atendimento' : 'Nada por aqui'}</b><span>${list.length ? 'Clique em um da lista para ver o serviço e os valores.' : 'Os atendimentos feitos e as faltas aparecem aqui.'}</span></div>`;
+      return;
+    }
     if (!a) {
       side.innerHTML = `<div class="ag-empty" style="padding:32px 8px"><div class="ag-empty-i">${ic('sun', 26)}</div>
         <b>Agenda livre</b><span>Nada pela frente ${st.days === 1 ? 'hoje' : `nos próximos ${st.days} dias`}.</span></div>`;
@@ -458,30 +493,33 @@
     const my = ++seq;
     if (!silent) { st.loading = true; renderAll(); }
     try {
-      const r = await fetch(`/owner/car_wash_appointments?days=${st.days}`, { headers: { Accept: 'application/json' } });
+      const r = await fetch(`/owner/car_wash_appointments?${st.ant ? `ver=anteriores&days=${st.antDays}` : `days=${st.days}`}`, { headers: { Accept: 'application/json' } });
       const data = await r.json();
       if (my !== seq) return;
       st.groups = Array.isArray(data.groups) ? data.groups : [];
       st.total = data.total || 0;
+      st.resumo = data.summary || {}; st.mais = !!data.has_more;
       if (st.sel && !allAppts().some(a => a.id === st.sel)) st.sel = null;
     } catch {
       if (my !== seq) return;
       if (!silent) { st.groups = []; st.total = 0; }
     }
-    st.loading = false;
+    st.loading = false; st.buscandoMais = false;
     renderAll();
   }
 
   // ── Eventos ───────────────────────────────────────────────────────────
   document.querySelector('.ag-seg').addEventListener('click', e => {
     const b = e.target.closest('[data-days]'); if (!b) return;
-    st.days = Number(b.dataset.days); st.sel = null;
+    st.ant = b.dataset.days === 'ant'; st.antDays = 30; st.sel = null;
+    if (!st.ant) st.days = Number(b.dataset.days);
     document.querySelectorAll('.ag-seg button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
-    try { history.replaceState(null, '', st.days === 1 ? location.pathname : `?days=${st.days}`); } catch {}
+    try { history.replaceState(null, '', st.ant ? '?ver=anteriores' : st.days === 1 ? location.pathname : `?days=${st.days}`); } catch {}
     load();
   });
 
   document.getElementById('ag-list').addEventListener('click', e => {
+    if (e.target.closest('[data-mais]')) { st.antDays = Math.min(365, st.antDays + 30); st.buscandoMais = true; renderList(); load(true); return; }
     const c = e.target.closest('.ag-card'); if (!c) return;
     const id = Number(c.dataset.id);
     if (desktop()) {
@@ -513,7 +551,7 @@
       const ids = visibleGroups().flatMap(g => g.appointments.map(a => a.id));
       if (!ids.length) return;
       e.preventDefault();
-      const cur = st.sel ?? nextAppt()?.id;
+      const cur = st.sel ?? (st.ant ? null : nextAppt()?.id);
       let i = ids.indexOf(cur);
       i = i < 0 ? 0 : Math.min(ids.length - 1, Math.max(0, i + (e.key === 'ArrowDown' ? 1 : -1)));
       st.sel = ids[i]; renderList(); renderSide();
@@ -528,8 +566,12 @@
   });
 
   // ── Início ────────────────────────────────────────────────────────────
+  if (new URLSearchParams(location.search).get('ver') === 'anteriores') {
+    st.ant = true;
+    document.querySelectorAll('.ag-seg button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.days === 'ant')));
+  }
   const qd = Number(new URLSearchParams(location.search).get('days'));
-  if ([1, 7, 30].includes(qd)) {
+  if (!st.ant && [1, 7, 30].includes(qd)) {
     st.days = qd;
     document.querySelectorAll('.ag-seg button').forEach(x => x.setAttribute('aria-pressed', String(Number(x.dataset.days) === qd)));
   }

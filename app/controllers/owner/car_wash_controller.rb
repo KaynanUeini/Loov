@@ -319,10 +319,13 @@ module Owner
         "numero" => "o número", "bairro" => "o bairro", "cidade" => "a cidade",
         "uf" => "a UF", "address" => "o endereço",
         "capacity_per_slot" => "a capacidade",
-        "latitude" => "a latitude", "longitude" => "a longitude",
       }
 
-      before[:scalars].each do |k, v_old|
+      # O pino do mapa é uma mudança só, sem latitude e longitude em número.
+      pino = %w[latitude longitude]
+      changes << { kind: :pin_moved } if before[:scalars].slice(*pino) != after[:scalars].slice(*pino)
+
+      before[:scalars].except(*pino).each do |k, v_old|
         v_new = after[:scalars][k]
         next if v_old == v_new
         changes << { kind: :scalar, field: k, label: labels[k] || k,
@@ -401,7 +404,6 @@ module Owner
     def format_scalar(field, value)
       case field
       when "capacity_per_slot" then value.to_s
-      when "latitude", "longitude" then format("%.4f", value)
       else value.to_s
       end
     end
@@ -429,6 +431,8 @@ module Owner
         # capitaliza primeira letra do label ("a capacidade" → "A capacidade")
         label = c[:label].sub(/\A./) { |m| m.upcase }
         "#{label}: #{c[:old]} → #{c[:new]}"
+      when :pin_moved
+        "Posição no mapa mudou"
       when :hour_added
         "Horário de #{c[:day]} adicionado (#{c[:opens]}–#{c[:closes]})"
       when :hour_removed
@@ -453,6 +457,8 @@ module Owner
         case c[:kind]
         when :scalar
           "#{c[:label]} de #{c[:old]} para #{c[:new]}"
+        when :pin_moved
+          "a posição no mapa"
         when :hour_added
           "horário de #{c[:day]} (#{c[:opens]}–#{c[:closes]}) adicionado"
         when :hour_removed

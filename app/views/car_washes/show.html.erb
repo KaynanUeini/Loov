@@ -904,7 +904,7 @@
         '<div class="cw-stat-sep"></div>' +
         '<div class="cw-stat"><div class="cw-stat-top">' + icon('clock', 13, { color: 'var(--graphite)' }) + '<span class="cw-stat-val">' + todayHours() + '</span></div><div class="cw-stat-lab">hoje</div></div>' +
         '<div class="cw-stat-sep"></div>' +
-        '<div class="cw-stat"><div class="cw-stat-top">' + icon('droplet', 13, { color: 'var(--graphite)' }) + '<span class="cw-stat-val">' + (minPrice != null ? 'R$' + money(minPrice) : '—') + '</span></div><div class="cw-stat-lab">a partir</div></div>' +
+        '<div class="cw-stat"><div class="cw-stat-top">' + icon('droplet', 13, { color: 'var(--graphite)' }) + '<span class="cw-stat-val">' + (minPrice != null ? 'R$\u00a0' + money(minPrice) : '—') + '</span></div><div class="cw-stat-lab">a partir</div></div>' +
       '</div>' + loyaltyBadge();
   }
 
@@ -1034,7 +1034,7 @@
           '<span class="cw-svc-txt"><span class="cw-svc-name" style="display:block">' + esc(s.title) + '</span>' +
             (s.description ? '<span class="cw-svc-desc">' + esc(s.description) + '</span>' : '') +
             '<span class="cw-svc-dur" style="display:block">' + (s.duration || 30) + ' min</span></span>' +
-          '<span class="cw-svc-pc"><span class="cw-svc-price">R$' + money(s.price) + '</span>' +
+          '<span class="cw-svc-pc"><span class="cw-svc-price">R$\u00a0' + money(s.price) + '</span>' +
             (bookable ? '<span class="cw-svc-go">Agendar' + icon('chevron-right', 14) + '</span>' : '') + '</span>' +
           '</' + (bookable ? 'button' : 'div') + '>' +
           (o ? ofertaHtml(s, o, bookable) : '') +
@@ -1100,7 +1100,8 @@
     }).join('') : '<div class="cw-ltxt">Horários não informados</div>';
     var sub = [CW.bairro, CW.cidade, CW.uf].filter(Boolean).join(' · ') + (CW.cep ? '  ·  ' + String(CW.cep).replace(/^(\d{5})(\d{3})$/, '$1-$2') : '');
     var hasCoords = CW.lat != null && CW.lng != null;
-    var cap = Number(CW.capacity_per_slot) || 0;
+    // Capacidade de hoje (é por dia da semana); fechado hoje, vale a geral.
+    var abreHoje = !!ohOf(today), cap = Number(abreHoje ? CW.capacity_today || CW.capacity_per_slot : CW.capacity_per_slot) || 0;
     return '<div class="cw-about">' +
       '<div class="cw-info"><div class="cw-info-head"><span class="cw-info-lab">Horários</span>' +
         '<span class="cw-now ' + (open && !CW.pausado ? 'is-open' : 'is-closed') + '"><i></i>' +
@@ -1114,7 +1115,7 @@
         '<a class="cw-mapbtn" target="_blank" rel="noopener" href="' + mapsUrl() + '">' + icon('map-pin', 14) + 'Abrir no mapa' + icon('arrow-up-right', 14) + '</a>' +
       '</div>' +
       ((cap > 0 || CW.disponivel_eligible) ? '<div class="cw-info"><div class="cw-info-lab">O local</div>' +
-        (cap > 0 ? '<div class="cw-lrow"><span class="cw-lic">' + icon('layers', 15) + '</span><span class="cw-ltxt">Atende até ' + cap + ' ' + (cap === 1 ? 'carro' : 'carros') + ' por horário</span></div>' : '') +
+        (cap > 0 ? '<div class="cw-lrow"><span class="cw-lic">' + icon('layers', 15) + '</span><span class="cw-ltxt">Atende até ' + cap + ' ' + (cap === 1 ? 'carro' : 'carros') + ' por horário' + (abreHoje ? ' hoje' : '') + '</span></div>' : '') +
         (CW.disponivel_eligible ? '<div class="cw-lrow"><span class="cw-lic is-lm">' + icon('zap', 15) + '</span><span class="cw-ltxt">Aceita reservas last minute</span></div>' : '') +
       '</div>' : '') +
     '</div>';
@@ -1393,7 +1394,7 @@
     var s = bk.service;
     return '<div class="bk-sum-logo">' + LoovLogos.logoOf(CW) + '</div>' +
       '<div class="bk-sum-txt"><div class="bk-sum-shop">' + esc(CW.name) + '</div><div class="bk-sum-svc">' + esc(s.title) + ' · ' + (s.duration || 30) + 'min</div></div>' +
-      '<div class="bk-sum-price">R$' + money(totalDe(s)) + '</div>';
+      '<div class="bk-sum-price">R$\u00a0' + money(totalDe(s)) + '</div>';
   }
   function whenText() {
     var d = dates[bk.dateIdx];

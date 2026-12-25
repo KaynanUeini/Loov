@@ -236,7 +236,7 @@ module Owner
           notifications << {
             id:         key,
             type:       "ai_insight",
-            title:      "Análise AI Insights pronta",
+            title:      "Análise da IA pronta",
             desc:       "Sua análise do ciclo está disponível para revisão.",
             route:      "OwnerAiInsights",
             params:     {},
