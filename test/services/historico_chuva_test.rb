@@ -82,6 +82,16 @@ class HistoricoChuvaTest < ActiveSupport::TestCase
     end
   end
 
+  test "gatilho diário: grava todos os pontos, mesmo mais que um lote" do
+    12.times { |i| cria_lava_rapido(capacidade: 1, abre: 8, fecha: 18).update_columns(latitude: -22.0 - i * 0.1, longitude: -47.0) }
+    total = CarWash.pluck(:latitude, :longitude).map { |la, lo| [la.to_f.round(2), lo.to_f.round(2)] }.uniq.size
+    pedidos = com_historico(medido(->(_) { 1.0 })) do
+      assert_equal total, HistoricoChuva.registrar_ontem!(hoje: HOJE)
+    end
+    assert_operator total, :>, HistoricoChuva::LOTE
+    assert_equal total, pedidos.size
+  end
+
   test "gatilho diário: grava ontem medido uma vez por ponto" do
     vizinho = cria_lava_rapido(capacidade: 1, abre: 8, fecha: 18)
     vizinho.update_columns(latitude: -23.5899, longitude: -46.6311) # mesmo ponto arredondado

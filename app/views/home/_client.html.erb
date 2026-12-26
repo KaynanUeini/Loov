@@ -182,6 +182,13 @@
     .ch .ch-ordm-op { padding: 12px; border: 0; border-radius: 10px; font-size: 14px; }
     .ch .ch-ordm-op:hover, .ch .ch-ordm-op[aria-checked="true"] { background: var(--sand); }
   }
+  .ch-filters[hidden] { display: none; }
+  .ch-longe { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 22px 20px 8px; }
+  .ch-longe h3 { margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 16px; font-weight: 700; letter-spacing: -.3px; color: var(--ink); }
+  .ch-longe p { margin: 2px 0 0; font-size: 12.5px; color: var(--graphite); }
+  .ch-longe span { flex: 1; height: 1px; background: var(--stone); }
+  .ch .pm .ch-longe { padding: 26px 0 12px; }
+  .ch-pede { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
   .ch-pill-clear { flex-shrink: 0; height: 36px; padding: 0 12px; border: 0; background: transparent; color: var(--rose-500); display: none; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; }
 
   /* Lista */
@@ -569,6 +576,10 @@
     { key: 'melhores avaliados', label: 'Melhores avaliados', icon: 'star',    ordem: true },
     { key: 'menores precos',     label: 'Menores preços',     icon: 'tag',     ordem: true }
   ];
+  // Raio do "Perto de você", em linha reta a partir do endereço: até 10 km é
+  // perto; com menos de 5 ali, entram os de até 25 km, depois de um divisor.
+  // Além disso só pela busca por nome. O app usa os mesmos números.
+  var RAIO_PERTO_KM = 10, RAIO_MAX_KM = 25, MINIMO_PERTO = 5;
   var RECENTS_KEY = 'loov_recent_shops';
   var COORDS_KEY = 'loov_last_coords';
   // Endereço escolhido no lugar da posição do aparelho: { lat, lng, nome, ate }.
@@ -746,6 +757,12 @@
       state.locating = false; renderLoc();
       if (!start) load();
     }, { enableHighAccuracy: false, timeout: start ? 12000 : 6000, maximumAge: 300000 });
+    // O tempo acima só corre depois de a pessoa responder ao pedido do
+    // navegador: sem resposta, a tela não fica esperando pra sempre.
+    if (!start && !meu) setTimeout(function () {
+      if (state.coords || !state.locating) return;
+      state.locating = false; renderLoc(); load();
+    }, 10000);
   }
 
   // Rua e bairro (ou bairro e cidade) no lugar do "Sua região", pelo servidor
@@ -976,7 +993,19 @@
   }
   function so(k) { return state.so.indexOf(k) !== -1; }
   function limpaFiltros() { state.so = []; state.ordem = null; }
-  function temHoraOff() { return state.shops.some(function (cw) { return cw.hora_off; }); }
+  function ate(cw, km) { return cw.distance_km != null && cw.distance_km <= km; }
+  // Quem pode aparecer na lista e no mapa.
+  function vizinhos() { return state.coords ? state.shops.filter(function (cw) { return ate(cw, RAIO_MAX_KM); }) : []; }
+  // Quando não há lista pra mostrar, e por quê: 'sem' (nem posição nem
+  // endereço), 'longe' (ninguém a até 25 km) ou 'espera' (ainda chegando).
+  function semLista() {
+    if (!state.coords) return state.locating || (state.loading && !state.shops.length) ? 'espera' : (state.error && !state.shops.length ? '' : 'sem');
+    // Posição acabou de chegar: a lista na mão ainda é a sem distância.
+    if (state.loading && !state.shops.some(function (cw) { return cw.distance_km != null; })) return 'espera';
+    if (state.error && !state.shops.length) return '';
+    return vizinhos().length ? '' : 'longe';
+  }
+  function temHoraOff() { return vizinhos().some(function (cw) { return cw.hora_off; }); }
   function renderFilters() {
     if (!temHoraOff()) state.so = state.so.filter(function (k) { return k !== 'hora off'; });
     var lista = FILTERS.filter(function (f) { return !f.so_com || temHoraOff(); });
@@ -1124,12 +1153,13 @@
   // Nada na lista: diz o que faltou e, sem ninguém na categoria, mostra o que
   // já dá pra fazer por perto.
   function vazioMapa() {
-    var cats = state.categories, semCategoria = cats.length && !state.shops.some(function (cw) { return cats.every(function (k) { return matchesCategory(cw.services, k); }); });
+    var aqui = vizinhos();
+    var cats = state.categories, semCategoria = cats.length && !aqui.some(function (cw) { return cats.every(function (k) { return matchesCategory(cw.services, k); }); });
     var nome = cats.length === 1 && CATEGORIES.find(function (c) { return c.key === cats[0]; }).nome;
     var txt = semCategoria ? (nome ? 'Ninguém perto oferece ' + nome + ' ainda.' : 'Ninguém perto oferece tudo isso junto.')
       : so('hora off') ? (so('aberto agora') ? 'Nenhuma Hora Off em quem está aberto agora.' : 'Nenhuma Hora Off agora.') : so('aberto agora') ? 'Ninguém aberto agora.' : 'Nada por aqui.';
     var outras = semCategoria ? CATEGORIES.filter(function (c) {
-      return c.key !== 'outros' && cats.indexOf(c.key) === -1 && state.shops.filter(function (cw) { return matchesCategory(cw.services, c.key); }).length > 4;
+      return c.key !== 'outros' && cats.indexOf(c.key) === -1 && aqui.filter(function (cw) { return matchesCategory(cw.services, c.key); }).length > 4;
     }).slice(0, 3) : [];
     return '<p class="pm-nada">' + txt + '</p>' + (outras.length
       ? '<p>Perto de você já dá para fazer:</p><div class="pm-alt">' + outras.map(function (c) { return '<button type="button" data-so-cat="' + c.key + '">' + c.label + '</button>'; }).join('') + '</div>'
@@ -1146,7 +1176,7 @@
 
   // ── Render: lista ─────────────────────────────────────────────────────────
   function filteredShops() {
-    var list = state.shops.slice();
+    var list = vizinhos();
     if (state.categories.length) list = list.filter(function (cw) { return state.categories.every(function (k) { return matchesCategory(cw.services, k); }); });
     if (so('aberto agora')) list = list.filter(isOpenNow);
     if (so('hora off')) list = list.filter(function (cw) { return cw.hora_off; });
@@ -1166,7 +1196,11 @@
     }
     // Abertos sempre antes de fechados (sort estável preserva a ordem interna).
     list.sort(function (a, b) { return (isOpenNow(a) ? 0 : 1) - (isOpenNow(b) ? 0 : 1); });
-    return list;
+    // Os de até 10 km sempre vêm primeiro. state.corte: onde entra o divisor.
+    var perto_ = list.filter(function (cw) { return ate(cw, RAIO_PERTO_KM); });
+    var longe = perto_.length < MINIMO_PERTO ? list.filter(function (cw) { return !ate(cw, RAIO_PERTO_KM); }) : [];
+    state.corte = longe.length ? perto_.length : -1;
+    return perto_.concat(longe);
   }
   // Celular: linha da lista. Bairro · distância e a nota (só quando há
   // avaliação: o "☆ —" de quem ainda não tem era ruído em todo card), se
@@ -1197,21 +1231,24 @@
   }
   function renderList() {
     var el = $('ch-list');
+    var vazio = semLista();
+    $('ch-filters').hidden = !!vazio;
+    if (vazio) {
+      perto.desmonta();
+      $('ch-count').textContent = '';
+      el.innerHTML = vazio === 'espera' ? esqueleto() : '<div class="ch-pb">' + LoovParaBrisa.html(vazio === 'sem' ? SEM_LUGAR : LONGE) + '</div>';
+      return;
+    }
     // Só o computador com lava-rápidos carregados tem o mapa; nos outros
     // casos (carregando, ninguém por perto, tela menor) ele sai.
     if (mapaMQ.matches && state.shops.length) {
       var achados = filteredShops();
       $('ch-count').textContent = achados.length + (achados.length === 1 ? ' lava-rápido' : ' lava-rápidos');
-      perto.mostra(el, achados, { categorias: state.categories, mostrando: state.visible, vazio: achados.length ? '' : vazioMapa() });
+      perto.mostra(el, achados, { categorias: state.categories, mostrando: state.visible, vazio: achados.length ? '' : vazioMapa(), corte: state.corte, divisor: divisorHtml() });
       return;
     }
     perto.desmonta();
-    if (state.loading && !state.shops.length) {
-      el.innerHTML = Array.from({ length: 6 }).map(function () {
-        return '<div class="ch-skel"><i style="width:56px;height:56px"></i><div style="flex:1"><i style="width:55%;height:14px;margin-bottom:8px"></i><i style="width:35%;height:12px"></i></div></div>';
-      }).join('');
-      return;
-    }
+    if (state.loading && !state.shops.length) { el.innerHTML = esqueleto(); return; }
     var list = filteredShops();
     if (!list.length) {
       var filtered = state.categories.length || state.so.length || state.ordem;
@@ -1225,7 +1262,7 @@
     // Destaque só na lista "pura" do primeiro aberto mais perto: com ordem
     // por nota, o primeiro é o mais bem avaliado — o selo diz o que é.
     var wide = wideMQ.matches, eyebrow = null;
-    if (wide && list[0] && isOpenNow(list[0])) {
+    if (wide && list[0] && isOpenNow(list[0]) && ate(list[0], RAIO_PERTO_KM)) {
       eyebrow = state.ordem === 'melhores avaliados' ? 'Mais bem avaliado' : state.ordem === 'menores precos' ? 'Menor preço' : 'Aberto e mais perto';
     }
     // O destaque ocupa dois espaços: com ele, um card a menos fecha as linhas
@@ -1237,12 +1274,33 @@
     // Celular: as linhas do app, também em lotes — com 90 lojas de uma vez o
     // rodapé ficava a dezenas de telas de distância.
     if (!wide) {
-      el.innerHTML = '<div class="ch-grid">' + shown.map(shopRow).join('') + '</div>' + more;
+      el.innerHTML = '<div class="ch-grid">' + comDivisor(shown.map(shopRow)) + '</div>' + more;
       return;
     }
-    el.innerHTML = '<div class="ch-cards is-poster">' + shown.map(function (cw, i) { return shopCard(cw, i === 0 && !!eyebrow, i === 0 ? eyebrow : null); }).join('') + '</div>' +
+    el.innerHTML = '<div class="ch-cards is-poster">' + comDivisor(shown.map(function (cw, i) { return shopCard(cw, i === 0 && !!eyebrow, i === 0 ? eyebrow : null); })) + '</div>' +
       more;
   }
+
+  function esqueleto() {
+    return Array.from({ length: 6 }).map(function () {
+      return '<div class="ch-skel"><i style="width:56px;height:56px"></i><div style="flex:1"><i style="width:55%;height:14px;margin-bottom:8px"></i><i style="width:35%;height:12px"></i></div></div>';
+    }).join('');
+  }
+  function divisorHtml() {
+    return '<div class="ch-longe"><div><h3>Mais longe de você</h3><p>De ' + RAIO_PERTO_KM + ' a ' + RAIO_MAX_KM + ' km</p></div><span></span></div>';
+  }
+  function comDivisor(linhas) {
+    if (state.corte >= 0 && state.corte < linhas.length) linhas.splice(state.corte, 0, divisorHtml());
+    return linhas.join('');
+  }
+  var SEM_LUGAR = { big: 'Onde você<br>está',
+    tv: { d: 'lupa', p: 'sem endereço', t: 'Onde você está<i style="font-style:normal;color:var(--coral-500)">.</i>' },
+    text: 'Use sua localização ou informe o CEP pra ver os lava-rápidos perto de você.',
+    cta: { label: 'Usar localização', html: '<span class="ch-pede"><button type="button" class="pb-btn" data-pede="aqui">Usar localização</button><button type="button" class="pb-btn is-out" data-pede="cep">Informar CEP</button></span>' } };
+  var LONGE = { big: 'Ainda não<br>chegamos',
+    tv: { d: 'lupa', p: 'sua região', t: 'Ainda não chegamos' },
+    text: 'Não há lava-rápidos da Loov a até 25 km deste endereço. Você ainda pode procurar um pelo nome.',
+    cta: { label: 'Trocar endereço', html: '<button type="button" class="pb-btn" data-pede="cep">Trocar endereço</button>' } };
 
   // ── Render: busca ─────────────────────────────────────────────────────────
   var BUSCA_COMUNS = ['lava', 'rapido', 'rapidos', 'jato', 'lavagem', 'car', 'wash', 'auto', 'carro', 'para', 'com', 'dos', 'das'];
@@ -1374,6 +1432,12 @@
       var k = t.dataset.cat, i = state.categories.indexOf(k);
       if (i === -1) state.categories.push(k); else state.categories.splice(i, 1);
       state.visible = pageSize(); renderCategories(); renderList(); return;
+    }
+    if ((t = e.target.closest('[data-pede]'))) {
+      // O campo do endereço fica no topo: sobe até ele.
+      window.scrollTo(0, 0);
+      if (t.dataset.pede === 'aqui') usaAparelho(); else abreOnde();
+      return;
     }
     if (e.target.closest('#ch-ord')) { abreOrdem(); return; }
     if ((t = e.target.closest('[data-ordem]'))) { escolheOrdem(t.dataset.ordem); return; }

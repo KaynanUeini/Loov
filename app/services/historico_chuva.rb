@@ -14,6 +14,7 @@ class HistoricoChuva
   TIMEOUT    = 4
   JANELA     = 30  # dias olhados pra trás
   MINIMO     = 7   # com menos dias que isso, a análise fica sem clima
+  LOTE       = 8   # consultas ao mesmo tempo no gatilho diário
   DIA_CHUVOSO_MM = 5.0 # mesmo critério de antes: mais de 5 mm no dia
 
   # { dias_com_dado:, dias_de_chuva:, total_chuva_mm:, inicio:, fim: } ou nil
@@ -44,13 +45,19 @@ class HistoricoChuva
                     .where.not(latitude: 0).where.not(longitude: 0)
                     .pluck(:latitude, :longitude)
                     .map { |la, lo| [la.to_f.round(2), lo.to_f.round(2)] }.uniq
-    pontos.count do |lat, lng|
-      next false if Time.current > fim_do_prazo
-      next false if ChuvaDiaria.exists?(latitude: lat, longitude: lng, data: ontem, fonte: "historico")
+    ja_tem = ChuvaDiaria.where(data: ontem, fonte: "historico").pluck(:latitude, :longitude)
+                        .map { |la, lo| [la.to_f, lo.to_f] }.to_set
+    gravados = 0
+    # Um de cada vez não cabia no prazo, e os últimos pontos ficavam sem o dia.
+    # Só a consulta vai em paralelo; a gravação é uma por vez.
+    pontos.reject { |p| ja_tem.include?(p) }.each_slice(LOTE) do |lote|
+      break if Time.current > fim_do_prazo
 
-      mm = buscar_dia(lat, lng, ontem)
-      mm && ChuvaDiaria.registrar!(lat, lng, ontem, mm, "historico")
+      lote.map { |lat, lng| Thread.new { [lat, lng, buscar_dia(lat, lng, ontem)] } }.map(&:value).each do |lat, lng, mm|
+        gravados += 1 if mm && ChuvaDiaria.registrar!(lat, lng, ontem, mm, "historico")
+      end
     end
+    gravados
   end
 
   # Busca no histórico da WeatherAPI os dias do período que ainda não temos.
